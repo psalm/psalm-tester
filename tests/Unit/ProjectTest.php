@@ -145,7 +145,7 @@ final class ProjectTest extends TestCase
         self::assertSame($first, $this->cacheDirectory($root), 'nothing changed');
 
         // what Psalm does see, and what nothing reads
-        self::write($suite, ['fixtures/A.php' => '<?php f();', 'fixtures/New.php' => '<?php', 'support/New.php' => '<?php', '.psalm-tester-1.xml' => '']);
+        self::write($suite, ['fixtures/A.php' => '<?php f();', 'fixtures/New.php' => '<?php', '.psalm-tester-1.xml' => '']);
         self::write($root, ['.git/index' => '', 'node_modules/a.js' => '', 'vendor/lib/Plugin.php' => '<?php // new', 'cache/new' => '', 'junit.xml' => 'new']);
         self::assertSame($first, $this->cacheDirectory($root), 'a fixture');
 
@@ -158,6 +158,7 @@ final class ProjectTest extends TestCase
             'helpers.php' => '<?php // new',
             'README.md' => 'any file: a plugin can read it',
             'resources/rules.json' => '[]',
+            'tests/psalm/a/support/New.php' => '<?php',
             'tests/psalm/a/fixtures/data.json' => '[]',
             'vendor/composer/installed.php' => '<?php return ["versions" => ["new/package" => [], "vimeo/psalm" => ["pretty_version" => "7.51.0", "install_path" => __DIR__ . "/../vimeo/psalm"]]];',
             'tests/psalm/a/psalm.xml' => '<psalm autoloader="../boot/autoload.php" errorLevel="2"/>',

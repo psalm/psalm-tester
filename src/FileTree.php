@@ -31,7 +31,8 @@ final class FileTree
 
     /**
      * Adds a file, or a directory with all it holds but what $except, Git, npm and the tester keep there. Of a suite in
-     * it the PHP files of fixtures/ and support/ are left out too: Psalm sees a change of those itself.
+     * it the PHP files of fixtures/ are left out too, or no cache would outlive an edit: Psalm scans a changed one again,
+     * and what a plugin takes from one fixture for another is the plugin's to declare.
      *
      * @throws \UnexpectedValueException why not all of it can be read
      */
@@ -68,12 +69,12 @@ final class FileTree
             throw new \UnexpectedValueException(\sprintf('%s cannot be read', $path));
         }
 
-        $isOfSuite = \preg_match('~^(.*)/(?:fixtures|support)(?:/|$)~', $real, $match) === 1 && Suite::isSuite($match[1]);
+        $isOfFixtures = \preg_match('~^(.*)/fixtures(?:/|$)~', $real, $match) === 1 && Suite::isSuite($match[1]);
 
         foreach ($names as $name) {
             if (!\in_array($name, ['.', '..', '.git', 'node_modules'], true)
                 && !\str_starts_with($name, '.psalm-tester-')
-                && !($isOfSuite && \str_ends_with($name, '.php') && !\is_link($real . '/' . $name))
+                && !($isOfFixtures && \str_ends_with($name, '.php') && !\is_link($real . '/' . $name))
             ) {
                 $this->add($path . '/' . $name);
             }
