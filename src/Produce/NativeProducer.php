@@ -148,8 +148,9 @@ final readonly class NativeProducer implements Producer
             return $excerpt;
         }
 
-        $log = sys_get_temp_dir() . '/psalm-tester-' . hash('xxh128', $output) . '.log';
+        // a new file that only this user can read
+        $log = @tempnam(sys_get_temp_dir(), 'psalm-tester-');
 
-        return @file_put_contents($log, $output) === false ? $output : $excerpt . "\nFull output: " . $log;
+        return $log === false || @file_put_contents($log, $output) === false ? $output : $excerpt . "\nFull output: " . $log;
     }
 }

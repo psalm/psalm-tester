@@ -398,6 +398,18 @@ final class RunTest extends TestCase
         self::assertStringNotContainsString('::', $output);
     }
 
+    public function testTheFullOutputOfACrashIsOnlyForThisUser(): void
+    {
+        $directory = $this->directory();
+        self::write($directory, ['src/Psalm/Internal/Testing/TestRun.php' => "'selection'", 'psalm' => "#!/usr/bin/env php\n<?php echo str_repeat(\"line\\n\", 30); exit(9);"]);
+
+        [, $output] = $this->psalmTester(['run', '--no-cache', '--psalm=' . $directory . '/psalm', $this->suite()], ['TMPDIR' => $directory]);
+
+        self::assertSame(1, preg_match('/Full output: (\S+)/', $output, $match), $output);
+        self::assertSame(0o600, fileperms($match[1]) & 0o777);
+        self::assertStringContainsString(str_repeat("line\n", 30), file_get_contents($match[1]) . "\n");
+    }
+
     public function testWithoutAHomeThereIsNoCache(): void
     {
         $temporary = $this->directory();
