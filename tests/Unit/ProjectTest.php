@@ -98,6 +98,30 @@ final class ProjectTest extends TestCase
     }
 
     /**
+     * `psalm --version` names the branch, and only the composer.json of Psalm knows its alias.
+     */
+    #[TestWith(['dev-master@86bca4c', false])]
+    #[TestWith(['dev-next@86bca4c', true])]
+    #[TestWith(['6.x-dev@b3ac004', true])]
+    #[TestWith(['dev-fix@b3ac004', null])]
+    public function testACheckoutOfPsalm(string $version, ?bool $isPsalm6): void
+    {
+        $checkout = $this->directory();
+        self::write($checkout, [
+            'composer.json' => '{"extra": {"branch-alias": {"dev-master": "7.x-dev", "dev-next": "6.x-dev"}}}',
+            'psalm' => "#!/usr/bin/env php\n<?php exit('Psalm {$version}');",
+            'src/Psalm/Internal/Testing/TestRun.php' => "<?php 'selection'",
+        ]);
+
+        if ($isPsalm6 === null) {
+            $this->expectException(\InvalidArgumentException::class);
+            $this->expectExceptionMessage('is Psalm dev-fix, which may be Psalm 6 or 7');
+        }
+
+        self::assertSame($isPsalm6, Capabilities::of($checkout . '/psalm')->isPsalm6);
+    }
+
+    /**
      * Psalm 6 puts each root before the vendor directory of composer.json, also when that is absolute.
      */
     #[TestWith(['7.54.0@86bca4c', ['tools/vendor/autoload.php']])]

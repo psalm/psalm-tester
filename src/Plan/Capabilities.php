@@ -46,7 +46,7 @@ final readonly class Capabilities
             throw new \InvalidArgumentException(\sprintf('%s is Psalm %s, which psalm-tester cannot read: it needs Psalm 6.23 or later, or 7.54 or later.', $binary, $version));
         }
 
-        $major = self::major([$package['version'] ?? $version, ...$package['aliases'] ?? []]);
+        $major = self::major([$package['version'] ?? $version, ...$package['aliases'] ?? [], ...self::branchAlias($source, $version)]);
 
         if ($major === null) {
             throw new \InvalidArgumentException(\sprintf('%s is Psalm %s, which may be Psalm 6 or 7: pass --psalm=PATH with Psalm 6.23 or later, or 7.54 or later, or with a branch that has such an alias.', $binary, $version));
@@ -109,6 +109,20 @@ final readonly class Capabilities
         }
 
         return null;
+    }
+
+    /**
+     * What Psalm's own composer.json calls a branch: in a checkout of Psalm nothing else has the alias.
+     *
+     * @return list<string> one, or none
+     */
+    private static function branchAlias(string $source, string $branch): array
+    {
+        /** @var array{extra?: array{'branch-alias'?: array<string, string>}}|null $composer */
+        $composer = json_decode((string) @file_get_contents($source . '/composer.json'), true);
+        $alias = $composer['extra']['branch-alias'][$branch] ?? null;
+
+        return $alias === null ? [] : [$alias];
     }
 
     private static function askVersion(string $binary): string

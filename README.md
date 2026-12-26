@@ -170,7 +170,7 @@ A path is a suite directory, its `psalm.xml`, a fixture, or a directory inside `
 | `--no-cache` | Run [cold](#cache) |
 | `--format=FORMAT` | `text`, [`json`](docs/json-report.md) or `github` (the text and an annotation per mistake). Default: `github` in GitHub Actions, else `text` |
 | `--log-junit=FILE` | Also write a JUnit XML report, with one test case per fixture |
-| `--psalm=PATH` | The Psalm to run. Default: `vendor/bin/psalm`. A development branch needs an alias such as `7.x-dev`, which tells its major version |
+| `--psalm=PATH` | The Psalm to run. Default: `vendor/bin/psalm`. A development branch needs an alias such as `7.x-dev`, which tells its major version: from Composer or, in a checkout of Psalm, from its `composer.json` |
 | `--plugin=CLASS` | The plugin under test. Default: `extra.psalm.pluginClass` of `composer.json` |
 | `-v`, `--verbose` | Also show what passed, the skipped fixtures and the infos |
 
