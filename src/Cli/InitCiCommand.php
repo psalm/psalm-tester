@@ -4,7 +4,9 @@ declare(strict_types=1);
 
 namespace Psalm\Tester\Cli;
 
+use Composer\Semver\Intervals;
 use Composer\Semver\VersionParser;
+use Psalm\Tester\Files;
 use Psalm\Tester\Project;
 use Symfony\Component\Console\Attribute\AsCommand;
 use Symfony\Component\Console\Command\Command;
@@ -22,8 +24,8 @@ final class InitCiCommand extends Command
     private const WORKFLOW = '.github/workflows/psalm-tester.yml';
     private const TEMPLATE = __DIR__ . '/../../resources/github-actions-psalm-tester.yml';
 
-    /** What this package runs on */
-    private const LOWEST_PHP = '8.2';
+    /** What Psalm runs on */
+    private const PHP = ['8.2', '8.3', '8.4', '8.5', '8.6'];
 
     public function __construct(private readonly string $directory)
     {
@@ -35,10 +37,8 @@ final class InitCiCommand extends Command
      */
     public static function hasWorkflow(string $directory): bool
     {
-        $workflows = glob($directory . '/.github/workflows/*.y*ml');
-
-        foreach ($workflows === false ? [] : $workflows as $workflow) {
-            if (str_contains((string) file_get_contents($workflow), 'psalm-tester')) {
+        foreach (Files::in($directory . '/.github/workflows') as $workflow) {
+            if (preg_match('/\.ya?ml$/', $workflow) === 1 && str_contains((string) file_get_contents($workflow), 'psalm-tester')) {
                 return true;
             }
         }
@@ -85,24 +85,26 @@ final class InitCiCommand extends Command
     }
 
     /**
-     * The lowest version the constraint allows, or the running one when it has none.
+     * The lowest version that Psalm runs on and the constraint allows, or the running one.
      */
     private static function lowestPhp(?string $constraint): string
     {
-        $version = PHP_MAJOR_VERSION . '.' . PHP_MINOR_VERSION;
+        $parser = new VersionParser();
 
         try {
-            $bound = $constraint === null ? null : (new VersionParser())->parseConstraints($constraint)->getLowerBound();
+            $allowed = $constraint === null ? null : $parser->parseConstraints($constraint);
         } catch (\UnexpectedValueException) {
             // Composer refuses it too
-            $bound = null;
+            $allowed = null;
         }
 
-        if ($bound !== null && !$bound->isZero()) {
-            $version = implode('.', \array_slice(explode('.', $bound->getVersion()), 0, 2));
+        foreach (self::PHP as $version) {
+            if ($allowed !== null && Intervals::haveIntersections($allowed, $parser->parseConstraints('~' . $version . '.0'))) {
+                return $version;
+            }
         }
 
-        return version_compare($version, self::LOWEST_PHP, '<') ? self::LOWEST_PHP : $version;
+        return PHP_MAJOR_VERSION . '.' . PHP_MINOR_VERSION;
     }
 
     /**

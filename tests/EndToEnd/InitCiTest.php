@@ -22,7 +22,11 @@ final class InitCiTest extends TestCase
     #[TestWith(['{"require": {"php": "~8.4.0 || ~8.3.0"}}', '8.3'])]
     // the tester needs 8.2
     #[TestWith(['{"require": {"php": ">=7.4"}}', '8.2'])]
-    #[TestWith(['{"require": {"php": "*"}}', self::RUNNING])]
+    #[TestWith(['{"require": {"php": "~8.1.0 || ^8.3"}}', '8.3'])]
+    #[TestWith(['{"require": {"php": ">=8.2.27 <8.4"}}', '8.2'])]
+    #[TestWith(['{"require": {"php": "*"}}', '8.2'])]
+    // no version that it runs on
+    #[TestWith(['{"require": {"php": "^7.4"}}', self::RUNNING])]
     #[TestWith(['{"require": {"php": "no version"}}', self::RUNNING])]
     #[TestWith(['{}', self::RUNNING])]
     public function testTheWorkflow(string $composer, string $php): void
@@ -35,7 +39,7 @@ final class InitCiTest extends TestCase
         self::assertSame([0, ''], [$exitCode, $error]);
         self::assertStringStartsWith("Wrote .github/workflows/psalm-tester.yml\n", $output);
         $steps = self::steps($root);
-        self::assertSame(['actions/checkout', 'shivammathur/setup-php', 'composer install --no-interaction --no-progress --prefer-dist', 'vendor/bin/psalm-tester run'], array_map(
+        self::assertSame(['actions/checkout', 'shivammathur/setup-php', 'composer install --no-interaction --no-progress --prefer-dist', 'composer exec -- psalm-tester run'], array_map(
             static fn(array $step): string => explode('@', (string) ($step['uses'] ?? $step['run'] ?? ''))[0],
             $steps,
         ));
@@ -72,6 +76,18 @@ final class InitCiTest extends TestCase
             'key' => $start . $sources . '${{ github.run_id }}',
             'restore-keys' => $start . $sources . "\n" . $start . "\n",
         ], $cache);
+    }
+
+    public function testThePushIsRightOnceItIsNoComment(): void
+    {
+        $root = $this->directory();
+        self::write($root, ['composer.json' => '{}']);
+        self::assertSame(0, $this->command(['init-ci'], $root)[0]);
+        $workflow = (string) file_get_contents($root . self::WORKFLOW);
+
+        $on = Yaml::parse((string) preg_replace('~^  # (?= *(?:push:|branches:|- main))~m', '  ', $workflow))['on'] ?? null;
+
+        self::assertSame(['pull_request' => null, 'push' => ['branches' => ['main']]], $on);
     }
 
     public function testAWorkflowThatExistsIsKept(): void

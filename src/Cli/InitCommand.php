@@ -99,7 +99,7 @@ final class InitCommand extends Command
             $output->writeln([
                 '',
                 'In CI, after `composer install` (GitHub Actions):',
-                '  - run: vendor/bin/psalm-tester run',
+                '  - run: composer exec -- psalm-tester run',
                 'Or write a workflow:',
                 '  ' . $this->program . ' init-ci',
             ]);

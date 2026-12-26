@@ -30,7 +30,7 @@ final class InitTest extends TestCase
 
         self::assertSame([0, ''], [$exitCode, $error]);
         self::assertStringContainsString("Wrote tests/psalm/default/psalm.xml\nWrote tests/psalm/default/fixtures/Example.php\nWrote .gitignore\n", $output);
-        self::assertStringContainsString('  - run: vendor/bin/psalm-tester run', $output);
+        self::assertStringContainsString('  - run: composer exec -- psalm-tester run', $output);
         $config = (string) file_get_contents($root . '/tests/psalm/default/psalm.xml');
         self::assertStringContainsString('loadLibraryPlugins="false"', $config);
         self::assertStringContainsString('<pluginClass class="Acme\Plugin"/>', $config);

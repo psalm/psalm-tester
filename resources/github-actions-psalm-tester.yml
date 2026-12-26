@@ -2,10 +2,10 @@ name: Psalm tests
 
 on:
   pull_request: null
-# Run on push to the main branch as well:
-# push:
-#  branches:
-#   - main
+  # Run on push to the main branch as well:
+  # push:
+  #   branches:
+  #     - main
 
 permissions:
   contents: read
@@ -47,5 +47,6 @@ jobs:
       # Tips:
       #  - in a build of a release, analyse without a cache: --no-cache
       #  - when the job runs out of memory, run fewer processes at once: --jobs=2
+      #  - Composer ends a run after 5 minutes: for a longer one, set the variable COMPOSER_PROCESS_TIMEOUT to 0
       - name: Run psalm-tester
-        run: vendor/bin/psalm-tester run
+        run: composer exec -- psalm-tester run
