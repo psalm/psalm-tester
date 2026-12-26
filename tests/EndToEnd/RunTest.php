@@ -259,8 +259,10 @@ final class RunTest extends TestCase
     #[RequiresPhpExtension('pcntl')]
     #[TestWith([\SIGINT, 1])]
     #[TestWith([\SIGTERM, 1])]
-    #[TestWith([\SIGINT, 4])]
-    public function testAnInterruptedRunLeavesNothingBehind(int $signal, int $jobs): void
+    #[TestWith([\SIGHUP, 4])]
+    // an image without ps
+    #[TestWith([\SIGTERM, 4, '/nonexistent'])]
+    public function testAnInterruptedRunLeavesNothingBehind(int $signal, int $jobs, ?string $path = null): void
     {
         // scoped runs write a copy of psalm.xml; with one job the second suite never starts
         $files = ['psalm.xml' => SuiteCases::config('', 'autoloader="slow.php"'), 'slow.php' => '<?php sleep(30);'];
@@ -274,7 +276,7 @@ final class RunTest extends TestCase
             [['file', '/dev/null', 'r'], ['file', '/dev/null', 'w'], ['file', '/dev/null', 'w']],
             $pipes,
             self::ROOT,
-            ['TMPDIR' => $temporary] + \getenv(),
+            ($path === null ? [] : ['PATH' => $path]) + ['TMPDIR' => $temporary] + \getenv(),
         );
         self::assertIsResource($process);
 
@@ -338,13 +340,18 @@ final class RunTest extends TestCase
     }
 
     /**
-     * ext-pcntl is optional: without it there are no worker threads and no cleanup after an interrupt.
+     * ext-pcntl is optional: without it there are no worker threads and no cleanup after an interrupt. A php.ini can also
+     * disable functions.
      */
-    public function testWithoutPcntl(): void
+    #[TestWith(['pcntl_exec,pcntl_fork,pcntl_signal,pcntl_signal_dispatch,pcntl_signal_get_handler,pcntl_async_signals,pcntl_waitpid'])]
+    #[TestWith(['posix_setpgid,posix_getpgid'])]
+    public function testWithoutOptionalFunctions(string $functions): void
     {
+        // no suite runs without ext-posix on Unix, but Windows has to be able to install the package
+        self::assertStringNotContainsString('"ext-posix": "*"', (string) \file_get_contents(self::ROOT . '/composer.json'));
         $suite = $this->suite(['fixtures/A.php' => "<?php\n\$_ = example_forbidden();\n"]);
         $process = \proc_open(
-            [\PHP_BINARY, '-d', 'disable_functions=pcntl_fork,pcntl_signal,pcntl_signal_dispatch,pcntl_signal_get_handler,pcntl_async_signals,pcntl_waitpid', self::ROOT . '/bin/psalm-tester', 'run', '--format=text', '--jobs=4', '--no-cache', '--plugin=' . self::PLUGIN, $suite, $this->suite()],
+            [\PHP_BINARY, '-d', 'disable_functions=' . $functions, self::ROOT . '/bin/psalm-tester', 'run', '--format=text', '--jobs=4', '--no-cache', '--plugin=' . self::PLUGIN, $suite, $this->suite()],
             [['file', '/dev/null', 'r'], ['file', $output = $this->directory() . '/out', 'w'], ['file', '/dev/null', 'w']],
             $pipes,
             self::ROOT,

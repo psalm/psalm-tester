@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace Psalm\Tester;
 
 /**
- * SIGINT or SIGTERM ended a run. Its processes and files are gone.
+ * SIGINT, SIGTERM or SIGHUP ended a run. Its processes and files are gone.
  *
  * @api
  */

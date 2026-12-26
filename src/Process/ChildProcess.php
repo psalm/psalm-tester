@@ -38,7 +38,7 @@ final readonly class ChildProcess
      * @param array<string, string> $environment added to this process's own
      * @return array{int, string, string} the exit code (128 + the signal that ended it), stdout and stderr
      * @throws CancelledException when the process is no more
-     * @throws ProcessException
+     * @throws ProcessException also without ext-posix, outside of Windows
      */
     public function run(array $command, string $cwd, array $environment = [], string $input = ''): array
     {
@@ -52,6 +52,11 @@ final readonly class ChildProcess
         \file_put_contents($this->directory . '/stdin', $input);
         $temporary = $this->directory . '/tmp';
         \mkdir($temporary);
+
+        if (\function_exists('posix_setpgid') && \function_exists('pcntl_exec')) {
+            $command = [\PHP_BINARY, __DIR__ . '/launch.php', ...$command];
+        }
+
         $process = Process::start(
             'exec ' . \implode(' ', [...\array_map(escapeArgument(...), $command), ...$files]),
             $cwd,
@@ -91,15 +96,39 @@ final readonly class ChildProcess
     }
 
     /**
-     * Kills the process and those it started, the last ones first: Psalm restarts itself in a child process, which
-     * would live on.
+     * Kills the process and those it started: Psalm restarts itself in a child process, which would live on.
      */
     private static function kill(int $pid): void
+    {
+        // not yet, or never, the leader of its group: see launch.php
+        $isLeader = \function_exists('posix_getpgid') && \posix_getpgid($pid) === $pid;
+
+        foreach ($isLeader ? [-$pid] : \array_reverse(self::family($pid)) as $target) {
+            \posix_kill($target, 9);
+        }
+    }
+
+    /**
+     * @return non-empty-list<int> the process and its descendants, each after its parent
+     */
+    private static function family(int $pid): array
     {
         /** @psalm-suppress ForbiddenCode a fixed command */
         $list = (string) @\shell_exec('ps -A -o pid=,ppid= 2>/dev/null');
         \preg_match_all('/^\s*(\d+)\s+(\d+)\s*$/m', $list, $rows, \PREG_SET_ORDER);
         $children = [];
+
+        // small images have no ps
+        if ($rows === []) {
+            $files = \glob('/proc/[0-9]*/stat');
+
+            foreach ($files === false ? [] : $files as $file) {
+                // `pid (name) state ppid`, and the name can hold anything
+                if (\preg_match('/^(\d+) .*\) \w (\d+) /s', (string) @\file_get_contents($file), $row) === 1) {
+                    $rows[] = $row;
+                }
+            }
+        }
 
         foreach ($rows as [, $child, $parent]) {
             $children[(int) $parent][] = (int) $child;
@@ -111,8 +140,6 @@ final readonly class ChildProcess
             $family = [...$family, ...$children[$family[$i]] ?? []];
         }
 
-        foreach (\array_reverse($family) as $member) {
-            \posix_kill($member, 9);
-        }
+        return $family;
     }
 }

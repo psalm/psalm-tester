@@ -20,7 +20,7 @@ final class Interrupts
      * @param DeferredCancellation $cancellation of every child process that $body starts
      * @param \Closure(): T $body returns or throws when its child processes have ended
      * @return T
-     * @throws Interrupted on SIGINT and SIGTERM, with ext-pcntl
+     * @throws Interrupted on SIGINT, SIGTERM and SIGHUP, with ext-pcntl
      */
     public static function during(DeferredCancellation $cancellation, \Closure $body): mixed
     {
@@ -28,7 +28,7 @@ final class Interrupts
         $callbacks = [];
         $interrupted = null;
 
-        foreach (\function_exists('pcntl_signal') ? [\SIGINT, \SIGTERM] : [] as $signal) {
+        foreach (\function_exists('pcntl_signal') ? [\SIGINT, \SIGTERM, \SIGHUP] : [] as $signal) {
             $handlers[$signal] = \pcntl_signal_get_handler($signal);
             $callbacks[] = EventLoop::unreference(EventLoop::onSignal($signal, static function (string $_, int $signal) use (&$interrupted, $cancellation): void {
                 $interrupted ??= new Interrupted($signal);
