@@ -407,3 +407,7 @@ The package ships two [agent skills](https://agentskills.io): [psalm-tester-writ
     ```
 
 [llms.txt](llms.txt) is an index of the documentation.
+
+## Planned: the type ledger
+
+Version 1.0 will also record the types that Psalm infers in a corpus of plain PHP files, and show which ones a change of the plugin or of Psalm alters ([#1](https://github.com/psalm/psalm-tester/issues/1)). It needs no second pipeline. A flag on `Plan\RunPlan` will ask Psalm for its type report in the same run, a field on `Produce\Evidence` will carry it, and a new module `Ledger` will compare it with the recorded one. Selection, scheduling and evidence are those of `run`, and a type that you pin becomes an `assertType()` call, which `bless` can already write.
