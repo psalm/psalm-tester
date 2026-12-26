@@ -93,6 +93,18 @@ final class ProjectTest extends TestCase
         }
     }
 
+    public function testACommitOfTheProjectIsNoNewWorld(): void
+    {
+        $installed = static fn(string $root, string $psalm): array => ['vendor/composer/installed.php' => '<?php return ["versions" => ["acme/plugin" => ["reference" => "' . $root . '", "install_path" => __DIR__ . "/../.."], "vimeo/psalm" => ["pretty_version" => "7.51.0", "reference" => "' . $psalm . '", "install_path" => __DIR__ . "/../vimeo/psalm"]]];'];
+        $root = $this->project($installed('one', 'a'));
+
+        self::assertNull($this->cacheDirectory($root));
+        self::write($root, $installed('two', 'a'));
+        self::assertNotNull($this->cacheDirectory($root));
+        self::write($root, $installed('two', 'b'));
+        self::assertNull($this->cacheDirectory($root));
+    }
+
     public function testAConfigThatSetsACacheDirectoryRunsCold(): void
     {
         $root = $this->project(['tests/psalm/a/psalm.xml' => '<psalm cacheDirectory="cache"/>']);

@@ -156,8 +156,9 @@ final class ScanCache
         \hash_update($hash, $this->psalm->version . "\0" . \PHP_VERSION . "\0");
 
         if ($this->psalm->installation !== null) {
-            self::add($hash, [$this->psalm->installation->vendor . '/composer/installed.php']);
-            self::add($hash, self::linkedPackages($this->psalm->installation));
+            [$packages, $linked] = self::packages($this->psalm->installation);
+            \hash_update($hash, \serialize($packages));
+            self::add($hash, $linked);
         }
 
         self::add($hash, $this->project->ownFiles());
@@ -166,25 +167,32 @@ final class ScanCache
     }
 
     /**
-     * The code of packages Composer linked from elsewhere: it changes without a trace in installed.php.
+     * What Composer says of the installed packages, and the code of those it linked from elsewhere, which changes
+     * without a trace there. Without the root package: its reference is another one after each commit, and its own files
+     * are looked at.
      *
-     * @return list<string>
+     * @return array{array<string, array>, list<string>}
      */
-    private static function linkedPackages(Installation $installation): array
+    private static function packages(Installation $installation): array
     {
+        $packages = $installation->packages;
         $files = [];
 
-        foreach ($installation->packages as $package) {
+        foreach ($packages as $name => $package) {
             $path = \realpath($package['install_path'] ?? '');
 
-            // the root package holds vendor/
-            if ($path !== false && !\str_starts_with($path, $installation->vendor . '/') && !\str_starts_with($installation->vendor, $path . '/')) {
-                $project = new Project($path);
-                $files = [...$files, ...$project->ownFiles()];
+            if ($path === false || \str_starts_with($path, $installation->vendor . '/')) {
+                continue;
+            }
+
+            if (\str_starts_with($installation->vendor, $path . '/')) {
+                unset($packages[$name]);
+            } else {
+                $files = [...$files, ...(new Project($path))->ownFiles()];
             }
         }
 
-        return $files;
+        return [$packages, $files];
     }
 
     /**
