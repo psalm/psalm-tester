@@ -53,9 +53,28 @@ final class ProjectTest extends TestCase
         // as in Psalm 7.53
         self::write($root, ['vendor/vimeo/psalm/src/Psalm/Internal/Testing/TestRun.php' => '<?php']);
         $this->expectException(\InvalidArgumentException::class);
-        $this->expectExceptionMessage('which psalm-tester cannot read: it needs Psalm 7.54 or later');
+        $this->expectExceptionMessage('which psalm-tester cannot read: it needs Psalm 6.23 or later, or 7.54 or later');
 
         Capabilities::of($binary);
+    }
+
+    /**
+     * The `requires` directives are about the packages that Psalm finds.
+     */
+    #[TestWith(["<?php getenv('COMPOSER_VENDOR_DIR');", 'elsewhere/vendor'])]
+    #[TestWith(['<?php', 'project/vendor'])]
+    public function testOnlyPsalm7LooksForPackagesWhereTheEnvironmentSays(string $source, string $expected): void
+    {
+        $root = $this->project(['vendor/vimeo/psalm/src/Psalm/Internal/Composer.php' => $source, '../elsewhere/vendor/autoload.php' => '<?php']);
+        putenv('COMPOSER_VENDOR_DIR=' . \dirname($root) . '/elsewhere/vendor');
+
+        try {
+            $files = Capabilities::of($root . '/vendor/bin/psalm')->autoloadFiles(new Project($root));
+        } finally {
+            putenv('COMPOSER_VENDOR_DIR');
+        }
+
+        self::assertSame(\dirname($root) . '/' . $expected . '/autoload.php', $files[0]);
     }
 
     /**

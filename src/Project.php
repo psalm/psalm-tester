@@ -57,11 +57,13 @@ final readonly class Project
     }
 
     /**
-     * Where Psalm looks for the packages of the project (CliUtils::getVendorDir()).
+     * Where the packages of the project are, for Composer and for Psalm (CliUtils::getVendorDir()).
+     *
+     * @param bool $isFromEnvironment COMPOSER_VENDOR_DIR counts, which Psalm 6 does not know
      */
-    public function vendorDirectory(): string
+    public function vendorDirectory(bool $isFromEnvironment = true): string
     {
-        $directory = Machine::variable('COMPOSER_VENDOR_DIR');
+        $directory = $isFromEnvironment ? Machine::variable('COMPOSER_VENDOR_DIR') : null;
 
         if ($directory === null) {
             $file = $this->root . '/' . basename(trim(Machine::variable('COMPOSER') ?? 'composer.json'));

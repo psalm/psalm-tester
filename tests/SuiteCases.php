@@ -41,6 +41,19 @@ final class SuiteCases
             'fixtures/A.php' => "<?php\ninterface Documented {\n    // error: UndefinedDocblockClass \"Missing\", UndefinedDocblockClass \"Other\"\n    /**\n     * @param Missing \$a\n     * @return Other\n     */\n    public function a(\$a);\n}\n",
         ], 0);
 
+        yield 'a suite with taint analysis' => new SuiteCase([
+            'psalm.xml' => self::config('', 'runTaintAnalysis="true"'),
+            'fixtures/A.php' => self::USE . "assertType('42', example_answer());\n\$name = \$_GET['name'] ?? null;\necho is_string(\$name) ? \$name : ''; // error: TaintedHtml, TaintedTextWithQuotes\n",
+            'fixtures/Forbidden.php' => "<?php\n",
+        ], 0);
+
+        // the example suite has a marker for an error that is no taint
+        yield 'a marker that Psalm 6 cannot see' => new SuiteCase(
+            ['psalm.xml' => self::config('', 'runTaintAnalysis="true"')],
+            0,
+            onPsalm6: [2, ['fail fixtures/Forbidden.php: missing_issue@5, missing_issue@7']],
+        );
+
         yield 'a marker in another project file' => new SuiteCase([
             'psalm.xml' => self::config('<file name="Extra.php"/>'),
             'Extra.php' => self::USE . "assertType('42', example_answer());\n\$_ = example_forbidden(); // error: ExampleForbiddenCall\n",
@@ -106,6 +119,8 @@ final class SuiteCases
             ['fixtures/A.php' => "<?php\n\$check = 'Psalm\\Testing\\assertType';\n\$check('int', example_answer());\n"],
             2,
             ['fail fixtures/A.php: assert_type_in_string@2, assert_type@3'],
+            // where the call is not seen
+            onPsalm6: [2, ['fail fixtures/A.php: assert_type_in_string@2']],
         );
 
         yield 'one call, two types' => new SuiteCase(['fixtures/A.php' => self::traitOf('float')], 2, ['fail fixtures/A.php: assert_type_conflict@3']);

@@ -16,12 +16,14 @@ final readonly class Capabilities
      * @param string $version as Composer or Psalm gives it
      * @param string $source the directory of the package
      * @param bool $canFork Psalm can analyse with worker processes here
+     * @param bool $isPsalm6 it ignores COMPOSER_VENDOR_DIR, and `--test` uses no cache
      */
     public function __construct(
         public string $binary,
         public string $version,
         public string $source,
         public bool $canFork,
+        public bool $isPsalm6 = false,
     ) {}
 
     /**
@@ -39,12 +41,12 @@ final readonly class Capabilities
         $source = $package['install_path'] ?? \dirname($real);
         $version = $package['pretty_version'] ?? self::askVersion($real);
 
-        // it takes paths since 7.54, and its receipt names them and the files of the plugins
+        // it takes paths since 6.23 and 7.54, and its receipt names them and the files of the plugins
         if (!str_contains((string) @file_get_contents($source . '/src/Psalm/Internal/Testing/TestRun.php'), "'selection'")) {
-            throw new \InvalidArgumentException(\sprintf('%s is Psalm %s, which psalm-tester cannot read: it needs Psalm 7.54 or later.', $binary, $version));
+            throw new \InvalidArgumentException(\sprintf('%s is Psalm %s, which psalm-tester cannot read: it needs Psalm 6.23 or later, or 7.54 or later.', $binary, $version));
         }
 
-        return new self($binary, $version, (string) realpath($source), \function_exists('pcntl_fork'));
+        return new self($binary, $version, (string) realpath($source), \function_exists('pcntl_fork'), !str_contains((string) @file_get_contents($source . '/src/Psalm/Internal/Composer.php'), 'COMPOSER_VENDOR_DIR'));
     }
 
     /**
@@ -71,7 +73,7 @@ final readonly class Capabilities
     {
         $files = [];
 
-        foreach ([$project->root => $project->vendorDirectory(), $this->source => $this->source . '/vendor'] as $root => $vendor) {
+        foreach ([$project->root => $project->vendorDirectory(!$this->isPsalm6), $this->source => $this->source . '/vendor'] as $root => $vendor) {
             foreach ([$vendor . '/autoload.php', \dirname($root, 2) . '/autoload.php'] as $file) {
                 if (is_file($file)) {
                     $files[$file] = true;

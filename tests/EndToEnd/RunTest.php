@@ -74,7 +74,8 @@ final class RunTest extends TestCase
         self::assertSame($expected, $run('--jobs=4', '--threads=4'), 'fills the cache, with workers');
         self::assertSame($expected, $run('--jobs=4', '--threads=4'), 'warm, with workers');
         self::assertSame($expected, $run('--jobs=3'), 'warm');
-        self::assertCount(3, (array) glob($cache['XDG_CACHE_HOME'] . '/psalm-tester/*/*', GLOB_ONLYDIR));
+        // Psalm 6 has no cache for `--test`
+        self::assertCount(self::isPsalm6() ? 0 : 3, (array) glob($cache['XDG_CACHE_HOME'] . '/psalm-tester/*/*', GLOB_ONLYDIR));
     }
 
     public function testAnEditIsSeenThroughAWarmCache(): void
@@ -97,7 +98,7 @@ final class RunTest extends TestCase
      */
     #[TestWith(['<plugin filename="../../../hooks/Hook.php"/>', ['hooks/inc/rules.php', "<?php return 'x';"]], 'a file that a plugin file requires')]
     #[TestWith(['<pluginClass class="Acme\Hook"/>', ['resources/rules.json', '"x"']], 'data that a plugin class reads')]
-    #[TestWith(['<pluginClass class="Acme\StubHook"/>', ['data/a.phpstub', '<?php // nothing']], 'a directory of stubs that a plugin class reads too')]
+    #[TestWith(['<pluginClass class="Acme\StubHook"/>', ['data/a.phpstub', '<?php // nothing']], 'a stub that a plugin class reads too')]
     #[TestWith(['<pluginClass class="Acme\SupportHook"/>', ['tests/psalm/example/support/Rules.php', '<?php // nothing']], 'a file of support/')]
     public function testAnEditOfWhatAPluginReadsIsSeenThroughAWarmCache(string $plugin, array $edit): void
     {
@@ -130,7 +131,7 @@ final class RunTest extends TestCase
             'tests/psalm/example/fixtures/Answer.php' => "<?php\nnew Target(); // error: DeprecatedClass\n",
             'tests/psalm/example/psalm.xml' => str_replace(
                 ['</plugins>', 'errorLevel="1"'],
-                [$plugin . '</plugins><stubs><directory name="../../../data"/></stubs>', 'errorLevel="1" loadLibraryPlugins="false"'],
+                [$plugin . '</plugins><stubs><file name="../../../data/a.phpstub"/></stubs>', 'errorLevel="1" loadLibraryPlugins="false"'],
                 (string) file_get_contents($root . '/tests/psalm/example/psalm.xml'),
             ),
         ]);
@@ -158,7 +159,7 @@ final class RunTest extends TestCase
             self::assertSame(0, $exitCode, $output);
         }
 
-        self::assertCount(1, (array) glob($cache['XDG_CACHE_HOME'] . '/psalm-tester/*/*', GLOB_ONLYDIR), $output);
+        self::assertCount(self::isPsalm6() ? 0 : 1, (array) glob($cache['XDG_CACHE_HOME'] . '/psalm-tester/*/*', GLOB_ONLYDIR), $output);
 
         return $cache;
     }
@@ -217,6 +218,13 @@ final class RunTest extends TestCase
 
         [$exitCode, $output] = $this->psalmTester(['run', '--no-cache', '--psalm=vendor/bin/psalm'], ['COMPOSER_VENDOR_DIR' => $other . '/vendor'], $root);
 
+        if (self::isPsalm6()) {
+            // which does not look there
+            self::assertSame(0, $exitCode, $output);
+
+            return;
+        }
+
         self::assertStringContainsString("The plugin under test, Acme\\Plugin, was loaded from {$other}/vendor/acme/Plugin.php, which is not the code of this project.", $output);
         self::assertSame(255, $exitCode);
     }
@@ -240,7 +248,7 @@ final class RunTest extends TestCase
     public function testRequirementsAreAnsweredByTheProject(): void
     {
         $suite = $this->suite([
-            'fixtures/Holds.php' => "<?php\n// psalm-tester: requires php >=8.2\n// psalm-tester: requires ext-tokenizer\n// psalm-tester: requires vimeo/psalm >=7.54\n// psalm-tester: requires class Psalm\\Config\n// psalm-tester: requires interface Psalm\\Plugin\\PluginEntryPointInterface\n\$_ = example_forbidden(); // error: ExampleForbiddenCall\n",
+            'fixtures/Holds.php' => "<?php\n// psalm-tester: requires php >=8.2\n// psalm-tester: requires ext-tokenizer\n// psalm-tester: requires vimeo/psalm >=6.23\n// psalm-tester: requires class Psalm\\Config\n// psalm-tester: requires interface Psalm\\Plugin\\PluginEntryPointInterface\n\$_ = example_forbidden(); // error: ExampleForbiddenCall\n",
             'fixtures/Php.php' => "<?php\n// psalm-tester: requires php <8.2\n",
             'fixtures/Extension.php' => "<?php\n// psalm-tester: requires ext-nothing ^1\n",
             'fixtures/Package.php' => "<?php\n// psalm-tester: requires vimeo/psalm <6\n",
@@ -278,8 +286,12 @@ final class RunTest extends TestCase
         ]);
 
         [$exitCode, $output] = $this->psalmTester(['run', '--no-cache', $suite]);
-        self::assertSame(2, $exitCode, $output);
-        self::assertStringContainsString('Type coverage ', $output);
+
+        // it ignores the attribute
+        if (!self::isPsalm6()) {
+            self::assertSame(2, $exitCode, $output);
+            self::assertStringContainsString('Type coverage ', $output);
+        }
 
         [$exitCode, $output] = $this->psalmTester(['run', '--no-cache', $suite . '/fixtures/A.php']);
         self::assertSame(0, $exitCode, $output);

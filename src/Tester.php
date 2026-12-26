@@ -94,7 +94,7 @@ final readonly class Tester
 
         $base = ScanCache::defaultBase();
 
-        if ($request->useCache && $this->producer === null && $base !== null) {
+        if ($request->useCache && $this->producer === null && $base !== null && !$psalm->isPsalm6) {
             $cache = new ScanCache($project, $psalm, $autoloadFiles, $base, $request->written);
             $plans = array_map(static fn(RunPlan $plan): RunPlan => $plan->withCacheDirectory($plan->obstacle === null ? $cache->directory($plan) : null), $plans);
         }
