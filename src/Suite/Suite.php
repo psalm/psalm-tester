@@ -14,12 +14,14 @@ final readonly class Suite
      * @param string $directory real path
      * @param list<string> $fixtures real paths, sorted
      * @param list<string> $support real paths, sorted
+     * @param list<string> $links linked directories and dead links in fixtures/ and support/, which nobody follows
      */
     public function __construct(
         public string $directory,
         public SuiteConfig $config,
         public array $fixtures,
         public array $support,
+        public array $links = [],
     ) {}
 
     /**
@@ -39,12 +41,10 @@ final readonly class Suite
 
         $config = SuiteConfig::read($real . '/psalm.xml');
 
-        return new self(
-            $real,
-            $config,
-            self::files($real . '/fixtures', $config->extensions),
-            self::files($real . '/support', $config->extensions),
-        );
+        [$fixtures, $links] = self::files($real . '/fixtures', $config->extensions);
+        [$support, $linksInSupport] = self::files($real . '/support', $config->extensions);
+
+        return new self($real, $config, $fixtures, $support, [...$links, ...$linksInSupport]);
     }
 
     public static function isSuite(string $directory): bool
@@ -54,15 +54,16 @@ final readonly class Suite
 
     /**
      * @param list<lowercase-string> $extensions
-     * @return list<string>
+     * @return array{list<string>, list<string>} the files and the links
      */
     private static function files(string $directory, array $extensions): array
     {
         if (!\is_dir($directory)) {
-            return [];
+            return [[], []];
         }
 
         $files = [];
+        $links = [];
         $iterator = new \RecursiveIteratorIterator(new \RecursiveDirectoryIterator($directory, \FilesystemIterator::SKIP_DOTS));
 
         /** @var \SplFileInfo $file */
@@ -70,11 +71,14 @@ final readonly class Suite
             // any case: Psalm leaves out Foo.PHP, which then is unchecked rather than overlooked
             if ($file->isFile() && \in_array(\strtolower($file->getExtension()), $extensions, true)) {
                 $files[] = (string) $file->getRealPath();
+            } elseif ($file->isLink() && !$file->isFile()) {
+                $links[] = $file->getPathname();
             }
         }
 
         \sort($files, \SORT_STRING);
+        \sort($links, \SORT_STRING);
 
-        return $files;
+        return [$files, $links];
     }
 }

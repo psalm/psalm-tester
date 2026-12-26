@@ -43,6 +43,10 @@ final class Verifier
             $problems[] = self::unchecked('changed', $change . ' during the run, so the result is not about these files.');
         }
 
+        foreach (\array_filter($plan->suite->links, $plan->selection->selects(...)) as $link) {
+            $problems[] = new Finding('link', Verdict::Unchecked, 'Psalm does not follow this link, so nothing it leads to was checked: link the files one by one, or copy them.', data: ['file' => $link]);
+        }
+
         $receipt = $evidence->receipt;
         $evidenceParts = $receipt === null ? (string) $evidence->failure : Reconciliation::of($evidence, $receipt);
 
@@ -83,6 +87,11 @@ final class Verifier
         $touched = $analyzed + $receipt->calls + \array_fill_keys(\array_column($receipt->issues, 'file'), true);
 
         foreach (\array_keys(\array_intersect_key($plan->skipped + $plan->unselected, $touched)) as $file) {
+            // Psalm cannot ignore a linked file, and more files than selected do no harm
+            if (isset($plan->unselected[$file]) && !\str_starts_with($file, $plan->suite->directory . '/')) {
+                continue;
+            }
+
             $problems[] = new Finding('left_out_yet_analysed', Verdict::Fail, 'This file was left out of the run, yet Psalm analysed it.', data: ['file' => $file]);
         }
 
@@ -138,7 +147,8 @@ final class Verifier
             $match = 'unexpected';
 
             if ($plan->excludes($issue->file)) {
-                // R2 fails the run for it
+                // R2 fails the run for it, unless it is a linked file
+                $match = isset($plan->unselected[$issue->file]) ? 'not_checked' : $match;
             } elseif ($plan->isScoped() && \preg_match('/^' . FixtureHead::WHOLE_SUITE_ISSUE . '$/', $issue->type) === 1) {
                 $match = 'not_checked';
                 $wholeSuite[$issue->type] = ($wholeSuite[$issue->type] ?? 0) + 1;

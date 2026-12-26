@@ -66,6 +66,20 @@ final class SuiteLocatorTest extends TestCase
         $locator->locate([$path]);
     }
 
+    public function testALinkedFixtureBelongsToTheSuiteWithTheLink(): void
+    {
+        $root = $this->project();
+        \symlink($root . '/other/fixtures/One.php', $root . '/tests/psalm/b/fixtures/Linked.inc');
+        \symlink($root . '/tests/psalm/a', $root . '/linked-suite');
+        $locator = new SuiteLocator($root);
+
+        [$selection] = $locator->locate(['tests/psalm/a/../b/fixtures/Linked.inc']);
+        self::assertSame([$root . '/tests/psalm/b', [$root . '/other/fixtures/One.php']], [$selection->suite->directory, $selection->fixtures]);
+
+        [$selection] = $locator->locate(['linked-suite/fixtures/One.php']);
+        self::assertSame([$root . '/tests/psalm/a', [$root . '/tests/psalm/a/fixtures/One.php']], [$selection->suite->directory, $selection->fixtures]);
+    }
+
     public function testALinkedConfigIsAnError(): void
     {
         $root = $this->project();

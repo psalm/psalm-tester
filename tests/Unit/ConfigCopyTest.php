@@ -42,9 +42,9 @@ final class ConfigCopyTest extends TestCase
     {
         $directory = $this->suite(['psalm.xml' => self::INCLUDING, 'shared/plugins.xml' => self::PLUGINS]);
         $suite = Suite::load($directory);
-        $xml = $this->copy($suite, new RunPlan(Selection::whole($suite), new Snapshot([], ''), [], [], ['/A.php' => ['reason' => '', 'line' => 1]]));
+        $xml = $this->copy($suite, new RunPlan(Selection::whole($suite), new Snapshot([], ''), [], [], [$directory . '/A.php' => ['reason' => '', 'line' => 1]]));
 
-        self::assertStringContainsString('<ignoreFiles><file name="x"/><file name="/A.php"/></ignoreFiles>', $xml);
+        self::assertStringContainsString('<ignoreFiles><file name="x"/><file name="' . $directory . '/A.php"/></ignoreFiles>', $xml);
         self::assertStringContainsString('<file name="Extra.php"/>', $xml);
         // the included section is in the copy itself
         self::assertStringContainsString('<pluginClass class="A"/>', $xml);

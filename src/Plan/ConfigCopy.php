@@ -227,6 +227,10 @@ final readonly class ConfigCopy
         $ignore = self::firstChild($project, 'ignoreFiles') ?? self::append($document, $project, 'ignoreFiles', []);
 
         foreach (\array_keys($omitted) as $file) {
+            if (isset($plan->skipped[$file]) && !\str_starts_with($file, $plan->suite->directory . '/')) {
+                throw new \RuntimeException(\sprintf('A fixture whose requirement does not hold is a link to %s, and Psalm cannot leave a linked file out: copy it.', $file));
+            }
+
             self::append($document, $ignore, 'file', ['name' => $file]);
         }
     }

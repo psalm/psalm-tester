@@ -72,6 +72,33 @@ final class RunTest extends TestCase
         self::assertCount(3, (array) \glob($cache['XDG_CACHE_HOME'] . '/psalm-tester/*/*', \GLOB_ONLYDIR));
     }
 
+    public function testWhatALinkedDirectoryHoldsIsUnchecked(): void
+    {
+        $suite = $this->suite();
+        $elsewhere = $this->directory();
+        self::write($elsewhere, ['shared/Wrong.php' => "<?php\n\$_ = example_forbidden();\n", 'Linked.php' => "<?php\n\$_ = example_forbidden(); // error: ExampleForbiddenCall\n"]);
+        \symlink($elsewhere . '/Linked.php', $suite . '/fixtures/Linked.php');
+        [$exitCode, $output] = $this->psalmTester(['run', '--no-cache', $suite]);
+        self::assertSame(0, $exitCode, $output);
+        self::assertSame(0, $this->psalmTester(['run', '--no-cache', $suite . '/fixtures/Linked.php'])[0]);
+
+        $directive = "<?php\n// psalm-tester: requires php <8\n";
+        self::write($elsewhere, ['Skipped.php' => $directive]);
+        \symlink($elsewhere . '/Skipped.php', $suite . '/fixtures/Skipped.php');
+        [$exitCode, $output] = $this->psalmTester(['run', '--no-cache', $suite]);
+        self::assertSame(255, $exitCode);
+        self::assertStringContainsString('Psalm cannot leave a linked file out', $output);
+        \unlink($suite . '/fixtures/Skipped.php');
+
+        \symlink($elsewhere . '/shared', $suite . '/fixtures/shared');
+        [$exitCode, $output] = $this->psalmTester(['run', '--no-cache', $suite]);
+        self::assertSame(255, $exitCode);
+        self::assertStringContainsString($suite . '/fixtures/shared: Psalm does not follow this link', $output);
+
+        [$exitCode, $output] = $this->psalmTester(['run', '--no-cache', $suite . '/fixtures/Answer.php']);
+        self::assertSame(0, $exitCode, $output);
+    }
+
     public function testAnEditIsSeenThroughAWarmCache(): void
     {
         $suite = $this->suite();

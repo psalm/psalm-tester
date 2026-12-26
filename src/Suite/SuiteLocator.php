@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Psalm\Tester\Suite;
 
+use Symfony\Component\Filesystem\Path;
+
 /**
  * Finds the suites and fixtures that paths select.
  */
@@ -45,7 +47,10 @@ final readonly class SuiteLocator
                 throw new \InvalidArgumentException(\sprintf('%s does not exist.', $path));
             }
 
-            $directory = self::suiteDirectory($real);
+            // the suite of the path as it is given: a linked fixture is one of the suite with the link
+            $given = Path::canonicalize($path);
+            $directory = (\realpath($given) === $real ? self::suiteDirectory($given) : null) ?? self::suiteDirectory($real)
+                ?? throw new \InvalidArgumentException(\sprintf('%s is not inside a suite (a directory with psalm.xml and fixtures/).', $path));
             $suites[$directory] ??= Suite::load($directory);
 
             if ($real === $directory) {
@@ -86,15 +91,18 @@ final readonly class SuiteLocator
         return $configs === false ? [] : $configs;
     }
 
-    private static function suiteDirectory(string $path): string
+    /**
+     * @return ?string real path
+     */
+    private static function suiteDirectory(string $path): ?string
     {
         for ($directory = $path; ; $directory = \dirname($directory)) {
             if (Suite::isSuite($directory)) {
-                return $directory;
+                return (string) \realpath($directory);
             }
 
             if (\dirname($directory) === $directory) {
-                throw new \InvalidArgumentException(\sprintf('%s is not inside a suite (a directory with psalm.xml and fixtures/).', $path));
+                return null;
             }
         }
     }

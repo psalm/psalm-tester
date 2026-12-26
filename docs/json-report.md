@@ -94,6 +94,7 @@ Kinds of `problems`:
 |---|---|
 | `no_evidence` | Psalm crashed, refused the config or left a report that contradicts itself, or every selected fixture is skipped |
 | `changed` | A file of the suite changed during the run |
+| `link` | A linked directory, or a link that leads nowhere, in `fixtures/` or `support/`: Psalm does not follow it |
 | `plugin_not_loaded` | The plugin under test was not loaded, or not from this project |
 | `no_control` | No fixture that runs has an expectation |
 | `policy` | A policy failed the run, such as `minTypeCoverage` |
