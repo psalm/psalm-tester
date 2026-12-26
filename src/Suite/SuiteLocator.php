@@ -26,7 +26,7 @@ final readonly class SuiteLocator
      * @param list<string> $filters of what the paths select, only the fixtures that one of these regular expressions finds
      * @return non-empty-list<Selection> sorted by suite directory
      * @throws \InvalidArgumentException
-     * @throws \RuntimeException when a file of a suite cannot be read
+     * @throws \RuntimeException when a file of a suite cannot be read, or a directory in tests/psalm not entered
      */
     public function locate(array $paths, bool $wholeSuite = false, array $filters = []): array
     {
@@ -138,10 +138,17 @@ final readonly class SuiteLocator
 
     /**
      * @return list<string>
+     * @throws \RuntimeException
      */
     private function defaultSuites(): array
     {
-        return array_values(array_filter(Files::in($this->root . '/tests/psalm'), static fn(string $directory): bool => is_file($directory . '/psalm.xml')));
+        return array_values(array_filter(Files::in($this->root . '/tests/psalm'), static function (string $directory): bool {
+            if (is_dir($directory) && !is_executable($directory)) {
+                throw new \RuntimeException(\sprintf('%s cannot be entered, so there is no telling whether it is a suite: check its permissions.', $directory));
+            }
+
+            return is_file($directory . '/psalm.xml');
+        }));
     }
 
     /**

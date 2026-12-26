@@ -398,6 +398,23 @@ final class RunTest extends TestCase
         self::assertStringNotContainsString('::', $output);
     }
 
+    public function testASuiteDirectoryThatCannotBeEnteredIsExitCode255(): void
+    {
+        $root = $this->pluginProject('src');
+        self::write($root, ['tests/psalm/closed/psalm.xml' => '<psalm/>']);
+        chmod($root . '/tests/psalm/closed', 0);
+
+        if (is_executable($root . '/tests/psalm/closed')) {
+            self::markTestSkipped('This user can enter every directory.');
+        }
+
+        [$exitCode, $output, $error] = $this->command(['run', '--no-cache'], $root);
+
+        chmod($root . '/tests/psalm/closed', 0o700);
+        self::assertSame([255, ''], [$exitCode, $output]);
+        self::assertStringContainsString($root . '/tests/psalm/closed cannot be entered', $error);
+    }
+
     public function testTheFullOutputOfACrashIsOnlyForThisUser(): void
     {
         $directory = $this->directory();
