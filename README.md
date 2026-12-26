@@ -353,16 +353,18 @@ On PHP 8.4 and later, the oldest dependencies of Psalm 7.51 crash its worker pro
 
 ## Cache
 
-`run` keeps Psalm's scan cache in `$XDG_CACHE_HOME/psalm-tester` (`~/.cache/psalm-tester` by default). A cache is used again only while these stay the same:
+A plugin can change what Psalm keeps from scanning, so psalm/tester only keeps Psalm's scan cache for a suite whose last cold run of Psalm took 3 seconds or more. Smaller suites always run cold, which is faster than filling a cache. The caches are in `$XDG_CACHE_HOME/psalm-tester` (`~/.cache/psalm-tester` by default), and one is used again only while these stay the same:
 
 - the versions of Psalm and PHP, and the installed packages
-- the contents of `composer.json`, of every file in the `autoload` and `autoload-dev` paths, and in `stubs/` and `stub/`
-- `psalm.xml`, the autoloader and stubs it names, and the files beside them
+- every file of the project, except `vendor/`, `.git`, `node_modules`, and the PHP files in `fixtures/` and `support/`, whose changes Psalm sees itself
+- the files outside of the project that `composer.json` loads or `psalm.xml` names as stubs
 - for a scoped run or a run with skips, the selection of fixtures
 
-Editing a fixture keeps the cache. After any other change, the first run is cold, the second one fills the cache and is slower, and later ones are warm. A CI job that does not keep the directory is therefore always cold. Keeping it, as the workflow of `init-ci` does, helps only the pushes that change nothing but fixtures.
+After a change, the first run is cold, the second one fills the cache and is slower, and later ones are warm. A CI job that does not keep the directory is always cold.
 
-Pass `--no-cache` if your plugin reads files outside these paths while Psalm scans. A suite whose `psalm.xml` sets `cacheDirectory` always runs cold.
+A suite also runs cold when psalm/tester cannot know what it depends on: a link that leads nowhere, a plugin file or an autoloader outside of the project, more than 20,000 files or 256 MB outside of `vendor/`. `-v` says why. A suite whose `psalm.xml` sets `cacheDirectory` always runs cold.
+
+If your plugin reads other files, such as one in the home directory, declare them with `Psalm\Plugin\PluginFileReadsInterface`: Psalm then keys its caches on them. For anything else, such as an environment variable, pass `--no-cache`.
 
 ## Speed
 

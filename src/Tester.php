@@ -96,12 +96,17 @@ final readonly class Tester
         $cache = null;
 
         if ($request->useCache && $this->producer === null) {
-            $cache = new ScanCache($project, $psalm, ScanCache::defaultBase());
+            $cache = new ScanCache($project, $psalm, $autoloadFiles, ScanCache::defaultBase(), $request->written);
             $plans = \array_map(static fn(RunPlan $plan): RunPlan => $plan->withCacheDirectory($plan->obstacle === null ? $cache->directory($plan) : null), $plans);
         }
 
-        $task = static function (RunPlan $plan) use ($producer, $plugin, $onSuite): SuiteResult {
+        $task = static function (RunPlan $plan) use ($producer, $plugin, $onSuite, $cache): SuiteResult {
             $evidence = $plan->obstacle === null ? $producer->produce($plan) : Evidence::missing($plan->obstacle);
+
+            if ($evidence->receipt !== null) {
+                $cache?->measured($plan, $evidence->seconds);
+            }
+
             $result = Verifier::verify(
                 $plan,
                 $evidence,
@@ -120,10 +125,9 @@ final readonly class Tester
             $suites = (new Scheduler($slots, $cancellation))->run($plans, $task);
         } finally {
             awaitAll([$plugin]);
-            $cache?->close();
+            $notes = $cache?->close() ?? [];
         }
 
-        $notes = [];
 
         if ($request->threads !== null && $request->threads > $slots) {
             $notes[] = \sprintf('Each suite gets at most %d of the %d threads: that is how many jobs may run at once.', $slots, $request->threads);

@@ -19,14 +19,18 @@ final readonly class SuiteConfig
      * @param string $contents with the XIncludes expanded
      * @param non-empty-list<lowercase-string> $extensions of the files Psalm analyses, without the dot
      * @param bool $setsCacheDirectory the config chooses where Psalm keeps its cache
-     * @param list<string> $runtimeFiles the autoloader and the stubs, as the config names them
+     * @param list<string> $code the files the config has Psalm run: the autoloader, plugins, scanners and checkers
+     * @param list<string> $stubs files and directories
+     * @param bool $isBase the paths of the config are relative to it, not to the directory Psalm runs in
      */
     public function __construct(
         public string $path,
         public string $contents,
         public array $extensions = ['php'],
         public bool $setsCacheDirectory = false,
-        public array $runtimeFiles = [],
+        public array $code = [],
+        public array $stubs = [],
+        public bool $isBase = true,
     ) {}
 
     public static function read(string $path): self
@@ -41,18 +45,23 @@ final readonly class SuiteConfig
 
         $root = $document->documentElement;
         $extensions = [];
-        $files = [];
-
-        if ($root !== null && $root->getAttribute('autoloader') !== '') {
-            $files[] = $root->getAttribute('autoloader');
-        }
+        $code = [$root?->getAttribute('autoloader') ?? ''];
+        $stubs = [];
 
         foreach (self::children($root, 'fileExtensions', 'extension') as $extension) {
             $extensions[] = \strtolower(\ltrim($extension->getAttribute('name'), '.'));
+            $code[] = $extension->getAttribute('scanner');
+            $code[] = $extension->getAttribute('checker');
         }
 
-        foreach (self::children($root, 'stubs', 'file') as $stub) {
-            $files[] = $stub->getAttribute('name');
+        foreach (self::children($root, 'plugins', 'plugin') as $plugin) {
+            $code[] = $plugin->getAttribute('filename');
+        }
+
+        foreach (['file', 'directory'] as $kind) {
+            foreach (self::children($root, 'stubs', $kind) as $stub) {
+                $stubs[] = $stub->getAttribute('name');
+            }
         }
 
         return new self(
@@ -60,8 +69,20 @@ final readonly class SuiteConfig
             (string) $document->saveXML(),
             $extensions === [] ? ['php'] : $extensions,
             $root !== null && $root->hasAttribute('cacheDirectory'),
-            $files,
+            \array_values(\array_filter($code, static fn(string $file): bool => $file !== '')),
+            $stubs,
+            \in_array($root?->getAttribute('resolveFromConfigFile') ?? '', ['', 'true', '1'], true),
         );
+    }
+
+    /**
+     * What the paths of the config are relative to.
+     *
+     * @param string $root the directory Psalm runs in
+     */
+    public function base(string $root): string
+    {
+        return $this->isBase ? \dirname($this->path) : $root;
     }
 
     /**

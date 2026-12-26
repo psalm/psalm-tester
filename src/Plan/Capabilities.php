@@ -17,14 +17,12 @@ final readonly class Capabilities
      * @param string $version as Composer or Psalm gives it
      * @param string $source the directory of the package
      * @param bool $canFork Psalm can analyse with worker processes here
-     * @param ?Installation $installation the Composer vendor directory Psalm is in
      */
     public function __construct(
         public string $binary,
         public string $version,
         public string $source,
         public bool $canFork,
-        public ?Installation $installation = null,
     ) {}
 
     /**
@@ -46,7 +44,7 @@ final readonly class Capabilities
             throw new \InvalidArgumentException(\sprintf('%s is Psalm %s, which has no --test: psalm-tester needs Psalm 7.51 or later.', $binary, $version));
         }
 
-        return new self($binary, $version, (string) \realpath($source), \function_exists('pcntl_fork'), $installation);
+        return new self($binary, $version, (string) \realpath($source), \function_exists('pcntl_fork'));
     }
 
     /**

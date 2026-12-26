@@ -54,8 +54,8 @@ final class RunCommand extends Command
                 A path inside fixtures/ makes a scoped run: Psalm analyses only these fixtures and support/, and what
                 needs the whole suite is listed as not checked.
 
-                The first run after a change of the plugin, the config or the installed packages is cold, the second
-                one fills Psalm's scan cache, and later runs use it. <info>--no-cache</info> always runs cold.
+                A suite that takes Psalm 3 seconds or more has a scan cache. The first run after a change of a file is cold, the second
+                one fills the cache, and later ones use it. <info>--no-cache</info> always runs cold.
 
                 <info>--format=github</info> prints the text and an annotation per mistake. <info>--log-junit</info> writes a test case per fixture.
                 <info>-v</info> also shows what passed, the skipped fixtures and the infos.
@@ -80,6 +80,7 @@ final class RunCommand extends Command
             default => throw new InvalidOptionException(\sprintf('--format takes %s, not %s.', \implode(', ', self::FORMATS), $format)),
         };
         $tester = new Tester($this->directory);
+        $junit = $options['log-junit'] === null ? null : Path::makeAbsolute($options['log-junit'], $this->directory);
         $selections = $tester->select($paths, $options['whole-suite']);
         $result = $tester->run(new RunRequest(
             $selections,
@@ -88,11 +89,12 @@ final class RunCommand extends Command
             !$options['no-cache'],
             $options['psalm'] === null ? null : Path::makeAbsolute($options['psalm'], $this->directory),
             $options['plugin'],
+            $junit === null ? [] : [$junit],
         ), self::progress(\count($selections), $output));
         $output->write($reporter->render($result), false, OutputInterface::OUTPUT_RAW);
 
-        if ($options['log-junit'] !== null) {
-            (new Filesystem())->dumpFile(Path::makeAbsolute($options['log-junit'], $this->directory), (new JunitReporter())->render($result));
+ if ($junit !== null) {
+            (new Filesystem())->dumpFile($junit, (new JunitReporter())->render($result));
         }
 
         return $result->verdict()->exitCode();

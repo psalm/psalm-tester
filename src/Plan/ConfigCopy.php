@@ -56,8 +56,7 @@ final readonly class ConfigCopy
         $origins = self::origins($document, $located, $source);
 
         if ($plan->excludesFiles()) {
-            $fromConfig = $document->documentElement?->getAttribute('resolveFromConfigFile') ?? '';
-            self::narrow($document, $plan, \in_array($fromConfig, ['', 'true', '1'], true) ? \dirname($source) : $root);
+            self::narrow($document, $plan, $plan->suite->config->base($root));
         }
 
         $xml = $document->saveXML();

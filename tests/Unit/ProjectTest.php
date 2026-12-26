@@ -6,6 +6,7 @@ namespace Psalm\Tester\Tests\Unit;
 
 use Amp\NullCancellation;
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;
 use Psalm\Tester\Files;
 use Psalm\Tester\Requirement\ComposerRuntimeProbe;
@@ -25,6 +26,9 @@ use Psalm\Tester\Verdict\PluginUnderTest;
 final class ProjectTest extends TestCase
 {
     use RunsSuites;
+
+    /** @var list<string> of the last run */
+    private array $notes = [];
 
     /** VENDOR: where Acme\\ lies, from the vendor directory */
     private const AUTOLOAD = '<?php require_once \'' . __DIR__ . '/../../vendor/composer/ClassLoader.php\'; $loader = new Composer\Autoload\ClassLoader(); $loader->addPsr4("Acme\\\\", __DIR__ . "VENDOR"); $loader->addPsr4("Lib\\\\", __DIR__ . "/lib"); $loader->register(); return $loader;';
@@ -82,7 +86,7 @@ final class ProjectTest extends TestCase
         $binary = $root . '/vendor/bin/psalm';
         $capabilities = Capabilities::of($binary);
 
-        self::assertSame(['7.51.0', $root . '/vendor'], [$capabilities->version, $capabilities->installation?->vendor]);
+        self::assertSame(['7.51.0', $root . '/vendor/vimeo/psalm'], [$capabilities->version, $capabilities->source]);
         self::assertSame([\PHP_BINARY, $binary, '--test'], $capabilities->command(['--test']));
 
         // as in Psalm 7.50 and 6
@@ -105,11 +109,10 @@ final class ProjectTest extends TestCase
         self::assertNotNull($first);
         self::assertSame($first, $this->cacheDirectory($root), 'nothing changed');
 
-        // what Psalm does see
-        self::write($suite, ['fixtures/A.php' => '<?php f();', 'fixtures/New.php' => '<?php']);
+        // what Psalm does see, and what nothing reads
+        self::write($suite, ['fixtures/A.php' => '<?php f();', 'fixtures/New.php' => '<?php', 'support/New.php' => '<?php', '.psalm-tester-1.xml' => '']);
+        self::write($root, ['.git/index' => '', 'node_modules/a.js' => '', 'vendor/lib/Plugin.php' => '<?php // new', 'cache/new' => '', 'junit.xml' => 'new']);
         self::assertSame($first, $this->cacheDirectory($root), 'a fixture');
-        self::write($root, ['README.md' => 'new']);
-        self::assertSame($first, $this->cacheDirectory($root), 'another file');
 
         $seen = [$first => true];
 
@@ -118,17 +121,72 @@ final class ProjectTest extends TestCase
             'src/Hooks/New.php' => '<?php',
             'stubs/a.phpstub' => '<?php // new',
             'helpers.php' => '<?php // new',
+            'README.md' => 'any file: a plugin can read it',
+            'resources/rules.json' => '[]',
+            'tests/psalm/a/fixtures/data.json' => '[]',
             'vendor/composer/installed.php' => '<?php return ["versions" => ["new/package" => [], "vimeo/psalm" => ["pretty_version" => "7.51.0", "install_path" => __DIR__ . "/../vimeo/psalm"]]];',
             'tests/psalm/a/psalm.xml' => '<psalm autoloader="../boot/autoload.php" errorLevel="2"/>',
             'tests/psalm/boot/autoload.php' => '<?php // new',
             'tests/psalm/boot/beside.php' => '<?php // new',
+            '../outside/Class.php' => '<?php // new',
+            '../stubs/deep/a.phpstub' => '<?php // new',
         ] as $file => $contents) {
+            if ($file === '../stubs/deep/a.phpstub') {
+                self::write($root, ['tests/psalm/a/psalm.xml' => '<psalm><stubs><directory name="../../../../stubs"/></stubs></psalm>']);
+                $this->cacheDirectory($root);
+            }
+
             self::write($root, [$file => $contents]);
             self::assertNull($this->cacheDirectory($root), $file);
-            $directory = (string) $this->cacheDirectory($root);
+            $directory = $this->cacheDirectory($root);
+            self::assertNotNull($directory, $file . \implode(', ', $this->notes));
             self::assertArrayNotHasKey($directory, $seen, $file);
             $seen[$directory] = true;
         }
+    }
+
+    public function testASuiteThatIsFastEnoughIsNotCached(): void
+    {
+        $root = $this->project();
+
+        self::assertNull($this->cacheDirectory($root, 2.9));
+        self::assertNull($this->cacheDirectory($root, 3.0), 'the last cold run took less than 3 s');
+        self::assertNotNull($this->cacheDirectory($root));
+    }
+
+    /**
+     * What the run depends on is not known, so a cache could hide a change.
+     *
+     * @param array<string, string> $links
+     */
+    #[TestWith(['<psalm autoloader="../../../../boot.php"/>', 'has Psalm run ../../../../boot.php, which is not a file of the project'])]
+    #[TestWith(['<psalm><plugins><plugin filename="../../../../boot.php"/></plugins></psalm>', 'has Psalm run ../../../../boot.php'])]
+    #[TestWith(['<psalm><fileExtensions><extension name=".x" scanner="../../../../boot.php"/></fileExtensions></psalm>', 'has Psalm run ../../../../boot.php'])]
+    #[TestWith(['<psalm><stubs><file name="missing.phpstub"/></stubs></psalm>', 'names missing.phpstub, which is not there'])]
+    #[TestWith(['<psalm/>', 'resources/data leads nowhere', ['resources/data' => '/nonexistent']])]
+    public function testARunThatDependsOnTheUnknownIsCold(string $config, string $why, array $links = []): void
+    {
+        $root = $this->project(['tests/psalm/a/psalm.xml' => $config, '../boot.php' => '<?php', 'resources/a' => '']);
+
+        foreach ($links as $link => $target) {
+            \symlink($target, $root . '/' . $link);
+        }
+
+        self::assertNull($this->cacheDirectory($root));
+        self::assertNull($this->cacheDirectory($root));
+        self::assertStringContainsString($why, \implode("\n", $this->notes));
+    }
+
+    public function testALinkedDirectoryOfTheProjectIsLookedAt(): void
+    {
+        $root = $this->project(['../elsewhere/rules.json' => '1']);
+        \symlink($root . '/../elsewhere', $root . '/rules');
+        \symlink($root, $root . '/loop');
+        $this->cacheDirectory($root);
+        self::assertNotNull($this->cacheDirectory($root));
+        self::write($root, ['../elsewhere/rules.json' => '2']);
+
+        self::assertNull($this->cacheDirectory($root));
     }
 
     public function testACommitOfTheProjectIsNoNewWorld(): void
@@ -151,24 +209,42 @@ final class ProjectTest extends TestCase
         self::assertNull($this->cacheDirectory($root));
     }
 
-    public function testAWorldThatChangesDuringTheRunLeavesNoCache(): void
+    #[TestWith(['src/Plugin.php'])]
+    #[TestWith(['../stubs/a.phpstub'])]
+    public function testAWorldThatChangesDuringTheRunLeavesNoCache(string $file): void
     {
-        $root = $this->project();
-        $cache = new ScanCache(new Project($root), Capabilities::of($root . '/vendor/bin/psalm'), $root . '/cache');
-        $cache->directory(self::plan($root));
-        $directory = (string) $cache->directory(self::plan($root));
-        $cache->close();
+        $root = $this->project(['tests/psalm/a/psalm.xml' => '<psalm><stubs><file name="../../../../stubs/a.phpstub"/></stubs></psalm>', '../stubs/a.phpstub' => '<?php']);
+        $this->cacheDirectory($root);
+        $directory = (string) $this->cacheDirectory($root);
         self::assertDirectoryExists($directory);
 
-        $cache->directory(self::plan($root));
-        self::write($root, ['src/Plugin.php' => '<?php /* changed by the developer while Psalm runs */']);
+        $cache = $this->cache($root);
+        self::assertSame($directory, $cache->directory(self::plan($root)));
+        self::write($root, [$file => '<?php /* changed by the developer while Psalm runs */']);
         $cache->close();
         self::assertDirectoryDoesNotExist($directory);
     }
 
-    private function cacheDirectory(string $root): ?string
+    /**
+     * What a run gets, which takes $seconds when it is cold.
+     */
+    private function cacheDirectory(string $root, float $seconds = 5.0): ?string
     {
-        return (new ScanCache(new Project($root), Capabilities::of($root . '/vendor/bin/psalm'), $root . '/cache'))->directory(self::plan($root));
+        $cache = $this->cache($root);
+        $plan = self::plan($root);
+        $directory = $cache->directory($plan);
+        $cache->measured($plan->withCacheDirectory($directory), $seconds);
+        $this->notes = $cache->close();
+
+        return $directory;
+    }
+
+    private function cache(string $root): ScanCache
+    {
+        $project = new Project($root);
+        $psalm = Capabilities::of($root . '/vendor/bin/psalm');
+
+        return new ScanCache($project, $psalm, $psalm->autoloadFiles($project), $root . '/cache', [$root . '/junit.xml']);
     }
 
     private static function plan(string $root): RunPlan
@@ -183,9 +259,11 @@ final class ProjectTest extends TestCase
      */
     private function project(array $files = []): string
     {
-        $root = $this->directory();
+        $root = $this->directory() . '/project';
         self::write($root, [
-            'composer.json' => '{"autoload": {"psr-4": {"Acme\\\\": "src/"}, "files": ["helpers.php"]}, "extra": {"psalm": {"pluginClass": "Acme\\\\Plugin"}}}',
+            'composer.json' => '{"autoload": {"psr-4": {"Acme\\\\": "src/"}, "classmap": ["../outside"], "files": ["helpers.php"]}, "extra": {"psalm": {"pluginClass": "Acme\\\\Plugin"}}}',
+            '../outside/Class.php' => '<?php',
+            '../stubs/deep/a.phpstub' => '<?php',
             'helpers.php' => '<?php',
             'src/Plugin.php' => '<?php namespace Acme; class Plugin {}',
             'stubs/a.phpstub' => '<?php',

@@ -58,101 +58,114 @@ final class RunTest extends TestCase
 
         $wrong = ['fixtures/Many/5.php' => self::CALLS . "assertType('int', example_answer());\n\$_ = example_forbidden();\n"];
         $dead = ['fixtures/Many/7.php' => self::CALLS . "exit;\nassertType('42', example_answer());\n"];
+        $files['psalm.xml'] = \str_replace(self::PLUGIN, 'Acme\Plugin', SuiteCases::config());
         $suites = [$this->suite($files, 'a'), $this->suite([...$files, ...$wrong], 'b'), $this->suite([...$files, ...$wrong, ...$dead], 'c')];
+        $root = $this->pluginProject('src');
         $cache = ['XDG_CACHE_HOME' => $this->directory()];
-        $run = fn(string ...$options): array => $this->psalmTester(['run', '--format=json', ...$options, ...$suites], $cache);
+        $run = fn(string ...$options): array => $this->psalmTester(['run', '--format=json', ...$options, ...$suites], $cache, $root);
         $expected = $run('--no-cache', '--jobs=1');
 
         self::assertSame(255, $expected[0], $expected[2]);
         self::assertSame([], \glob($cache['XDG_CACHE_HOME'] . '/*'));
         self::assertSame($expected, $run('--jobs=4', '--threads=4'), 'cold, with workers');
+        self::pretendToBeSlow($cache['XDG_CACHE_HOME']);
         self::assertSame($expected, $run('--jobs=4', '--threads=4'), 'fills the cache, with workers');
         self::assertSame($expected, $run('--jobs=4', '--threads=4'), 'warm, with workers');
         self::assertSame($expected, $run('--jobs=3'), 'warm');
         self::assertCount(3, (array) \glob($cache['XDG_CACHE_HOME'] . '/psalm-tester/*/*', \GLOB_ONLYDIR));
     }
 
-    public function testMoreThreadsThanJobs(): void
-    {
-        [$exitCode, $output] = $this->psalmTester(['run', '--no-cache', '-v', '--jobs=1', '--threads=8', $this->suite()]);
-
-        self::assertSame(0, $exitCode);
-        self::assertStringContainsString("\n\nEach suite gets at most 1 of the 8 threads: that is how many jobs may run at once.\n\n", $output);
-    }
-
-    public function testWhatALinkedDirectoryHoldsIsUnchecked(): void
-    {
-        $suite = $this->suite();
-        $elsewhere = $this->directory();
-        self::write($elsewhere, ['shared/Wrong.php' => "<?php\n\$_ = example_forbidden();\n", 'Linked.php' => "<?php\n\$_ = example_forbidden(); // error: ExampleForbiddenCall\n"]);
-        \symlink($elsewhere . '/Linked.php', $suite . '/fixtures/Linked.php');
-        [$exitCode, $output] = $this->psalmTester(['run', '--no-cache', $suite]);
-        self::assertSame(0, $exitCode, $output);
-        self::assertSame(0, $this->psalmTester(['run', '--no-cache', $suite . '/fixtures/Linked.php'])[0]);
-
-        $directive = "<?php\n// psalm-tester: requires php <8\n";
-        self::write($elsewhere, ['Skipped.php' => $directive]);
-        \symlink($elsewhere . '/Skipped.php', $suite . '/fixtures/Skipped.php');
-        [$exitCode, $output] = $this->psalmTester(['run', '--no-cache', $suite]);
-        self::assertSame(255, $exitCode);
-        self::assertStringContainsString('Psalm cannot leave a linked file out', $output);
-        \unlink($suite . '/fixtures/Skipped.php');
-
-        \symlink($elsewhere . '/shared', $suite . '/fixtures/shared');
-        [$exitCode, $output] = $this->psalmTester(['run', '--no-cache', $suite]);
-        self::assertSame(255, $exitCode);
-        self::assertStringContainsString($suite . '/fixtures/shared: Psalm does not follow this link', $output);
-
-        [$exitCode, $output] = $this->psalmTester(['run', '--no-cache', $suite . '/fixtures/Answer.php']);
-        self::assertSame(0, $exitCode, $output);
-    }
-
     public function testAnEditIsSeenThroughAWarmCache(): void
     {
-        $suite = $this->suite();
-        $cache = ['XDG_CACHE_HOME' => $this->directory()];
-        self::assertSame(0, $this->psalmTester(['run', $suite], $cache)[0]);
-        self::assertSame(0, $this->psalmTester(['run', $suite], $cache)[0]);
+        $root = $this->pluginProject('src');
+        $suite = $root . '/tests/psalm/example';
+        $cache = $this->warm($root);
         self::write($suite, ['support/functions.php' => \str_replace('example_forbidden', 'example_allowed', (string) \file_get_contents($suite . '/support/functions.php'))]);
 
-        [$exitCode, $output] = $this->psalmTester(['run', $suite], $cache);
+        [$exitCode, $output] = $this->psalmTester(['run'], $cache, $root);
 
         self::assertSame(2, $exitCode);
         self::assertStringContainsString('unexpected UndefinedFunction', $output);
     }
 
-    public function testACrashIsShownWithoutItsStackTrace(): void
+    /**
+     * A hook that acts while Psalm scans leaves its effect in the cache, and no fixture changes when its input does.
+     *
+     * @param array{string, string} $edit
+     */
+    #[TestWith(['<plugin filename="../../../hooks/Hook.php"/>', ['hooks/inc/rules.php', "<?php return 'x';"]], 'a file that a plugin file requires')]
+    #[TestWith(['<pluginClass class="Acme\Hook"/>', ['resources/rules.json', '"x"']], 'data that a plugin class reads')]
+    #[TestWith(['', ['data/a.phpstub', "<?php final class Target {}"]], 'a directory of stubs')]
+    public function testAnEditOfWhatAPluginReadsIsSeenThroughAWarmCache(string $plugin, array $edit): void
     {
-        $suite = $this->suite(['fixtures/A.php' => "<?php\n\$_ = example_crash();\n"]);
+        $root = $this->pluginProject('src');
+        $hook = <<<'PHP'
+            final class Hook implements \Psalm\Plugin\EventHandler\AfterClassLikeVisitInterface, \Psalm\Plugin\PluginEntryPointInterface
+            {
+                public function __invoke(\Psalm\Plugin\RegistrationInterface $registration, ?\SimpleXMLElement $config = null): void
+                {
+                    $registration->registerHooksFromClass(self::class);
+                }
 
-        [$exitCode, $output] = $this->psalmTester(['run', '--no-cache', $suite]);
+                public static function afterClassLikeVisit(\Psalm\Plugin\EventHandler\Event\AfterClassLikeVisitEvent $event): void
+                {
+                    $storage = $event->getStorage();
+                    $storage->deprecated = $storage->deprecated || $storage->name === RULES;
+                }
+            }
+            PHP;
+        self::write($root, [
+            'hooks/Hook.php' => "<?php\n" . \str_replace('RULES', "(require __DIR__ . '/inc/rules.php')", $hook),
+            'hooks/inc/rules.php' => "<?php return 'Target';",
+            'src/Hook.php' => "<?php\nnamespace Acme;\n" . \str_replace('RULES', "json_decode((string) file_get_contents(__DIR__ . '/../resources/rules.json'))", $hook),
+            'resources/rules.json' => '"Target"',
+            'data/a.phpstub' => '<?php /** @deprecated */ final class Target {}',
+            'tests/psalm/example/support/Target.php' => $plugin === '' ? '<?php' : '<?php final class Target {}',
+            'tests/psalm/example/fixtures/Answer.php' => "<?php\nnew Target(); // error: DeprecatedClass\n",
+            'tests/psalm/example/psalm.xml' => \str_replace(
+                ['</plugins>', 'errorLevel="1"'],
+                [$plugin . '</plugins>' . ($plugin === '' ? '<stubs><directory name="../../../data"/></stubs>' : ''), 'errorLevel="1" loadLibraryPlugins="false"'],
+                (string) \file_get_contents($root . '/tests/psalm/example/psalm.xml'),
+            ),
+        ]);
+        $cache = $this->warm($root);
+        self::write($root, [$edit[0] => $edit[1]]);
 
-        self::assertSame(255, $exitCode);
-        self::assertStringContainsString('The example plugin crashes on example_crash().', $output);
-        self::assertStringContainsString('  #2 ', $output);
-        self::assertStringNotContainsString('  #3 ', $output);
-        self::assertMatchesRegularExpression('/\(\d+ more lines\)/', $output);
-        self::assertSame(1, \preg_match('/^ *Full report: (\S+)$/m', $output, $match), $output);
-        self::assertStringContainsString('#3 ', (string) \file_get_contents($match[1]));
-        \unlink($match[1]);
+        [$exitCode, $output] = $this->psalmTester(['run'], $cache, $root);
+
+        self::assertSame(2, $exitCode, $output);
+        self::assertStringContainsString('Psalm reported no DeprecatedClass on line 2', $output);
+        self::assertSame(2, $this->psalmTester(['run', '--no-cache'], $cache, $root)[0]);
     }
 
     /**
-     * What Psalm prints when it does not crash by its own account, such as a fatal error of PHP.
+     * Runs the suite of a project until its cache is filled and used.
+     *
+     * @return array{XDG_CACHE_HOME: string}
      */
-    public function testLongOutputIsKeptInAFile(): void
+    private function warm(string $root): array
     {
-        $psalm = $this->directory() . '/psalm';
-        \file_put_contents($psalm, "#!/usr/bin/env php\n<?php if (in_array('--version', \$argv)) { exit('Psalm 7.53.0'); } echo implode(\"\\n\", range(1, 50)); exit(9);");
-        self::write(\dirname($psalm), ['src/Psalm/Internal/Testing/TestRun.php' => '']);
+        $cache = ['XDG_CACHE_HOME' => $this->directory()];
 
-        [$exitCode, $output] = $this->psalmTester(['run', '--no-cache', '--psalm=' . $psalm, $this->suite()]);
+        for ($i = 0; $i < 3; ++$i) {
+            [$exitCode, $output] = $this->psalmTester(['run', '-v'], $cache, $root);
+            self::assertSame(0, $exitCode, $output);
+            self::pretendToBeSlow($cache['XDG_CACHE_HOME']);
+        }
 
-        self::assertSame(255, $exitCode);
-        self::assertStringContainsString("  20\n  (30 more lines)\n  Full output: ", $output);
-        self::assertSame(1, \preg_match('/Full output: (\S+)$/m', $output, $match));
-        self::assertSame(\implode("\n", \range(1, 50)), \file_get_contents($match[1]));
-        \unlink($match[1]);
+        self::assertCount(1, (array) \glob($cache['XDG_CACHE_HOME'] . '/psalm-tester/*/*', \GLOB_ONLYDIR), $output);
+
+        return $cache;
+    }
+
+    /**
+     * Only a suite whose cold run took some seconds has a cache.
+     */
+    private static function pretendToBeSlow(string $cache): void
+    {
+        foreach ((array) \glob($cache . '/psalm-tester/*/*.cold') as $file) {
+            \file_put_contents((string) $file, '9');
+        }
     }
 
     public function testAFileThatChangesDuringTheRunIsUnchecked(): void

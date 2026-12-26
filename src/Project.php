@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace Psalm\Tester;
 
 use Composer\Autoload\ClassLoader;
-use Psalm\Tester\Suite\Suite;
+use Symfony\Component\Filesystem\Path;
 
 /**
  * The package under test: the directory with the composer.json that Psalm runs in.
@@ -91,28 +91,15 @@ final readonly class Project
     }
 
     /**
-     * The code and the stubs of the package itself: what its autoload sections name, stubs/ and stub/. The fixtures of
-     * its suites are left out, Psalm keys its cache on them.
+     * What composer.json has the autoloader load from outside of the project.
      *
-     * @return list<string> sorted
+     * @return list<string> absolute paths
      */
-    public function ownFiles(): array
+    public function outsideSources(): array
     {
-        $files = [];
+        $paths = \array_map(fn(string $path): string => Path::makeAbsolute($path, $this->root), [...$this->autoloaded('autoload'), ...$this->autoloaded('autoload-dev')]);
 
-        foreach (['composer.json', ...self::STUBS, ...$this->autoloaded('autoload'), ...$this->autoloaded('autoload-dev')] as $path) {
-            $path = $this->root . '/' . $path;
-
-            if (\is_file($path)) {
-                $files[$path] = true;
-            } elseif (\is_dir($path)) {
-                $files += self::filesIn(\rtrim($path, '/'));
-            }
-        }
-
-        \ksort($files, \SORT_STRING);
-
-        return \array_keys($files);
+        return \array_values(\array_filter($paths, fn(string $path): bool => \file_exists($path) && !\str_starts_with($path . '/', $this->root . '/')));
     }
 
     /**
@@ -151,42 +138,12 @@ final readonly class Project
             /** @var mixed $path */
             foreach (self::flatten($this->section($section, $kind)) as $path) {
                 if (\is_string($path)) {
-                    $paths[] = \trim($path, '/');
+                    $paths[] = \rtrim($path, '/');
                 }
             }
         }
 
         return $paths;
-    }
-
-    /**
-     * @return array<string, true>
-     */
-    private static function filesIn(string $directory): array
-    {
-        $filter = static function (mixed $file): bool {
-            \assert($file instanceof \SplFileInfo);
-            $name = $file->getFilename();
-
-            return !$file->isDir()
-                || ($name[0] !== '.' && $name !== 'vendor' && $name !== 'node_modules'
-                    && !(($name === 'fixtures' || $name === 'support') && Suite::isSuite($file->getPath())));
-        };
-        $files = [];
-        /** @var iterable<\SplFileInfo> $entries */
-        $entries = new \RecursiveIteratorIterator(new \RecursiveCallbackFilterIterator(
-            new \RecursiveDirectoryIterator($directory, \FilesystemIterator::SKIP_DOTS),
-            $filter,
-        ));
-
-        foreach ($entries as $file) {
-            // a copy of a psalm.xml that a run beside this one wrote
-            if ($file->isFile() && !\str_starts_with($file->getFilename(), '.psalm-tester-')) {
-                $files[$file->getPathname()] = true;
-            }
-        }
-
-        return $files;
     }
 
     private static function flatten(array $values): array
