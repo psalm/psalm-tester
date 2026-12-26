@@ -115,6 +115,7 @@ assertType('int<0, max>', \acme_count([1, 2]));
 
 [Psalm's documentation](https://psalm.dev/docs/running_psalm/command_line_usage/#testing-what-psalm-reports) defines the comments and `assertType()`, and `psalm --test` gives a fixture the same meaning as `psalm-tester run`. In short:
 
+- A comment that only looks like an expectation, such as `// eror: InvalidArgument` or `// error@-1: InvalidArgument`, fails.
 - Any error without a comment fails the run. A fixture without expectations is a valid "no errors here" test.
 - A comment expects an **error**. An issue at `info` level does not match and does not count. To test one, use a suite whose `psalm.xml` reports it as an error.
 - An `assertType()` that Psalm never reaches, after an `exit` for example, is unchecked, not passed.
@@ -129,7 +130,6 @@ psalm/tester adds rules that `psalm --test` does not have. Each one only makes a
 | At least one fixture of the suite that is not skipped has an expectation: an `// error:` comment or a call of `assertType()` | unchecked |
 | No file of the suite changed during the run | unchecked |
 | No directory in `fixtures/` or `support/` is a symbolic link, which Psalm does not follow. Linked files are fine | unchecked |
-| No comment only looks like an expectation, such as `// eror: InvalidArgument` or `// error@-1: InvalidArgument` | failed |
 | No string names `Psalm\Testing\assertType`, since Psalm can miss a call made through it | failed |
 
 ### Requirements

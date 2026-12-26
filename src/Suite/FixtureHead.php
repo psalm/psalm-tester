@@ -99,12 +99,6 @@ final readonly class FixtureHead
                             $placeholders[] = $placeholder;
                         }
                     }
-                } elseif (MarkerLint::isNearMiss($token->text)) {
-                    $problems[] = [
-                        'kind' => 'near_miss_marker',
-                        'line' => $token->line,
-                        'message' => 'This looks like an expected error, but Psalm does not read it as one: write `// error: IssueType "text"`, or reword it',
-                    ];
                 } elseif ($openTagLine === $token->line && $title === '' && \str_starts_with($token->text, '//')) {
                     $title = \trim(\substr($token->text, 2));
                 } elseif ($isOpen && \str_starts_with($token->text, '//')) {

@@ -101,7 +101,7 @@ Kinds of `problems`:
 | `left_out_yet_analysed` | A skipped or unselected fixture was analysed |
 | `issue_outside`, `unchecked_outside` | An error, or something unchecked, in a file that is not the suite's |
 
-A problem in the source of such a file has one of the kinds that `details` uses for it, such as `near_miss_marker`.
+A problem in the source of such a file has one of the kinds that `details` uses for it, such as `assert_type_in_string`.
 
 ## Files
 
@@ -123,7 +123,7 @@ A problem in the source of such a file has one of the kinds that `details` uses 
 | `assert_type_in_string` | |
 | `missing_issue` | `type`, `text` (or `null`), `expected_line`: the line that has to have the error, while `line` is the line of the comment |
 | `unexpected_issue`, `unexpected_info` | `type`, `issue_message` |
-| `malformed_marker`, `placeholder_marker`, `near_miss_marker` | |
+| `malformed_marker`, `placeholder_marker` | |
 | `whole_suite_marker`: a scoped run cannot check it | `type` |
 | `malformed_directive`, `requires_in_support` | |
 | `skipped` | |

@@ -131,19 +131,6 @@ final class VerifierTest extends TestCase
         self::assertSame([Verdict::Pass, Verdict::Unchecked], \array_column($result->files, 'verdict'));
     }
 
-    /**
-     * R8: later versions of Psalm report a near miss themselves.
-     */
-    public function testANearMissThatPsalmReportsTooIsOneMistake(): void
-    {
-        $head = FixtureHead::parse("<?php\n// eror: InvalidArgument\n");
-        $evidence = Evidence::of(self::receipt(2), [self::issue(Issue::MISMATCHED_COMMENT)], 2);
-        $result = self::verify(self::plan(heads: [self::A => $head]), $evidence);
-
-        self::assertSame(['near_miss_marker'], \array_column($result->files[0]->findings, 'kind'));
-        self::assertSame(Verdict::Fail, $result->verdict);
-    }
-
     #[TestWith(['', 'Psalm reported InvalidArgument as info on line 2, and a marker takes errors only'])]
     #[TestWith([' "mess"', 'Psalm reported InvalidArgument as info on line 2, and a marker takes errors only'])]
     #[TestWith([' "else"', 'Psalm reported no InvalidArgument "else" on line 2'])]

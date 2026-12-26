@@ -80,7 +80,7 @@ final class SuiteCases
         yield 'near misses of a marker, where nothing is reported' => new SuiteCase(
             ['fixtures/A.php' => "<?php\n\$_ = example_answer(); // error@-1: ExampleForbiddenCall\n\$_ = example_answer(); // eror: ExampleForbiddenCall\n/**\n * error: ExampleForbiddenCall\n */\n\$_ = example_answer();\n"],
             2,
-            ['fail fixtures/A.php: near_miss_marker@2, near_miss_marker@3, near_miss_marker@4'],
+            ['fail fixtures/A.php: malformed_marker@2, malformed_marker@3, malformed_marker@4'],
         );
 
         yield 'a marker for an info' => new SuiteCase(
@@ -117,7 +117,7 @@ final class SuiteCases
         yield 'a near miss in another project file' => new SuiteCase(
             ['psalm.xml' => self::config('<file name="Extra.php"/>'), 'Extra.php' => "<?php\n\$_ = example_answer(); // error (2): ExampleForbiddenCall\n"],
             2,
-            ['fail: near_miss_marker'],
+            ['fail: issue_outside'],
         );
 
         yield 'an issue handler that suppresses nothing' => new SuiteCase(
@@ -244,7 +244,7 @@ final class SuiteCases
         yield 'a skipped fixture with a near miss' => new SuiteCase(
             ['fixtures/A.php' => "<?php\n" . $requires . "\$_ = example_forbidden(); // errors: ExampleForbiddenCall\n"],
             2,
-            ['fail fixtures/A.php: skipped@2, near_miss_marker@3'],
+            ['fail fixtures/A.php: skipped@2, malformed_marker@3'],
         );
 
         yield 'skipped fixtures with malformed markers and placeholders' => new SuiteCase(

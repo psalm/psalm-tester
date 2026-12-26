@@ -82,7 +82,7 @@ final class Verifier
             }
         }
 
-        [$byFile, $outsideIssues, $issues, $left] = self::route($plan, $evidenceParts, $outside);
+        [$byFile, $outsideIssues, $issues, $left] = self::route($plan, $evidenceParts);
         $analyzed = \array_fill_keys($receipt->analyzed, true);
         $touched = $analyzed + $receipt->calls + \array_fill_keys(\array_column($receipt->issues, 'file'), true);
 
@@ -129,10 +129,9 @@ final class Verifier
     /**
      * Gives each issue of the report to a file, to the run, or to what a scoped run does not check.
      *
-     * @param array<string, list<Problem>> $sourceProblems of files that are not the suite's
      * @return array{array<string, list<Issue>>, list<Finding>, list<ReportedIssue>, list<string>}
      */
-    private static function route(RunPlan $plan, Reconciliation $report, array $sourceProblems): array
+    private static function route(RunPlan $plan, Reconciliation $report): array
     {
         $inventory = \array_fill_keys([...$plan->fixtures, ...$plan->suite->support], true);
         $byFile = [];
@@ -151,7 +150,7 @@ final class Verifier
             } elseif (!$plan->excludes($issue->file)) {
                 if ($plan->isScoped()) {
                     $outsideScope[$issue->type] = ($outsideScope[$issue->type] ?? 0) + 1;
-                } elseif (!self::isNearMiss($issue, $sourceProblems[$issue->file] ?? [])) {
+                } else {
                     $problems[] = self::outside($issue);
                 }
             }
@@ -216,10 +215,6 @@ final class Verifier
         \usort($issues, static fn(Issue $a, Issue $b): int => self::order($a) <=> self::order($b));
 
         foreach ($issues as $issue) {
-            if (self::isNearMiss($issue, $head->problems)) {
-                continue;
-            }
-
             $finding = self::finding($issue, $receipt, $head);
             $isUnchecked = $isUnchecked || $finding->kind === 'not_analysed';
 
@@ -241,23 +236,6 @@ final class Verifier
     }
 
     /**
-     * Whether this is what later versions of Psalm say about a comment that MarkerLint found: once is enough.
-     *
-     * @param list<Problem> $problems in the source of the file
-     */
-    private static function isNearMiss(Issue $issue, array $problems): bool
-    {
-        foreach ($problems as $problem) {
-            if ($problem['kind'] === 'near_miss_marker' && $problem['line'] === $issue->line && self::isMalformedMarker($issue)
-            ) {
-                return true;
-            }
-        }
-
-        return false;
-    }
-
-    /**
      * A skip excuses what follows from leaving the file out: what Psalm could not find in it. It has to be right about
      * its own comments anyway, since nobody may ever see it run.
      *
@@ -272,7 +250,7 @@ final class Verifier
         foreach ($issues as $issue) {
             $finding = $receipt === null ? null : self::finding($issue, $receipt, $head);
 
-            if ($finding !== null && $finding->kind !== 'placeholder_marker' && !self::isNearMiss($issue, $head->problems)) {
+            if ($finding !== null && $finding->kind !== 'placeholder_marker') {
                 $findings[] = $finding;
             }
         }
