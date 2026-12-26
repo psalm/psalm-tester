@@ -64,6 +64,7 @@ final class ReceiptTest extends TestCase
             'a plugin without a file' => ['plugin_files', ['P' => null], 'plugin_files'],
             'analyzed as a map' => ['analyzed', ['/a.php' => true], 'analyzed'],
             'calls by name' => ['calls', ['/a.php' => ['x' => [self::CALL]]], 'by byte offset'],
+            'a file without calls' => ['calls', ['/a.php' => []], 'calls is not keyed by file'],
             'a call seen by no analysis' => ['calls', ['/a.php' => [12 => []]], 'by byte offset'],
             'a call without its verdict' => ['calls', ['/a.php' => [12 => [array_diff_key(self::CALL, ['mismatch' => 0])]]], 'at offset 12 is malformed'],
             'a call that matches without a type' => ['calls', ['/a.php' => [12 => [['actual' => null] + self::CALL]]], 'at offset 12 is malformed'],

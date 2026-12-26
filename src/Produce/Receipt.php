@@ -138,7 +138,7 @@ final readonly class Receipt
         }
 
         foreach ($calls as $file => $offsets) {
-            if (!\is_string($file) || !\is_array($offsets)) {
+            if (!\is_string($file) || !\is_array($offsets) || $offsets === []) {
                 throw self::unreadable('calls is not keyed by file');
             }
 
