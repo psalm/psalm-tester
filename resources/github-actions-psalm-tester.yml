@@ -1,0 +1,53 @@
+name: Psalm tests
+
+on:
+  pull_request: null
+  # Run on push to the main branch as well:
+  # push:
+  #   branches:
+  #     - main
+
+permissions:
+  contents: read
+
+jobs:
+  psalm-tester:
+    name: psalm-tester
+    runs-on: ubuntu-latest
+    # env: { COMPOSER_ROOT_VERSION: dev-master }  # when vimeo/psalm itself requires this package; use your branch alias, e.g. 4.x-dev
+    # To test the oldest and the newest dependencies, use a matrix and `composer update` below:
+    # strategy:
+    #   matrix:
+    #     dependencies: ['--prefer-lowest --prefer-stable', '']
+    steps:
+      - uses: actions/checkout@v7
+
+      # The lowest PHP version that composer.json allows
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '__PHP_VERSION__'
+          coverage: none
+
+      # With the matrix: composer update --no-interaction --no-progress --prefer-dist ${{ matrix.dependencies }}
+      - name: Install dependencies
+        run: composer install --no-interaction --no-progress --prefer-dist
+
+      # Psalm's scan cache pays only between runs that change nothing but fixtures, and saves little with many small suites.
+      # Runs of main fill it for pull requests too, so add the push above. Each run saves its own entry, since one of
+      # actions/cache never changes:
+      # - uses: actions/cache@v6
+      #   with:
+      #     path: ~/.cache/psalm-tester
+      #     key: psalm-tester-${{ runner.os }}-__PHP_VERSION__-${{ hashFiles('composer.lock') }}-${{ hashFiles(__SOURCES__) }}-${{ github.run_id }}
+      #     restore-keys: |
+      #       psalm-tester-${{ runner.os }}-__PHP_VERSION__-${{ hashFiles('composer.lock') }}-${{ hashFiles(__SOURCES__) }}-
+      #       psalm-tester-${{ runner.os }}-__PHP_VERSION__-${{ hashFiles('composer.lock') }}-
+
+      # Under GitHub Actions it annotates the pull request with each mistake.
+      #
+      # Tips:
+      #  - in a build of a release, analyse without a cache: --no-cache
+      #  - when the job runs out of memory, run fewer processes at once: --jobs=2
+      #  - Composer ends a run after 5 minutes: for a longer one, set the variable COMPOSER_PROCESS_TIMEOUT to 0
+      - name: Run psalm-tester
+        run: composer exec -- psalm-tester run

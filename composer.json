@@ -1,0 +1,108 @@
+{
+    "name": "psalm/tester",
+    "description": "Test what Psalm reports: fixtures for Psalm plugins, stubs and configs",
+    "license": "MIT",
+    "type": "library",
+    "keywords": [
+        "php",
+        "psalm",
+        "psalm-plugin",
+        "static analysis",
+        "testing",
+        "type-testing",
+        "dev"
+    ],
+    "authors": [
+        {
+            "name": "Alies Lapatsin",
+            "email": "github@alies.dev",
+            "role": "Maintainer"
+        }
+    ],
+    "homepage": "https://github.com/psalm/psalm-tester",
+    "support": {
+        "issues": "https://github.com/psalm/psalm-tester/issues",
+        "source": "https://github.com/psalm/psalm-tester"
+    },
+    "require": {
+        "php": "^8.2",
+        "ext-ctype": "*",
+        "ext-dom": "*",
+        "ext-libxml": "*",
+        "ext-tokenizer": "*",
+        "composer-runtime-api": "^2.2",
+        "amphp/amp": "^3.0",
+        "amphp/process": "^2.1.1",
+        "amphp/sync": "^2.3",
+        "composer/semver": "^3.0",
+        "fidry/cpu-core-counter": "^1.4",
+        "nikic/php-parser": "^5.9",
+        "revolt/event-loop": "^1.0.1",
+        "symfony/console": "^6.4 || ^7.0 || ^8.0",
+        "symfony/filesystem": "^6.4 || ^7.0 || ^8.0",
+        "vimeo/psalm": "^7.54"
+    },
+    "require-dev": {
+        "ergebnis/composer-normalize": "^2.50",
+        "friendsofphp/php-cs-fixer": "^3.94",
+        "phpunit/phpunit": "^11.5 || ^12.0 || ^13.0",
+        "phpyh/coding-standard": "^2.6",
+        "shipmonk/composer-dependency-analyser": "^1.8",
+        "symfony/yaml": "^6.4 || ^7.0 || ^8.0"
+    },
+    "suggest": {
+        "ext-pcntl": "Worker threads inside a suite, and cleanup when a run is interrupted",
+        "ext-posix": "Needed to run suites on Linux and macOS",
+        "llm/skills": "Copies the agent skill of this package into the project"
+    },
+    "autoload": {
+        "psr-4": {
+            "Psalm\\Tester\\": "src/"
+        }
+    },
+    "autoload-dev": {
+        "psr-4": {
+            "Psalm\\Tester\\Tests\\": "tests/"
+        }
+    },
+    "bin": [
+        "bin/psalm-tester"
+    ],
+    "config": {
+        "allow-plugins": {
+            "ergebnis/composer-normalize": true
+        },
+        "sort-packages": true
+    },
+    "extra": {
+        "branch-alias": {
+            "dev-main": "0.1.x-dev"
+        },
+        "skills": {
+            "source": "skills"
+        }
+    },
+    "scripts": {
+        "cs": "php-cs-fixer fix --dry-run --diff --verbose",
+        "cs:fix": "php-cs-fixer fix --verbose",
+        "dependency-analyser": "composer-dependency-analyser",
+        "pre-command-run": "mkdir -p var",
+        "psalm": "psalm --no-diff",
+        "test": [
+            "@test:unit",
+            "@test:e2e"
+        ],
+        "test:e2e": "phpunit --testsuite=e2e",
+        "test:unit": "phpunit --testsuite=unit"
+    },
+    "scripts-descriptions": {
+        "cs": "Check the code style.",
+        "cs:fix": "Fix the code style.",
+        "dependency-analyser": "Check for unused, shadow and misplaced Composer dependencies.",
+        "pre-command-run": "Ensure var/ exists before commands that write to it.",
+        "psalm": "Analyse the package with Psalm.",
+        "test": "Run all tests.",
+        "test:e2e": "Run the tests that start the installed Psalm.",
+        "test:unit": "Run the tests that need no Psalm process."
+    }
+}

@@ -1,0 +1,29 @@
+#!/usr/bin/env php
+<?php
+
+declare(strict_types=1);
+
+use Psalm\Tester\Cli\Application;
+
+// stdout is for the report: a deprecation in a dependency does not belong into the JSON
+\ini_set('display_errors', 'stderr');
+
+(static function (): void {
+    /** @var ?string $autoload set by Composer's proxy in vendor/bin */
+    $autoload = $GLOBALS['_composer_autoload_path'] ?? null;
+
+    foreach ([$autoload, __DIR__ . '/../vendor/autoload.php', __DIR__ . '/../../../autoload.php'] as $file) {
+        if ($file !== null && \is_file($file)) {
+            require_once $file;
+
+            return;
+        }
+    }
+
+    \fwrite(\STDERR, "Cannot find Composer's autoload.php: install psalm/tester with Composer.\n");
+
+    /** @psalm-suppress ForbiddenCode the exit code is the result of the command */
+    exit(1);
+})();
+
+(new Application((string) \getcwd(), $argv[0] ?? 'psalm-tester'))->run();

@@ -1,0 +1,15 @@
+<?xml version="1.0"?>
+<psalm
+    allFunctionsGlobal="true"
+    errorLevel="1"
+    findUnusedCode="false"
+    xmlns="https://getpsalm.org/schema/config"
+>
+    <plugins>
+        <pluginClass class="Psalm\Tester\Tests\Plugin\Plugin"/>
+    </plugins>
+    <projectFiles>
+        <directory name="fixtures"/>
+        <directory name="support"/>
+    </projectFiles>
+</psalm>

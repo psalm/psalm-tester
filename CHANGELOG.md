@@ -1,0 +1,22 @@
+# Changelog
+
+The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Steps between versions are in [UPGRADING.md](UPGRADING.md).
+
+## 0.1.0 (2026-12-26)
+
+The first release of `psalm/tester`, which replaces `alies-dev/psalm-tester`. It needs PHP 8.2 and Psalm 7.54 or later.
+
+### Added
+
+- `psalm-tester run` checks suites of plain PHP fixtures (`tests/psalm/<suite>/`) with `psalm --test`. Exit code 0 when everything passes, 2 for a mismatch, 255 when something was not checked.
+- Scoped runs: a fixture, a directory inside `fixtures/` or `--filter=PATTERN` runs only these fixtures of the suite. `--whole-suite` analyses the whole suite and narrows the output.
+- `// psalm-tester: requires` directives skip a fixture whose package, PHP version, extension or class is missing.
+- Suites run beside each other, with worker threads for large ones. `--jobs` and `--threads` set the limits.
+- Psalm's scan cache is kept between runs, while nothing but fixtures changes. `--no-cache` turns this off.
+- Checks that `psalm --test` does not make: the plugin under test was loaded from this project, the suite has an expectation, and no file changed during the run.
+- `psalm-tester bless` replaces `assertType('?', $x)` and `// error: ?` with what Psalm reports.
+- `psalm-tester init` creates the first suite. `init --skills` also links the agent skill into the project.
+- `psalm-tester init-ci` writes a workflow for GitHub Actions.
+- Reports as text, JSON, GitHub annotations (the default in GitHub Actions) and JUnit XML (`--log-junit=FILE`).
+- Shell completion for bash, zsh and fish: `psalm-tester completion`.
+- An [agent skill](skills) for writing fixtures, and [llms.txt](llms.txt).
