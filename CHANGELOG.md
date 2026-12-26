@@ -2,6 +2,12 @@
 
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Steps between versions are in [UPGRADING.md](UPGRADING.md).
 
+## 0.2.0 (unreleased)
+
+### Added
+
+- Psalm 6.23 and later is supported, beside Psalm 7.54 and later. See [what is different on Psalm 6](README.md#psalm-6).
+
 ## 0.1.0 (2026-12-26)
 
 The first release of `psalm/tester`, which replaces `alies-dev/psalm-tester`. It needs PHP 8.2 and Psalm 7.54 or later.

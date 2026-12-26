@@ -10,13 +10,11 @@ Tests what Psalm reports, for authors of Psalm plugins, stubs and configs. A tes
 composer require --dev psalm/tester
 ```
 
-| | 0.1 |
+| | 0.2 |
 |---|---|
-| Psalm | `^7.54`, the first version whose `--test` takes paths and tells which file each plugin came from |
+| Psalm | `^6.23` or `^7.54`, the first versions with all of `psalm --test` that psalm/tester needs. See [Psalm 6](#psalm-6) |
 | PHP | `^8.2` |
 | Systems | Linux and macOS, with `ext-posix`: the package installs without it, as on Windows, but runs no suite there. `ext-pcntl` is optional: without it there are no worker threads, and after Ctrl+C the Psalm processes go on to their end and temporary files stay |
-
-Psalm 6 is planned for 0.2, through a backport of `psalm --test` to Psalm 6.
 
 ## Quick start
 
@@ -59,7 +57,7 @@ Psalm 6 is planned for 0.2, through a backport of `psalm --test` to Psalm 6.
     ```
 
     ```text
-    psalm-tester 0.1.0, Psalm 7.54.0, 1 suite, 2 fixtures
+    psalm-tester 0.2.0, Psalm 7.54.0, 1 suite, 2 fixtures
 
     tests/psalm/default  2 passed  0.7 s
 
@@ -221,7 +219,7 @@ Everything that is not a pass, then a line per suite.
 A wrong type:
 
 ```text
-psalm-tester 0.1.0, Psalm 7.54.0, 1 suite, 2 fixtures
+psalm-tester 0.2.0, Psalm 7.54.0, 1 suite, 2 fixtures
 
 FAIL  tests/psalm/default/fixtures/Count.php
       acme_count() never returns a negative number
@@ -263,7 +261,7 @@ NOT CHECKED: 2 passed, 1 unchecked. Exit code 255: what was not checked is not k
 A scoped run:
 
 ```text
-psalm-tester 0.1.0, Psalm 7.54.0, scoped: 1 of 2 fixtures of tests/psalm/default
+psalm-tester 0.2.0, Psalm 7.54.0, scoped: 1 of 2 fixtures of tests/psalm/default
 
 tests/psalm/default  1 passed  0.7 s
 
@@ -365,6 +363,16 @@ After a change, the first run is cold, the second one fills the cache and is slo
 A suite also runs cold when psalm/tester cannot know what it depends on: a link that leads nowhere, a plugin file or an autoloader outside of the project, a `classmap` with a wildcard outside of it, more than 20,000 files or 256 MB outside of `vendor/`. `-v` says why. A suite whose `psalm.xml` sets `cacheDirectory` always runs cold, and so does every suite when neither `XDG_CACHE_HOME` nor `HOME` is set.
 
 Psalm scans a changed fixture again, but not the others. If your plugin reads one fixture while Psalm scans another, or a file outside of the project, declare those files with `Psalm\Plugin\PluginFileReadsInterface`: Psalm then keys its caches on them. For anything else, such as an environment variable, pass `--no-cache`.
+
+## Psalm 6
+
+Suites work the same on Psalm 6.23 and later. One suite can run on both majors, and `// psalm-tester: requires vimeo/psalm ^7` limits a fixture to one. What is different on Psalm 6:
+
+- **Taint analysis.** With `runTaintAnalysis="true"`, Psalm 6 reports only `Tainted*` issues in the code. A comment that expects another error fails, but another error that no comment expects is not reported at all, so the fixture passes. Give taint fixtures a suite of their own. `assertType()` works there.
+- **Fewer issues.** Psalm 6 has no `MissingTypeArguments`, for example. A comment that expects an issue Psalm 6 does not have fails there.
+- **No type coverage.** Psalm 6 ignores `minTypeCoverage` in `psalm.xml`.
+- **No cache.** `psalm --test` always runs cold.
+- `loadLibraryPlugins` has no effect, since Psalm 6 has no bundled plugins, and `COMPOSER_VENDOR_DIR` neither. `<stubs>` takes files only, no directories.
 
 ## Speed
 
