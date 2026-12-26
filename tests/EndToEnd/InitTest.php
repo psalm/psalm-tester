@@ -96,6 +96,37 @@ final class InitTest extends TestCase
         self::assertSame($json, file_get_contents($root . '/composer.json'));
     }
 
+    public function testAScriptOfThatNameForSomethingElse(): void
+    {
+        $root = $this->directory();
+        self::write($root, ['composer.json' => $json = '{"scripts": {"test:psalm": "psalm"}}']);
+
+        [$exitCode, $output] = $this->command(['init'], $root);
+
+        self::assertSame(0, $exitCode);
+        self::assertStringContainsString("Run it:\n  psalm-tester run\n", $output);
+        self::assertSame($json, file_get_contents($root . '/composer.json'));
+    }
+
+    public function testAGitignoreItCannotRead(): void
+    {
+        $root = $this->directory();
+        self::write($root, ['composer.json' => self::STUBS, '.gitignore' => 'vendor']);
+        chmod($root . '/.gitignore', 0o200);
+
+        if (is_readable($root . '/.gitignore')) {
+            self::markTestSkipped('This user can read every file.');
+        }
+
+        [$exitCode, $output, $error] = $this->command(['init'], $root);
+
+        chmod($root . '/.gitignore', 0o600);
+        self::assertStringContainsString('.gitignore cannot be read', $error);
+        self::assertSame([1, ''], [$exitCode, $output]);
+        self::assertSame('vendor', file_get_contents($root . '/.gitignore'));
+        self::assertDirectoryDoesNotExist($root . '/tests');
+    }
+
     public function testSkills(): void
     {
         $root = $this->directory();

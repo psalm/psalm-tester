@@ -77,6 +77,10 @@ final class InitCommand extends Command
             throw new Refusal(self::SUITE . '/ exists: init writes nothing.');
         }
 
+        if (!$hasSuite && file_exists($this->directory . '/.gitignore') && !is_readable($this->directory . '/.gitignore')) {
+            throw new Refusal('.gitignore cannot be read: init writes nothing.');
+        }
+
         if ($hasSkills) {
             $this->addSkills($output);
         }
@@ -227,7 +231,7 @@ final class InitCommand extends Command
     }
 
     /**
-     * @return bool whether composer.json has the script now
+     * @return bool whether composer.json has a script that runs the suites now
      */
     private function addScript(OutputInterface $output): bool
     {
@@ -238,7 +242,8 @@ final class InitCommand extends Command
         $scripts = $composer instanceof \stdClass ? $composer->scripts ?? new \stdClass() : null;
 
         if ($scripts instanceof \stdClass && isset($scripts->{self::SCRIPT})) {
-            return true;
+            // one that does something else stays as it is
+            return str_contains((string) json_encode($scripts->{self::SCRIPT}), 'psalm-tester');
         }
 
         // only when nothing else of the file would change
