@@ -31,15 +31,16 @@ jobs:
       - name: Install dependencies
         run: composer install --no-interaction --no-progress --prefer-dist
 
-      # Psalm's scan cache. The second run with the same sources fills it, later ones use it, so each run saves its own:
-      # an entry of actions/cache never changes.
-      - uses: actions/cache@v6
-        with:
-          path: ~/.cache/psalm-tester
-          key: psalm-tester-${{ runner.os }}-__PHP_VERSION__-${{ hashFiles('composer.lock') }}-${{ hashFiles(__SOURCES__) }}-${{ github.run_id }}
-          restore-keys: |
-            psalm-tester-${{ runner.os }}-__PHP_VERSION__-${{ hashFiles('composer.lock') }}-${{ hashFiles(__SOURCES__) }}-
-            psalm-tester-${{ runner.os }}-__PHP_VERSION__-${{ hashFiles('composer.lock') }}-
+      # Psalm's scan cache pays only for suites that take Psalm more than a few seconds, and only between runs that change
+      # nothing but fixtures. Runs of main fill it for pull requests too, so add the push above. Each run saves its own
+      # entry, since one of actions/cache never changes:
+      # - uses: actions/cache@v6
+      #   with:
+      #     path: ~/.cache/psalm-tester
+      #     key: psalm-tester-${{ runner.os }}-__PHP_VERSION__-${{ hashFiles('composer.lock') }}-${{ hashFiles(__SOURCES__) }}-${{ github.run_id }}
+      #     restore-keys: |
+      #       psalm-tester-${{ runner.os }}-__PHP_VERSION__-${{ hashFiles('composer.lock') }}-${{ hashFiles(__SOURCES__) }}-
+      #       psalm-tester-${{ runner.os }}-__PHP_VERSION__-${{ hashFiles('composer.lock') }}-
 
       # Under GitHub Actions it annotates the pull request with each mistake.
       #

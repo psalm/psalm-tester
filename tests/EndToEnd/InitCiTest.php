@@ -36,13 +36,16 @@ final class InitCiTest extends TestCase
         self::assertSame([0, ''], [$exitCode, $error]);
         self::assertStringStartsWith("Wrote .github/workflows/psalm-tester.yml\n", $output);
         $steps = self::steps($root);
-        self::assertSame(['actions/checkout', 'shivammathur/setup-php', 'composer install --no-interaction --no-progress --prefer-dist', 'actions/cache', 'vendor/bin/psalm-tester run'], \array_map(
+        self::assertSame(['actions/checkout', 'shivammathur/setup-php', 'composer install --no-interaction --no-progress --prefer-dist', 'vendor/bin/psalm-tester run'], \array_map(
             static fn(array $step): string => \explode('@', (string) ($step['uses'] ?? $step['run'] ?? ''))[0],
             $steps,
         ));
         self::assertSame(['php-version' => $php, 'coverage' => 'none'], $steps[1]['with'] ?? null);
     }
 
+    /**
+     * The step is a comment, which has to be right when somebody makes it one.
+     */
     public function testTheKeyOfTheCacheNamesTheSources(): void
     {
         $root = $this->directory();
@@ -56,6 +59,12 @@ final class InitCiTest extends TestCase
 
         self::assertSame(0, $this->command(['init-ci'], $root)[0]);
 
+        $workflow = (string) \file_get_contents($root . self::WORKFLOW);
+        self::write($root, [self::WORKFLOW => (string) \preg_replace_callback(
+            '~^      # - uses: actions/cache.*?\n\n~ms',
+            static fn(array $match): string => \str_replace('      # ', '      ', $match[0]),
+            $workflow,
+        )]);
         $cache = self::steps($root)[3]['with'] ?? [];
         $start = 'psalm-tester-${{ runner.os }}-' . (\version_compare(self::RUNNING, '8.2', '<') ? '8.2' : self::RUNNING) . "-\${{ hashFiles('composer.lock') }}-";
         $sources = "\${{ hashFiles('composer.json', 'src/**', 'it''s.php', 'stubs/**') }}-";
@@ -77,7 +86,7 @@ final class InitCiTest extends TestCase
         self::assertSame([1, '', 'mine'], [$exitCode, $output, \file_get_contents($root . self::WORKFLOW)]);
 
         self::assertSame(0, $this->command(['init-ci', '--force'], $root)[0]);
-        self::assertCount(5, self::steps($root));
+        self::assertCount(4, self::steps($root));
     }
 
     public function testInitNamesItOnlyWithoutAWorkflow(): void

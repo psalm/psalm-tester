@@ -292,7 +292,7 @@ Exit code 0.
 vendor/bin/psalm-tester init-ci
 ```
 
-This writes `.github/workflows/psalm-tester.yml`, unless it exists (`--force` overwrites it). It uses the lowest PHP version that `composer.json` allows, and your source and stub directories in the key of the cache. For a package with `"php": "^8.2"` and its code in `src/`:
+This writes `.github/workflows/psalm-tester.yml`, unless it exists (`--force` overwrites it). It uses the lowest PHP version that `composer.json` allows. A step that keeps the [cache](#cache) between runs is there as a comment. For a package with `"php": "^8.2"` and its code in `src/`:
 
 ```yaml
 name: Psalm tests
@@ -328,15 +328,16 @@ jobs:
       - name: Install dependencies
         run: composer install --no-interaction --no-progress --prefer-dist
 
-      # Psalm's scan cache. The second run with the same sources fills it, later ones use it, so each run saves its own:
-      # an entry of actions/cache never changes.
-      - uses: actions/cache@v6
-        with:
-          path: ~/.cache/psalm-tester
-          key: psalm-tester-${{ runner.os }}-8.2-${{ hashFiles('composer.lock') }}-${{ hashFiles('composer.json', 'src/**') }}-${{ github.run_id }}
-          restore-keys: |
-            psalm-tester-${{ runner.os }}-8.2-${{ hashFiles('composer.lock') }}-${{ hashFiles('composer.json', 'src/**') }}-
-            psalm-tester-${{ runner.os }}-8.2-${{ hashFiles('composer.lock') }}-
+      # Psalm's scan cache pays only for suites that take Psalm more than a few seconds, and only between runs that change
+      # nothing but fixtures. Runs of main fill it for pull requests too, so add the push above. Each run saves its own
+      # entry, since one of actions/cache never changes:
+      # - uses: actions/cache@v6
+      #   with:
+      #     path: ~/.cache/psalm-tester
+      #     key: psalm-tester-${{ runner.os }}-8.2-${{ hashFiles('composer.lock') }}-${{ hashFiles('composer.json', 'src/**') }}-${{ github.run_id }}
+      #     restore-keys: |
+      #       psalm-tester-${{ runner.os }}-8.2-${{ hashFiles('composer.lock') }}-${{ hashFiles('composer.json', 'src/**') }}-
+      #       psalm-tester-${{ runner.os }}-8.2-${{ hashFiles('composer.lock') }}-
 
       # Under GitHub Actions it annotates the pull request with each mistake.
       #
@@ -360,7 +361,7 @@ A plugin can change what Psalm keeps from scanning, so psalm/tester only keeps P
 - the files outside of the project that `composer.json` loads or `psalm.xml` names as stubs
 - for a scoped run or a run with skips, the selection of fixtures
 
-After a change, the first run is cold, the second one fills the cache and is slower, and later ones are warm. A CI job that does not keep the directory is always cold.
+After a change, the first run is cold, the second one fills the cache and is slower, and later ones are warm. A CI job that does not keep the directory is always cold, which is best for most plugins.
 
 A suite also runs cold when psalm/tester cannot know what it depends on: a link that leads nowhere, a plugin file or an autoloader outside of the project, more than 20,000 files or 256 MB outside of `vendor/`. `-v` says why. A suite whose `psalm.xml` sets `cacheDirectory` always runs cold.
 
