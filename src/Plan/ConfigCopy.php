@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Psalm\Tester\Plan;
 
 use Psalm\Tester\Suite\SuiteConfig;
+use Symfony\Component\Filesystem\Path;
 
 /**
  * The suite's psalm.xml for one run: without the files the run leaves out. It lies beside psalm.xml, since
@@ -36,9 +37,10 @@ final readonly class ConfigCopy
 
     /**
      * @param string $path from pathBeside()
+     * @param string $root the directory Psalm runs in
      * @throws \RuntimeException why there is no copy
      */
-    public static function write(RunPlan $plan, string $path): self
+    public static function write(RunPlan $plan, string $path, string $root): self
     {
         $source = $plan->suite->config->path;
 
@@ -53,10 +55,9 @@ final readonly class ConfigCopy
 
         $origins = self::origins($document, $located, $source);
 
-        if ($plan->isScoped()) {
-            self::narrow($document, $plan);
-        } elseif ($plan->skipped !== []) {
-            self::ignore($document, \array_keys($plan->skipped));
+        if ($plan->excludesFiles()) {
+            $fromConfig = $document->documentElement?->getAttribute('resolveFromConfigFile') ?? '';
+            self::narrow($document, $plan, \in_array($fromConfig, ['', 'true', '1'], true) ? \dirname($source) : $root);
         }
 
         $xml = $document->saveXML();
@@ -174,38 +175,109 @@ final readonly class ConfigCopy
     }
 
     /**
-     * Makes the selected fixtures and support/ the project, keeping what the config ignores.
+     * Makes the project what the config and the run have in common: each path keeps its attributes, and nothing joins
+     * the project that the config leaves out.
+     *
+     * @param string $base what the paths of the config are relative to
+     * @throws \RuntimeException when the config names the files in a way that cannot be narrowed
      */
-    private static function narrow(\DOMDocument $document, RunPlan $plan): void
+    private static function narrow(\DOMDocument $document, RunPlan $plan, string $base): void
     {
         $project = self::section($document, 'projectFiles');
+        $omitted = $plan->skipped + $plan->unselected;
+        $wanted = \array_fill_keys([...$plan->fixtures, ...$plan->suite->support], true);
+        $isEmpty = true;
 
         foreach (\iterator_to_array($project->childNodes) as $child) {
-            if ($child instanceof \DOMElement && ($child->localName === 'directory' || $child->localName === 'file')) {
-                $project->removeChild($child);
+            if (!$child instanceof \DOMElement || ($child->localName !== 'directory' && $child->localName !== 'file')) {
+                continue;
             }
+
+            if ($child->localName === 'directory' && $plan->isScoped() && self::isElsewhere($child, $plan, $base)) {
+                $project->removeChild($child);
+
+                continue;
+            }
+
+            // Psalm analyses a <file> also when <ignoreFiles> names it
+            $files = $child->localName === 'directory' ? null : self::files($child->getAttribute('name'), $base, $omitted);
+            $left = \array_filter($files ?? [], static fn(string $file): bool => $plan->isScoped() ? isset($wanted[$file]) : !isset($omitted[$file]));
+
+            if ($files === null || $files === $left) {
+                $isEmpty = false;
+
+                continue;
+            }
+
+            foreach ($left as $file) {
+                $isEmpty = false;
+                $copy = $child->cloneNode(true);
+                \assert($copy instanceof \DOMElement);
+                $copy->setAttribute('name', $file);
+                $project->insertBefore($copy, $child);
+            }
+
+            $project->removeChild($child);
         }
 
-        foreach ($plan->fixtures as $fixture) {
-            self::append($document, $project, 'file', ['name' => $fixture]);
+        if ($isEmpty) {
+            throw new \RuntimeException('None of the selected files is in <projectFiles> of psalm.xml, so Psalm would not analyse them.');
         }
 
-        if ($plan->suite->support !== []) {
-            self::append($document, $project, 'directory', ['name' => $plan->suite->directory . '/support']);
+        $ignore = self::firstChild($project, 'ignoreFiles') ?? self::append($document, $project, 'ignoreFiles', []);
+
+        foreach (\array_keys($omitted) as $file) {
+            self::append($document, $ignore, 'file', ['name' => $file]);
         }
     }
 
     /**
-     * @param list<string> $files
+     * Whether a directory of the project has nothing to do with the suite, as that of the plugin's own code.
      */
-    private static function ignore(\DOMDocument $document, array $files): void
+    private static function isElsewhere(\DOMElement $directory, RunPlan $plan, string $base): bool
     {
-        $project = self::section($document, 'projectFiles');
-        $ignore = self::firstChild($project, 'ignoreFiles') ?? self::append($document, $project, 'ignoreFiles', []);
+        $name = $directory->getAttribute('name');
+        $path = \realpath(Path::makeAbsolute($name, $base));
 
-        foreach ($files as $file) {
-            self::append($document, $ignore, 'file', ['name' => $file]);
+        // what a wildcard or a link leads to is left to Psalm
+        if ($path === false || \str_contains($name, '*') || $directory->hasAttribute('resolveSymlinks')) {
+            return false;
         }
+
+        foreach ([$plan->suite->directory . '/fixtures', $plan->suite->directory . '/support', ...$plan->fixtures] as $wanted) {
+            if (\str_starts_with($wanted . '/', $path . '/') || \str_starts_with($path . '/', $wanted . '/')) {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
+    /**
+     * The files that a `<file>` of the project names.
+     *
+     * @param array<string, mixed> $omitted by path
+     * @return ?list<string> null when there is nothing to leave out of it, or nothing at all, which Psalm reports
+     * @throws \RuntimeException
+     */
+    private static function files(string $name, string $base, array $omitted): ?array
+    {
+        $path = Path::makeAbsolute($name, $base);
+
+        if (!\str_contains($name, '**')) {
+            $files = \str_contains($name, '*') ? \glob($path) : [$path];
+            $files = \array_values(\array_filter(\array_map('realpath', $files === false ? [] : $files)));
+
+            return $files === [] ? null : $files;
+        }
+
+        foreach (\array_keys($omitted) as $file) {
+            if (\fnmatch(\str_replace('**/', '*', $path), $file)) {
+                throw new \RuntimeException(\sprintf('psalm.xml names the fixtures as <file name="%s"/>, out of which no single one can be left: use a <directory>, or run the whole suite.', $name));
+            }
+        }
+
+        return null;
     }
 
     /**

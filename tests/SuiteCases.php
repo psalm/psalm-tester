@@ -298,9 +298,27 @@ final class SuiteCases
 
         yield 'a fixture that includes one left out' => new SuiteCase(
             ['fixtures/A.php' => "<?php\nrequire_once __DIR__ . '/Answer.php';\n"],
-            2,
-            ['fail: left_out_yet_analysed'],
+            0,
+            [],
             ['fixtures/A.php'],
+        );
+
+        $strict = [
+            'psalm.xml' => \str_replace(
+                ['<directory name="fixtures"/>', '</psalm>'],
+                ['<directory name="fixtures/strict" useStrictTypes="true"/><directory name="fixtures/Nested"/>', '<issueHandlers><InvalidScalarArgument errorLevel="suppress"/></issueHandlers></psalm>'],
+                self::config(),
+            ),
+            'fixtures/strict/A.php' => "<?php\n\$_ = strlen(123);\n",
+        ];
+
+        yield 'a directory with a policy of its own' => new SuiteCase($strict, 2, ['fail fixtures/strict/A.php: unexpected_issue@2'], ['fixtures/strict/A.php']);
+
+        yield 'a fixture that is not in the project' => new SuiteCase(
+            $strict,
+            255,
+            ['unchecked fixtures/Answer.php: not_analysed, assert_type_not_analysed@9'],
+            ['fixtures/Answer.php'],
         );
 
         yield 'issues that need the whole suite' => new SuiteCase(

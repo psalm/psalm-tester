@@ -185,6 +185,8 @@ A fixture or a directory inside `fixtures/` makes a scoped run: Psalm analyses o
   not checked in a scoped run: 1 issue of a kind that needs the whole suite (ClassMustBeFinal 1)
 ```
 
+Psalm still reads the whole `<projectFiles>`: a selected fixture keeps the attributes of its `<directory>`, and one that the config leaves out is unchecked.
+
 A comment that expects such an issue (unused code, `ClassMustBeFinal`) leaves its fixture unchecked. Use `--whole-suite` for it.
 
 Scoped runs and runs with skipped fixtures write a copy of `psalm.xml` beside it and remove it at the end. Add `.psalm-tester-*.xml` to `.gitignore`, since a killed run can leave one behind.

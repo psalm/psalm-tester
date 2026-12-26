@@ -42,7 +42,7 @@ final readonly class NativeProducer implements Producer
                 $copy = ConfigCopy::pathBeside($plan->suite->config->path);
             }
 
-            return $this->run($plan, $copy === null ? null : ConfigCopy::write($plan, $copy), $process, $started);
+            return $this->run($plan, $copy === null ? null : ConfigCopy::write($plan, $copy, $this->root), $process, $started);
         } catch (\RuntimeException|ProcessException $e) {
             return Evidence::missing($e->getMessage(), \microtime(true) - $started);
         } finally {

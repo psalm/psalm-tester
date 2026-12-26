@@ -97,7 +97,7 @@ Kinds of `problems`:
 | `plugin_not_loaded` | The plugin under test was not loaded, or not from this project |
 | `no_control` | No fixture that runs has an expectation |
 | `policy` | A policy failed the run, such as `minTypeCoverage` |
-| `left_out_yet_analysed` | A skipped or unselected fixture was analysed, because another file includes it for example |
+| `left_out_yet_analysed` | A skipped or unselected fixture was analysed |
 | `issue_outside`, `unchecked_outside` | An error, or something unchecked, in a file that is not the suite's |
 
 A problem in the source of such a file has one of the kinds that `details` uses for it, such as `near_miss_marker`.
