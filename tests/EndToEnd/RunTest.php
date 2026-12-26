@@ -322,6 +322,28 @@ final class RunTest extends TestCase
         self::assertStringContainsString($suite . '/fixtures/directory:1: UncheckedTest: Psalm did not analyze ', $output);
     }
 
+    /**
+     * Such a marker can be about an error that only a fixture left out causes.
+     */
+    public function testAScopedRunThatMissesAnErrorOutsideOfItsFixturesNamesTheWholeSuite(): void
+    {
+        $marker = "<?php\n\$_ = example_answer(); // error: ExampleForbiddenCall\n";
+        $suite = $this->suite([
+            'psalm.xml' => SuiteCases::config('<file name="Extra.php"/>'),
+            'Extra.php' => $marker,
+            'support/more.php' => $marker,
+            'fixtures/A.php' => $marker,
+        ]);
+        $hint = ' (if a fixture that is not selected causes it, run with --whole-suite)';
+
+        [, $output] = $this->psalmTester(['run', '--no-cache', $suite . '/fixtures/A.php']);
+
+        self::assertStringContainsString('ErrorCommentMismatch: Line 2 has no (other) error: ExampleForbiddenCall' . $hint, $output);
+        self::assertStringContainsString('Psalm reported no ExampleForbiddenCall on line 2' . $hint, $output);
+        self::assertStringContainsString("Psalm reported no ExampleForbiddenCall on line 2\n", $output);
+        self::assertStringNotContainsString($hint, $this->psalmTester(['run', '--no-cache', $suite])[1]);
+    }
+
     public function testAFilterRunsWhatItFindsInEachSuite(): void
     {
         $wrong = "<?php\n\$_ = example_forbidden();\n";
