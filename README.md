@@ -377,6 +377,7 @@ Psalm scans a changed fixture again, but not the others. If your plugin reads on
 Suites work the same on Psalm 6.23 and later. One suite can run on both majors, and `// psalm-tester: requires vimeo/psalm ^7` limits a fixture to one. What is different on Psalm 6:
 
 - **Taint analysis.** With `runTaintAnalysis="true"`, Psalm 6 reports only `Tainted*` issues in the code. A comment that expects another error fails, but another error that no comment expects is not reported at all, so the fixture passes. Give taint fixtures a suite of their own. `assertType()` works there.
+- **`assertType()` by another name.** A call through a variable whose text comes from a nowdoc or a concatenation is not seen on Psalm 6, and nothing tells you. Psalm 7 sees it. Call `assertType()` by its name.
 - **Fewer issues.** Psalm 6 has no `MissingTypeArguments`, for example. A comment that expects an issue Psalm 6 does not have fails there.
 - **No type coverage.** Psalm 6 ignores `minTypeCoverage` in `psalm.xml`.
 - **No cache.** `psalm --test` always runs cold.
