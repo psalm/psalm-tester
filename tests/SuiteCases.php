@@ -148,6 +148,12 @@ final class SuiteCases
             ['unchecked: no_control'],
         );
 
+        yield 'an import of assertType is no expectation' => new SuiteCase(
+            ['fixtures/Answer.php' => self::USE . "\$_ = example_answer();\n", 'fixtures/Forbidden.php' => "<?php\n", 'fixtures/Nested/Scope.php' => "<?php\n"],
+            255,
+            ['unchecked: no_control'],
+        );
+
         yield 'the plugin under test is not in the config' => new SuiteCase(
             ['psalm.xml' => \str_replace('<pluginClass class="Psalm\Tester\Tests\Plugin\Plugin"/>', '', self::config()), 'fixtures/Answer.php' => "<?php\n", 'fixtures/Forbidden.php' => "<?php\n"],
             255,

@@ -126,7 +126,7 @@ psalm/tester adds rules that `psalm --test` does not have. Each one only makes a
 | Rule | Otherwise |
 |---|---|
 | The plugin under test was loaded, from the code of this project and not from `vendor/`, also when `COMPOSER_VENDOR_DIR` names another directory. It is `extra.psalm.pluginClass` of `composer.json`, or `--plugin=CLASS`. A package without one (stubs, a config) skips this rule, unless its `type` is `psalm-plugin` | unchecked |
-| At least one fixture of the suite that is not skipped has an expectation | unchecked |
+| At least one fixture of the suite that is not skipped has an expectation: an `// error:` comment or a call of `assertType()` | unchecked |
 | No file of the suite changed during the run | unchecked |
 | No comment only looks like an expectation, such as `// eror: InvalidArgument` or `// error@-1: InvalidArgument` | failed |
 | No string names `Psalm\Testing\assertType`, since Psalm can miss a call made through it | failed |

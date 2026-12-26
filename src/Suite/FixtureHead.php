@@ -24,7 +24,7 @@ final readonly class FixtureHead
 
     /**
      * @param list<Requirement> $requirements
-     * @param bool $hasExpectation it has an `error:` comment or names assertType
+     * @param bool $hasExpectation it has an `error:` comment or calls assertType()
      * @param list<array{line: int, type: string}> $wholeSuiteMarkers markers of kinds WHOLE_SUITE_ISSUE lists, at the line of their comment
      * @param list<Placeholder> $placeholders the `?` of an `error: ?` comment, at the line of code it is about (0: none), and the `'?'` of an assertType() call, with the offset of the call
      * @param list<Problem> $problems what is wrong with the source, whether it is analysed or not
@@ -55,8 +55,8 @@ final readonly class FixtureHead
         $isOpen = true;
         $isDeclare = false;
         $tokens = \PhpToken::tokenize($contents);
-        /** @var array<string, true> $names what assertType is called here */
-        $names = ['asserttype' => true];
+        $names = new ImportedNames();
+        $previous = null;
 
         foreach ($tokens as $i => $token) {
             if ($token->id === \T_OPEN_TAG) {
@@ -118,6 +118,9 @@ final readonly class FixtureHead
                 continue;
             }
 
+            $before = $previous;
+            $previous = $token;
+
             if ($token->id !== \T_INLINE_HTML) {
                 foreach ($pending as $placeholder) {
                     $placeholders[] = ['line' => $token->line] + $placeholder;
@@ -150,24 +153,21 @@ final readonly class FixtureHead
                 continue;
             }
 
-            if (!$token->is([\T_STRING, \T_NAME_QUALIFIED, \T_NAME_FULLY_QUALIFIED, \T_NAME_RELATIVE])) {
-                continue;
-            }
+            if ($token->id === \T_NAMESPACE) {
+                $names->enter($tokens[self::next($tokens, $i) ?? $i]);
+            } elseif ($token->id === \T_USE) {
+                $names->import(self::statement($tokens, $i));
+            } elseif ($token->is([\T_STRING, \T_NAME_QUALIFIED, \T_NAME_FULLY_QUALIFIED, \T_NAME_RELATIVE])
+                && $before?->is([\T_FUNCTION, \T_NEW, \T_OBJECT_OPERATOR, \T_NULLSAFE_OBJECT_OPERATOR, \T_DOUBLE_COLON]) !== true
+                && ($next = self::next($tokens, $i)) !== null && $tokens[$next]->text === '('
+                && $names->resolve($token) === self::ASSERT_TYPE
+            ) {
+                $hasExpectation = true;
+                $placeholder = self::placeholder($tokens, $next);
 
-            $name = \strtolower(\substr((string) \strrchr('\\' . $token->text, '\\'), 1));
-
-            if (!isset($names[$name])) {
-                continue;
-            }
-
-            $hasExpectation = true;
-            $next = self::next($tokens, $i);
-
-            if ($next !== null && $tokens[$next]->id === \T_AS) {
-                $alias = self::next($tokens, $next);
-                $names[\strtolower($tokens[$alias ?? $next]->text)] = true;
-            } elseif ($next !== null && $tokens[$next]->text === '(' && ($placeholder = self::placeholder($tokens, $next)) !== null) {
-                $placeholders[] = ['line' => $token->line, 'offset' => $placeholder->pos, 'length' => \strlen($placeholder->text), 'call' => $token->pos];
+                if ($placeholder !== null) {
+                    $placeholders[] = ['line' => $token->line, 'offset' => $placeholder->pos, 'length' => \strlen($placeholder->text), 'call' => $token->pos];
+                }
             }
         }
 
@@ -207,6 +207,23 @@ final readonly class FixtureHead
         }
 
         return null;
+    }
+
+    /**
+     * The tokens after $tokens[$i] up to the end of the statement, without whitespace and comments.
+     *
+     * @param array<int, \PhpToken> $tokens
+     * @return list<\PhpToken>
+     */
+    private static function statement(array $tokens, int $i): array
+    {
+        $statement = [];
+
+        while (($i = self::next($tokens, $i)) !== null && $tokens[$i]->text !== ';' && $tokens[$i]->id !== \T_CLOSE_TAG) {
+            $statement[] = $tokens[$i];
+        }
+
+        return $statement;
     }
 
     /**

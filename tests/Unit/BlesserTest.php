@@ -55,9 +55,9 @@ final class BlesserTest extends TestCase
     #[TestWith(["'A\\\\B\\'", "'\\'A\\\\\\B\\\\\\''"])]
     public function testATypeAsAString(string $type, string $expected): void
     {
-        [$contents, $problems] = self::bless("<?php\nassertType('?', 1);", [6 => [self::call($type)]]);
+        [$contents, $problems] = self::bless("<?php\n\\Psalm\\Testing\\assertType('?', 1);", [6 => [self::call($type)]]);
 
-        self::assertSame(["<?php\nassertType(" . $expected . ', 1);', []], [$contents, $problems]);
+        self::assertSame(["<?php\n\\Psalm\\Testing\\assertType(" . $expected . ', 1);', []], [$contents, $problems]);
         /** @var string $literal */
         $literal = eval('return ' . $expected . ';');
         self::assertSame($type, $literal);
@@ -93,7 +93,7 @@ final class BlesserTest extends TestCase
      */
     public static function provideWhatCannotBeFilled(): iterable
     {
-        $call = "<?php\nassertType('?', \$x);";
+        $call = "<?php\n\\Psalm\\Testing\\assertType('?', \$x);";
         yield 'a call that Psalm did not analyse' => [$call, [], [], 'Psalm did not analyse this assertType() call'];
         yield 'a call with several types' => [$call, [6 => [self::call('int'), self::call('string')]], [], 'Psalm analysed this assertType() call with different types: int, string'];
         yield 'a type of another scope' => [$call, [6 => [self::call(null, 'T:f as mixed')]], [], 'the type cannot be written in this scope: T:f as mixed'];
