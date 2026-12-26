@@ -26,6 +26,11 @@ foreach (array_slice($argv, 1) as $argument) {
     }
 }
 
+if ($corpora === []) {
+    fwrite(STDERR, "Usage: php tests/oracle/oracle.php [--runs=N] CORPUS ...\n");
+    exit(1);
+}
+
 $expected = require __DIR__ . '/expected-differences.php';
 $tester = [\PHP_BINARY, dirname(__DIR__, 2) . '/bin/psalm-tester', 'run', '--format=json'];
 $scratch = sys_get_temp_dir() . '/psalm-tester-oracle-' . bin2hex(random_bytes(6));
@@ -39,12 +44,13 @@ $isGood = true;
 $run = static function (array $command, string $directory, string $cache) use ($scratch): array {
     $started = microtime(true);
     $process = proc_open($command, [['file', '/dev/null', 'r'], ['file', $scratch . '/out', 'w'], ['file', $scratch . '/err', 'w']], $pipes, $directory, ['XDG_CACHE_HOME' => $cache] + getenv());
-    proc_close($process);
+    $exitCode = proc_close($process);
     $seconds = microtime(true) - $started;
     $report = (string) file_get_contents($scratch . '/out');
 
-    if (json_decode($report) === null) {
-        throw new RuntimeException(sprintf("%s in %s left no report.\n%s%s", implode(' ', $command), $directory, $report, (string) file_get_contents($scratch . '/err')));
+    // fixtures of the corpora fail, and then the report has the same exit code
+    if ($exitCode !== (json_decode($report, true)['exit'] ?? null)) {
+        throw new RuntimeException(sprintf("%s in %s ended with exit code %d, and its report says otherwise.\n%s%s", implode(' ', $command), $directory, $exitCode, $report, (string) file_get_contents($scratch . '/err')));
     }
 
     return [$report, $seconds];
@@ -124,7 +130,9 @@ foreach ($corpora as $i => $corpus) {
 
     $old = $verdicts($reports['prior implementation']);
     $new = $verdicts($reports['cold']);
-    $different = array_filter(array_keys($old + $new), static fn(string $file): bool => ($old[$file][0] ?? 'pass') !== ($new[$file][0] ?? 'pass'));
+    // a suite is only listed for a problem of its own
+    $missing = static fn(string $file): array => [str_contains($file, '/fixtures/') ? 'missing' : 'pass', ''];
+    $different = array_filter(array_keys($old + $new), static fn(string $file): bool => ($old[$file] ?? $missing($file))[0] !== ($new[$file] ?? $missing($file))[0]);
     printf("  %d different from the prior implementation\n", count($different));
 
     foreach ($different as $file) {
@@ -133,7 +141,7 @@ foreach ($corpora as $i => $corpus) {
         printf("    %s: %s\n", $file, $why ?? 'NOT EXPLAINED');
 
         foreach (['prior' => $old, 'new' => $new] as $name => $results) {
-            printf("      %s: %s %s\n", $name, ...($results[$file] ?? ['pass', '']));
+            printf("      %s: %s %s\n", $name, ...($results[$file] ?? $missing($file)));
         }
     }
 }

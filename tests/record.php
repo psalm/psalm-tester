@@ -31,8 +31,15 @@ foreach (SuiteCases::all() as $name => [$case]) {
         file_put_contents($suite . '/' . $file, $contents);
     }
 
-    putenv('PSALM_TESTER_RECORD=' . __DIR__ . '/recorded/' . SuiteCases::slug($name));
+    $recorded = __DIR__ . '/recorded/' . SuiteCases::slug($name);
+    putenv('PSALM_TESTER_RECORD=' . $recorded);
     $paths = $case->paths === [] ? [$suite] : array_map(static fn(string $path): string => $suite . '/' . $path, $case->paths);
     $tester->run(new RunRequest($tester->select($paths, $case->wholeSuite), useCache: false));
     Files::remove($scratch);
+
+    // a crash of Psalm would be recorded as what the case gives
+    if (is_file($recorded . '/example/receipt.json') === in_array('unchecked: no_evidence', $case->expected, true)) {
+        fwrite(STDERR, sprintf("%s: Psalm left %s evidence.\n", $name, is_file($recorded . '/example/receipt.json') ? 'unexpected' : 'no'));
+        exit(1);
+    }
 }
