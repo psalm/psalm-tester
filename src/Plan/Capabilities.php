@@ -16,7 +16,7 @@ final readonly class Capabilities
      * @param string $version as Composer or Psalm gives it
      * @param string $source the directory of the package
      * @param bool $canFork Psalm can analyse with worker processes here
-     * @param bool $isPsalm6 it ignores COMPOSER_VENDOR_DIR, and `--test` uses no cache
+     * @param bool $isPsalm6 it looks for autoloaders without COMPOSER_VENDOR_DIR, and `--test` uses no cache
      */
     public function __construct(
         public string $binary,
@@ -65,15 +65,19 @@ final readonly class Capabilities
 
     /**
      * The autoloaders this Psalm loads in a project, in its order (CliUtils::requireAutoloaders()): the one of the
-     * project, then its own.
+     * project, then its own. Psalm 6 puts each root before the vendor directory of composer.json, even an absolute one.
      *
      * @return list<string>
      */
     public function autoloadFiles(Project $project): array
     {
         $files = [];
+        $configured = '/' . $project->configuredVendorDirectory();
+        $vendors = $this->isPsalm6
+            ? [$project->root => $project->root . $configured, $this->source => $this->source . $configured]
+            : [$project->root => $project->vendorDirectory(), $this->source => $this->source . '/vendor'];
 
-        foreach ([$project->root => $project->vendorDirectory(!$this->isPsalm6), $this->source => $this->source . '/vendor'] as $root => $vendor) {
+        foreach ($vendors as $root => $vendor) {
             foreach ([$vendor . '/autoload.php', \dirname($root, 2) . '/autoload.php'] as $file) {
                 if (is_file($file)) {
                     $files[$file] = true;

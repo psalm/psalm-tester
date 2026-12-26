@@ -78,6 +78,28 @@ final class ProjectTest extends TestCase
     }
 
     /**
+     * Psalm 6 puts each root before the vendor directory of composer.json, also when that is absolute.
+     */
+    #[TestWith(["<?php getenv('COMPOSER_VENDOR_DIR');", ['tools/vendor/autoload.php']])]
+    #[TestWith(['<?php', ['app/vendor/autoload.php', 'tools/vendor/autoload.php']])]
+    public function testAnAbsoluteVendorDirectory(string $source, array $expected): void
+    {
+        $base = $this->directory();
+        self::write($base, [
+            'app/vendor/acme/pkg/composer.json' => '{"config": {"vendor-dir": "' . $base . '/tools/vendor"}}',
+            'app/vendor/autoload.php' => '<?php',
+            'tools/vendor/autoload.php' => '<?php',
+            'tools/vendor/vimeo/psalm/psalm' => "#!/usr/bin/env php\n<?php exit('Psalm 6.23.0');",
+            'tools/vendor/vimeo/psalm/src/Psalm/Internal/Composer.php' => $source,
+            'tools/vendor/vimeo/psalm/src/Psalm/Internal/Testing/TestRun.php' => "<?php 'selection'",
+        ]);
+
+        $files = Capabilities::of($base . '/tools/vendor/vimeo/psalm/psalm')->autoloadFiles(new Project($base . '/app/vendor/acme/pkg'));
+
+        self::assertSame($expected, array_map(static fn(string $file): string => Files::relative($file, $base), $files));
+    }
+
+    /**
      * Each of these can change what Psalm keeps from a scan without Psalm noticing.
      */
     public function testTheScanCacheIsOnlyUsedAgainInTheSameWorld(): void
