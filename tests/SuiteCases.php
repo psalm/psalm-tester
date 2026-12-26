@@ -80,7 +80,7 @@ final class SuiteCases
         yield 'near misses of a marker, where nothing is reported' => new SuiteCase(
             ['fixtures/A.php' => "<?php\n\$_ = example_answer(); // error@-1: ExampleForbiddenCall\n\$_ = example_answer(); // eror: ExampleForbiddenCall\n/**\n * error: ExampleForbiddenCall\n */\n\$_ = example_answer();\n"],
             2,
-            ['fail fixtures/A.php: near_miss_marker@2, near_miss_marker@3, near_miss_marker@5'],
+            ['fail fixtures/A.php: near_miss_marker@2, near_miss_marker@3, near_miss_marker@4'],
         );
 
         yield 'a marker for an info' => new SuiteCase(
@@ -115,7 +115,7 @@ final class SuiteCases
         );
 
         yield 'a near miss in another project file' => new SuiteCase(
-            ['psalm.xml' => self::config('<file name="Extra.php"/>'), 'Extra.php' => "<?php\n\$_ = example_answer(); // error(2): ExampleForbiddenCall\n"],
+            ['psalm.xml' => self::config('<file name="Extra.php"/>'), 'Extra.php' => "<?php\n\$_ = example_answer(); // error (2): ExampleForbiddenCall\n"],
             2,
             ['fail: near_miss_marker'],
         );

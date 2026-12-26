@@ -8,50 +8,62 @@ use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;
 use Psalm\Tester\Suite\MarkerLint;
 
+/**
+ * The cases of Psalm\Tests\Internal\Testing\TestRunTest (vimeo/psalm#18592, #18593 and #18594) that tell the rules apart.
+ */
 final class MarkerLintTest extends TestCase
 {
-    #[TestWith(['// error@-2: UndefinedClass'])]
-    #[TestWith(['// error@+1: UndefinedClass'])]
-    #[TestWith(['# error(level 2): Foo'])]
-    #[TestWith(['//error[2]: Foo'])]
-    #[TestWith(['// error 2: Foo'])]
-    #[TestWith(['// error : UndefinedClass'])]
-    #[TestWith(['// errors: UndefinedClass, UndefinedFunction'])]
-    #[TestWith(['// eror: UndefinedClass'])]
-    #[TestWith(['// erorr: UndefinedClass "text", Foo'])]
-    #[TestWith(['// Err: UndefinedClass'])]
-    #[TestWith(['// @error: UndefinedClass'])]
-    #[TestWith(['// info: MissingPureAnnotation'])]
-    #[TestWith(['// error UndefinedClass'])]
-    #[TestWith(['// error = UndefinedClass "text"'])]
-    #[TestWith(['// error Foo "text"'])]
-    #[TestWith(['/// error: UndefinedClass'])]
-    #[TestWith(['/* error@1: UndefinedClass */'])]
-    #[TestWith(["/**\n * error: UndefinedClass\n */", 1])]
-    #[TestWith(["/*\n\n   eror: UndefinedClass \"text\" */", 2])]
-    public function testANearMiss(string $comment, int $line = 0): void
+    #[TestWith(['// eror: InvalidArgument'])]
+    #[TestWith(['// rror: InvalidArgument'])]
+    #[TestWith(['// erorr: InvalidArgument'])]
+    #[TestWith(['# err: InvalidArgument'])]
+    #[TestWith(['// errors: InvalidArgument'])]
+    #[TestWith(['// @error: InvalidArgument'])]
+    #[TestWith(['// error : InvalidArgument'])]
+    #[TestWith(['// error@-2: InvalidArgument'])]
+    #[TestWith(['// error+1: InvalidArgument'])]
+    #[TestWith(['// error 12: InvalidArgument'])]
+    #[TestWith(['// error (PHP >= 8.4): InvalidArgument'])]
+    #[TestWith(['// error[8.4]: InvalidArgument'])]
+    #[TestWith(['// error InvalidArgument'])]
+    #[TestWith(['// error Trace'])]
+    #[TestWith(['// Error Trace, InvalidArgument'])]
+    #[TestWith(['// errors: InvalidArgument "a, "b" c", Trace'])]
+    #[TestWith(['// error; InvalidArgument'])]
+    #[TestWith(['// error = InvalidArgument, Trace "message"'])]
+    #[TestWith(['// eror = InvalidArgument'])]
+    #[TestWith(['/// error: InvalidArgument'])]
+    #[TestWith(['## error: InvalidArgument'])]
+    #[TestWith(['/* error InvalidArgument */'])]
+    #[TestWith(["/**\n * error: InvalidArgument\n */"])]
+    public function testANearMiss(string $comment): void
     {
-        self::assertSame($line, MarkerLint::find($comment));
+        self::assertTrue(MarkerLint::isNearMiss($comment));
     }
 
-    /** What Psalm reads, or calls malformed itself */
-    #[TestWith(['// error: UndefinedClass'])]
-    #[TestWith(['# error:UndefinedClass "text"'])]
+    /** What Psalm 7.51 reads or calls malformed itself */
+    #[TestWith(['// error: InvalidArgument'])]
     #[TestWith(['// error: two words'])]
-    #[TestWith(['// Error: UndefinedClass'])]
-    #[TestWith(['/* error: UndefinedClass */'])]
-    /** Prose */
-    #[TestWith(['// an error: UndefinedClass'])]
-    #[TestWith(['// error handling is tested elsewhere'])]
-    #[TestWith(['// error UndefinedClass is reported by Psalm, not by the plugin'])]
-    #[TestWith(['// Errors Here'])]
-    #[TestWith(['// ever: Foo'])]
-    #[TestWith(['// mirror: Foo'])]
-    #[TestWith(['// f(); // error: UndefinedFunction'])]
-    #[TestWith(['// info: see the docs'])]
-    #[TestWith(["/**\n * error: what the user sees\n * @param int \$error the code\n */"])]
+    #[TestWith(['// Error: InvalidArgument'])]
+    #[TestWith(['/* error: InvalidArgument */'])]
+    /** Ordinary comments */
+    #[TestWith(['// error'])]
+    #[TestWith(['// error handling: the plugin has none'])]
+    #[TestWith(['// error-prone: the type is lost'])]
+    #[TestWith(['// err: retry'])]
+    #[TestWith(['# errno: 2 (No such file or directory)'])]
+    #[TestWith(['// errno: ENOENT'])]
+    #[TestWith(['// err = ENOENT'])]
+    #[TestWith(['// Errors::clear();'])]
+    #[TestWith(['// Error Handling'])]
+    #[TestWith(['// error Trace is not reported here'])]
+    #[TestWith(['// Error InvalidArgument, however, is not reported here'])]
+    #[TestWith(['// no error: InvalidArgument is for others'])]
+    #[TestWith(['// f(); // error: InvalidArgument'])]
+    #[TestWith(['// mirror: InvalidArgument'])]
+    #[TestWith(['/** @return InvalidArgument */'])]
     public function testNoNearMiss(string $comment): void
     {
-        self::assertNull(MarkerLint::find($comment));
+        self::assertFalse(MarkerLint::isNearMiss($comment));
     }
 }

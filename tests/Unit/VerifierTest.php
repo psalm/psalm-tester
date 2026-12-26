@@ -130,6 +130,19 @@ final class VerifierTest extends TestCase
         self::assertSame([Verdict::Pass, Verdict::Unchecked], \array_column($result->files, 'verdict'));
     }
 
+    /**
+     * R8: later versions of Psalm report a near miss themselves.
+     */
+    public function testANearMissThatPsalmReportsTooIsOneMistake(): void
+    {
+        $head = FixtureHead::parse("<?php\n// eror: InvalidArgument\n");
+        $evidence = Evidence::of(self::receipt(2), [self::issue(Issue::MISMATCHED_COMMENT)], 2);
+        $result = self::verify(self::plan(heads: [self::A => $head]), $evidence);
+
+        self::assertSame(['near_miss_marker'], \array_column($result->files[0]->findings, 'kind'));
+        self::assertSame(Verdict::Fail, $result->verdict);
+    }
+
     /** R4 */
     public function testAnUncheckedTestInAnotherFileIsUnchecked(): void
     {
@@ -182,8 +195,9 @@ final class VerifierTest extends TestCase
     /**
      * @param array<string, array{reason: string, line: int}> $skipped
      * @param ?list<string> $scope
+     * @param array<string, FixtureHead> $heads
      */
-    private static function plan(array $skipped = [], ?array $scope = null): RunPlan
+    private static function plan(array $skipped = [], ?array $scope = null, array $heads = []): RunPlan
     {
         $suite = new Suite('/s', new SuiteConfig('/s/psalm.xml', ''), [self::A, self::B], []);
         $selection = $scope === null ? Selection::whole($suite) : Selection::scoped($suite, $scope);
@@ -191,7 +205,7 @@ final class VerifierTest extends TestCase
         return new RunPlan(
             $selection,
             new Snapshot([], ''),
-            [self::A => new FixtureHead(hasExpectation: true)],
+            $heads,
             \array_values(\array_diff($selection->fixtures, \array_keys($skipped))),
             $skipped,
             \array_fill_keys(\array_diff($suite->fixtures, $selection->fixtures), true),

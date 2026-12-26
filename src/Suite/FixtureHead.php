@@ -94,11 +94,11 @@ final readonly class FixtureHead
                     if (\trim($match[2]) === '?') {
                         $placeholders[] = ['line' => $token->line, 'offset' => $token->pos + (int) \strrpos($token->text, '?'), 'length' => 1];
                     }
-                } elseif (($line = MarkerLint::find($token->text)) !== null) {
+                } elseif (MarkerLint::isNearMiss($token->text)) {
                     $problems[] = [
                         'kind' => 'near_miss_marker',
-                        'line' => $token->line + $line,
-                        'message' => 'Psalm does not read this comment as an expected error: write `// error: IssueType "text"`, or reword it',
+                        'line' => $token->line,
+                        'message' => 'This looks like an expected error, but Psalm does not read it as one: write `// error: IssueType "text"`, or reword it',
                     ];
                 } elseif ($openTagLine === $token->line && $title === '' && \str_starts_with($token->text, '//')) {
                     $title = \trim(\substr($token->text, 2));

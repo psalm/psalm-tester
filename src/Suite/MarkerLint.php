@@ -5,63 +5,47 @@ declare(strict_types=1);
 namespace Psalm\Tester\Suite;
 
 /**
- * Finds comments that look like an `// error: IssueType` marker and that `psalm --test` ignores without a word. An
- * expectation that vanishes so is a false pass once Psalm stops reporting the error. The comments Psalm itself calls
- * malformed (`// Error: X`, `// error: A B`, a block comment that starts with `error:`) are not found here.
+ * Finds comments that are meant as an `// error: IssueType` marker and that Psalm up to 7.53 ignores without a word. An
+ * expectation that vanishes so is a false pass once Psalm stops reporting the error.
+ *
+ * The rules are those of later versions, which report such a comment themselves (vimeo/psalm#18592, #18593 and #18594,
+ * `TestRun::isAttempt()`), so that a fixture means the same with each.
  */
 final class MarkerLint
 {
-    /** What a marker lists: issue types, each with an optional text */
-    private const ITEMS = '[A-Z]\w*(?:\s+"[^\r\n]*")?(?:\s*,\s*[A-Z]\w*(?:\s+"[^\r\n]*")?)*';
+    /** An item with a type that starts with a capital letter, as those of all issues do */
+    private const ITEM = '\s*[A-Z]\w*(?:\s+"(?:(?!"\s*(?:,|\*/|$)).)+")?\s*';
 
-    /** An issue type of two words at least (UndefinedFunction) or one with a text: not the start of a sentence */
-    private const CLEAR_ITEM = '[A-Z]\w*(?:[a-z][A-Z]|\s+")';
+    /** A word, maybe a position or a condition (`@-2`, `+1`, `(PHP 8)`), maybe a separator, and nothing but items */
+    private const ATTEMPT = '~^(?://+|#+|/\*[*\s]*)\s*@?(\w++)\s*(?:[@+][^\s:]*|-?\d+|\([^)]*\)|\[[^]]*\])?'
+        . '\s*([:;=]?)(' . self::ITEM . '(?:,' . self::ITEM . ')*)(?:\*/)?$~s';
 
     /**
      * @param string $comment the whole comment token
-     * @return ?int the line in the comment, from 0, of the first near miss
      */
-    public static function find(string $comment): ?int
+    public static function isNearMiss(string $comment): bool
     {
-        if (\preg_match('~^(?://|#|/\*+)\s*error:~i', $comment) === 1) {
-            return null;
-        }
-
-        foreach (\explode("\n", $comment) as $i => $line) {
-            $text = \trim((string) \preg_replace(['~^\s*(?:/{2,}|#+|/?\*+(?!/))\s*~', '~\s*\*+/\s*$~'], '', $line));
-
-            if ($text !== '' && self::isNearMiss($text)) {
-                return $i;
-            }
-        }
-
-        return null;
-    }
-
-    private static function isNearMiss(string $text): bool
-    {
-        // `error:` on a later line of a block comment, where it may be prose
-        if (\preg_match('~^error:~i', $text) === 1) {
-            return \preg_match('~^error:\s*' . self::ITEMS . '$~i', $text) === 1;
-        }
-
-        // error@-2: X, error(info): X, errors: X, error : X
-        if (\preg_match('~^errors?\s*(?:[@(\[{+\d][^:]*)?:~i', $text) === 1) {
-            return true;
-        }
-
-        // error UndefinedFunction, error => Foo "text"
-        if (\preg_match('~^(?i:errors?)\b\s*[^\w\s:]{0,2}\s*(?=' . self::CLEAR_ITEM . ')' . self::ITEMS . '$~', $text) === 1) {
-            return true;
-        }
-
-        // eror: X, @error: X, info: X
-        if (\preg_match('~^@?(\w+)\s*:\s*' . self::ITEMS . '$~', $text, $match) !== 1) {
+        // every version reads these, or calls them malformed
+        if (\preg_match('~^(?://|#|/\*+)\s*error:~i', $comment) === 1 || \preg_match(self::ATTEMPT, $comment, $attempt) !== 1) {
             return false;
         }
 
-        $word = \strtolower($match[1]);
+        [, $word, $separator, $items] = $attempt;
+        $lower = \strtolower($word);
 
-        return $word === 'info' || $word === 'warning' || ($word[0] === 'e' && \levenshtein($word, 'error') <= 2);
+        // `Error Handling` is a heading, `Error InvalidArgument` and `Error Trace, InvalidArgument` are not
+        if ($separator === '' && $word !== $lower && \preg_match('/^\s*(?![A-Z]\w*[a-z]\w*[A-Z])\w+\s*$/', $items) === 1) {
+            return false;
+        }
+
+        // `err = ENOENT` assigns a constant, `err = InvalidArgument` doesn't
+        if (($separator === '=' || $separator === ';') && $lower !== 'error' && \preg_match('/^[^"]*[A-Z]\w*[a-z]\w*[A-Z]/', $items) !== 1) {
+            return false;
+        }
+
+        $typos = \levenshtein($lower, 'error');
+
+        // other words are two letters off too: `errno`, `mirror`, `arrow`, `prior`
+        return $typos <= 1 || ($typos === 2 && $lower !== 'errno' && ($lower[0] === 'e' || $lower[0] === 'r'));
     }
 }
