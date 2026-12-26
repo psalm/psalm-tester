@@ -89,7 +89,7 @@ final class Verifier
         $files = [];
 
         foreach ($plan->selection->fixtures as $file) {
-            $files[] = isset($plan->skipped[$file]) ? self::skipped($plan, $file) : self::file($plan, $receipt, $file, false, $byFile[$file] ?? [], isset($analyzed[$file]));
+            $files[] = isset($plan->skipped[$file]) ? self::skipped($plan, $file, $receipt, $byFile[$file] ?? []) : self::file($plan, $receipt, $file, false, $byFile[$file] ?? [], isset($analyzed[$file]));
         }
 
         foreach ($plan->suite->support as $file) {
@@ -118,6 +118,8 @@ final class Verifier
 
         foreach ($report->findings as $issue) {
             if (isset($inventory[$issue->file])) {
+                $byFile[$issue->file][] = $issue;
+            } elseif (isset($plan->skipped[$issue->file]) && self::isMalformedMarker($issue)) {
                 $byFile[$issue->file][] = $issue;
             } elseif (!$plan->excludes($issue->file)) {
                 if ($plan->isScoped()) {
@@ -218,8 +220,7 @@ final class Verifier
     private static function isNearMiss(Issue $issue, array $problems): bool
     {
         foreach ($problems as $problem) {
-            if ($problem['kind'] === 'near_miss_marker' && $problem['line'] === $issue->line && $issue->isError
-                && $issue->type === Issue::MISMATCHED_COMMENT && !\str_starts_with($issue->message, 'Line ')
+            if ($problem['kind'] === 'near_miss_marker' && $problem['line'] === $issue->line && self::isMalformedMarker($issue)
             ) {
                 return true;
             }
@@ -228,15 +229,45 @@ final class Verifier
         return false;
     }
 
-    private static function skipped(RunPlan $plan, string $file): FileResult
+    /**
+     * A skip excuses what follows from leaving the file out: what Psalm could not find in it. It has to be right about
+     * its own comments anyway, since nobody may ever see it run.
+     *
+     * @param list<Issue> $issues malformed markers
+     */
+    private static function skipped(RunPlan $plan, string $file, ?Receipt $receipt = null, array $issues = []): FileResult
     {
         $head = $plan->heads[$file] ?? new FixtureHead();
         $skip = $plan->skipped[$file];
+        $findings = [new Finding('skipped', Verdict::Skipped, $skip['reason'], $skip['line'])];
 
-        return new FileResult($file, false, $head, self::inOrder([
-            new Finding('skipped', Verdict::Skipped, $skip['reason'], $skip['line']),
-            ...self::sourceProblems($head),
-        ]));
+        foreach ($issues as $issue) {
+            $finding = $receipt === null ? null : self::finding($issue, $receipt, $head);
+
+            if ($finding !== null && $finding->kind !== 'placeholder_marker' && !self::isNearMiss($issue, $head->problems)) {
+                $findings[] = $finding;
+            }
+        }
+
+        foreach ($head->placeholders as ['offset' => $offset, 'call' => $call]) {
+            $findings[] = new Finding(
+                $call === null ? 'placeholder_marker' : 'placeholder_assert_type',
+                Verdict::Fail,
+                '`?` is a placeholder, and `psalm-tester bless` fills it only where the fixture is not skipped',
+                1 + \substr_count($plan->snapshot->contents[$file] ?? '', "\n", 0, $offset),
+                data: $call === null ? [] : ['verdict' => 'placeholder', 'expected' => '?', 'actual' => null],
+            );
+        }
+
+        return new FileResult($file, false, $head, self::inOrder([...$findings, ...self::sourceProblems($head)]));
+    }
+
+    /**
+     * What Psalm says about a comment that no error could make right.
+     */
+    private static function isMalformedMarker(Issue $issue): bool
+    {
+        return $issue->isError && $issue->type === Issue::MISMATCHED_COMMENT && !\str_starts_with($issue->message, 'Line ');
     }
 
     /**

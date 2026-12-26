@@ -151,7 +151,7 @@ declare(strict_types=1);
 | `requires ext-name [constraint]` | the extension is loaded |
 | `requires class Name`, also `interface`, `trait`, `enum` | the autoloader of the project finds it |
 
-A directive is a `//` or `#` line before the first statement (`declare(strict_types=1);` may come first). All directives of a fixture have to hold. A directive that is malformed, comes later or is in `support/` fails. A run in which every fixture of a suite, or every selected one, is skipped is unchecked.
+A directive is a `//` or `#` line before the first statement (`declare(strict_types=1);` may come first). All directives of a fixture have to hold. A directive that is malformed, comes later or is in `support/` fails. A skipped fixture still fails for a malformed `// error:` comment and for a `?`. A run in which every fixture of a suite, or every selected one, is skipped is unchecked.
 
 `psalm --test` does not know these directives and analyses every fixture, so run a suite that has them through psalm/tester.
 

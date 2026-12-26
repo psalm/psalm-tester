@@ -237,6 +237,15 @@ final class SuiteCases
             ['fail fixtures/A.php: skipped@2, near_miss_marker@3'],
         );
 
+        yield 'skipped fixtures with malformed markers and placeholders' => new SuiteCase(
+            [
+                'fixtures/A.php' => "<?php\n" . $requires . "\$_ = 1; // error: Whatever must not\n\$_ = 1; // error: ?\n\$_ = 1; // error: Whatever\n",
+                'fixtures/B.php' => "<?php\n" . $requires . "\\Psalm\\Testing\\assertType('?', 1);\n",
+            ],
+            2,
+            ['fail fixtures/A.php: skipped@2, malformed_marker@3, placeholder_marker@4', 'fail fixtures/B.php: skipped@2, placeholder_assert_type@3'],
+        );
+
         yield 'directives that cannot be read' => new SuiteCase(
             [
                 'fixtures/A.php' => "<?php\n// psalm-tester: requires nothing\n// psalm-tester: requires acme/a ^^1\n\$_ = 1;\n// psalm-tester: requires vimeo/psalm\n/* psalm-tester: requires vimeo/psalm */\n",

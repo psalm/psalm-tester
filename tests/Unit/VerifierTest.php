@@ -88,7 +88,7 @@ final class VerifierTest extends TestCase
     #[DataProvider('provideTraces')]
     public function testASkippedFixtureThatLeavesATraceFailsTheRun(Receipt $receipt, ?string $expected): void
     {
-        $lines = [self::issue(Issue::UNCHECKED, self::B, 0), self::issue(Issue::MISMATCHED_COMMENT, self::B)];
+        $lines = [self::issue(Issue::UNCHECKED, self::B, 0), self::issue(Issue::MISMATCHED_COMMENT, self::B, message: 'Line 2 has no (other) error: A')];
         $evidence = Evidence::of($receipt, [...($receipt->issues === [] ? [] : [self::issue('X', self::B, isError: false)]), ...$lines], 255);
         $result = self::verify(self::plan(skipped: [self::B => ['reason' => 'no B', 'line' => 2]]), $evidence);
 
@@ -237,8 +237,8 @@ final class VerifierTest extends TestCase
         return new Receipt('7.53.0', $exitCode, ['Acme\Plugin'], $analyzed, $calls, $issues, $policy);
     }
 
-    private static function issue(string $type, string $file = self::A, int $from = 9, bool $isError = true): Issue
+    private static function issue(string $type, string $file = self::A, int $from = 9, bool $isError = true, string $message = 'message'): Issue
     {
-        return new Issue($isError, $type, 'message', $file, 2, 1, $from, $from + 5);
+        return new Issue($isError, $type, $message, $file, 2, 1, $from, $from + 5);
     }
 }
