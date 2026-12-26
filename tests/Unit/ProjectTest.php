@@ -141,6 +141,7 @@ final class ProjectTest extends TestCase
     #[TestWith(['<psalm><fileExtensions><extension name=".x" scanner="../../../../boot.php"/></fileExtensions></psalm>', 'has Psalm run ../../../../boot.php'])]
     #[TestWith(['<psalm><stubs><file name="missing.phpstub"/></stubs></psalm>', 'names missing.phpstub, which is not there'])]
     #[TestWith(['<psalm/>', 'resources/data leads nowhere', ['resources/data' => '/nonexistent']])]
+    #[TestWith(['<psalm/>', '/shared/*/src leads nowhere', [], '{"autoload": {"classmap": ["../shared/*/src"]}}'])]
     public function testARunThatDependsOnTheUnknownIsCold(string $config, string $why, array $links = [], string $composer = '{}'): void
     {
         $root = $this->project(['composer.json' => $composer, 'tests/psalm/a/psalm.xml' => $config, '../boot.php' => '<?php', 'resources/a' => '']);
@@ -162,6 +163,18 @@ final class ProjectTest extends TestCase
         $this->cacheDirectory($root);
         self::assertNotNull($this->cacheDirectory($root));
         self::write($root, ['../elsewhere/rules.json' => '2']);
+
+        self::assertNull($this->cacheDirectory($root));
+    }
+
+    public function testALinkThatLeadsToAnotherDirectoryOfTheProject(): void
+    {
+        $root = $this->project(['rules/one/a' => '1', 'rules/two/a' => '2']);
+        symlink('one', $root . '/rules/zz');
+        $this->cacheDirectory($root);
+        self::assertNotNull($this->cacheDirectory($root));
+        unlink($root . '/rules/zz');
+        symlink('two', $root . '/rules/zz');
 
         self::assertNull($this->cacheDirectory($root));
     }

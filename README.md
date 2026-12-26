@@ -356,7 +356,7 @@ A plugin can change what Psalm keeps from scanning, so psalm/tester only keeps P
 
 After a change, the first run is cold, the second one fills the cache and is slower, and later ones are warm. A CI job that does not keep the directory is always cold, which is best for most plugins.
 
-A suite also runs cold when psalm/tester cannot know what it depends on: a link that leads nowhere, a plugin file or an autoloader outside of the project, more than 20,000 files or 256 MB outside of `vendor/`. `-v` says why. A suite whose `psalm.xml` sets `cacheDirectory` always runs cold.
+A suite also runs cold when psalm/tester cannot know what it depends on: a link that leads nowhere, a plugin file or an autoloader outside of the project, a `classmap` with a wildcard outside of it, more than 20,000 files or 256 MB outside of `vendor/`. `-v` says why. A suite whose `psalm.xml` sets `cacheDirectory` always runs cold, and so does every suite when neither `XDG_CACHE_HOME` nor `HOME` is set.
 
 Psalm scans a changed fixture again, but not the others. If your plugin reads one fixture while Psalm scans another, or a file outside of the project, declare those files with `Psalm\Plugin\PluginFileReadsInterface`: Psalm then keys its caches on them. For anything else, such as an environment variable, pass `--no-cache`.
 

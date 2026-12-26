@@ -91,7 +91,7 @@ final readonly class Project
     }
 
     /**
-     * What composer.json has the autoloader load from outside of the project.
+     * What composer.json has the autoloader load from outside of the project. A name with a wildcard stays one.
      *
      * @return list<string> absolute paths
      */
@@ -99,7 +99,7 @@ final readonly class Project
     {
         $paths = array_map(fn(string $path): string => Path::makeAbsolute($path, $this->root), [...$this->autoloaded('autoload'), ...$this->autoloaded('autoload-dev')]);
 
-        return array_values(array_filter($paths, fn(string $path): bool => file_exists($path) && !str_starts_with($path . '/', $this->root . '/')));
+        return array_values(array_filter($paths, fn(string $path): bool => (file_exists($path) || str_contains($path, '*')) && !str_starts_with($path . '/', $this->root . '/')));
     }
 
     /**

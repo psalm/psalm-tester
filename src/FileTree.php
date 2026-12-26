@@ -16,7 +16,7 @@ final class FileTree
     private const MAX_FILES = 20_000;
     private const MAX_BYTES = 256 << 20;
 
-    /** @var array<string, string> the hash of each file, by its path */
+    /** @var array<string, string> the hash of each file and the target of each link to a directory, by its path */
     private array $files = [];
 
     private int $bytes = 0;
@@ -56,6 +56,11 @@ final class FileTree
             $this->files[$path] = $hash === false ? throw new \UnexpectedValueException(\sprintf('%s cannot be read', $path)) : $hash;
 
             return;
+        }
+
+        if (is_link($path)) {
+            // the directory can be here already, by another path
+            $this->files[$path] = $real;
         }
 
         if (isset($this->seen[$real])) {
