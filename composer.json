@@ -55,8 +55,6 @@
         "ext-posix": "Needed to run suites on Linux and macOS",
         "llm/skills": "Copies the agent skills of this package into the project"
     },
-    "minimum-stability": "dev",
-    "prefer-stable": true,
     "autoload": {
         "psr-4": {
             "Psalm\\Tester\\": "src/"

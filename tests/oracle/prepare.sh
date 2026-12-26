@@ -1,7 +1,6 @@
 #!/bin/sh
 # Copies the tracked files of a plugin repository and installs the given Psalm there, for oracle.php:
 #   tests/oracle/prepare.sh SOURCE TARGET ROOT_VERSION PSALM_VERSION
-# PSALM_VERSION is a constraint, also `dev-master#COMMIT`.
 # ROOT_VERSION is a version of the plugin that Psalm's own requirement on it accepts, such as 1.99.0.
 set -eu
 
