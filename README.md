@@ -1,37 +1,337 @@
 # psalm/tester
 
-Test kit for Psalm plugins, stubs and configs. Fixtures are plain PHP files: expected errors are `// error:` comments and expected types are `Psalm\Testing\assertType()` calls, checked by [`psalm --test`](https://github.com/vimeo/psalm/blob/master/docs/running_psalm/command_line_usage.md).
+Tests what Psalm reports, for authors of Psalm plugins, stubs and configs. A test is a plain PHP file: expected errors are `// error:` comments, expected types are `Psalm\Testing\assertType()` calls. Psalm itself checks them with [`psalm --test`](https://psalm.dev/docs/running_psalm/command_line_usage/#testing-what-psalm-reports). psalm/tester finds the suites, runs them beside each other, skips fixtures whose requirements do not hold, fills in expectations, and reports. A run never passes on something that was not checked.
 
-Work in progress: the first release will be 0.1.0. It needs Psalm 7.51 or later. Support for Psalm 6 is planned for 0.2, with a backport of `psalm --test`.
+[Migrating an existing test suite](docs/migrating.md) · [Upgrading from alies-dev/psalm-tester](UPGRADING.md) · [JSON report](docs/json-report.md) · [Agent skills](skills) · [Changelog](CHANGELOG.md)
 
-```text
-tests/psalm/default/psalm.xml        # loads the plugin, its stubs, and lists fixtures/ and support/ in <projectFiles>
-tests/psalm/default/fixtures/**.php  # one test per file
-tests/psalm/default/support/**.php   # optional shared declarations
+## Install
+
+```shell
+composer require --dev psalm/tester
 ```
 
+| | 0.1 |
+|---|---|
+| Psalm | `^7.51`, the first version with `--test` |
+| PHP | `^8.2` |
+| Systems | Linux and macOS. `ext-pcntl` is optional: it enables worker threads and the cleanup after Ctrl+C |
+
+Psalm 6 is planned for 0.2, through a backport of `psalm --test` to Psalm 6.
+
+## Quick start
+
+1. Create the first suite. `init` writes `tests/psalm/default/` with a `psalm.xml` for your plugin class (`extra.psalm.pluginClass` of `composer.json`), or for the files in `stubs/`, and an example fixture. It also adds a `.gitignore` line and the Composer script `test:psalm`.
+
+    ```shell
+    vendor/bin/psalm-tester init
+    ```
+
+2. Write a fixture, here `tests/psalm/default/fixtures/Count.php`. `?` stands for what you do not want to type yourself.
+
+    ```php
+    <?php // acme_count() never returns a negative number
+
+    declare(strict_types=1);
+
+    use function Psalm\Testing\assertType;
+
+    assertType('?', acme_count([1, 2]));
+    acme_count('x'); // error: ?
+    ```
+
+3. Fill it in, and review the printed diff: it is what Psalm says today, not what is right.
+
+    ```shell
+    vendor/bin/psalm-tester bless tests/psalm/default/fixtures/Count.php
+    ```
+
+    ```diff
+    -assertType('?', acme_count([1, 2]));
+    +assertType('int<0, max>', acme_count([1, 2]));
+    -acme_count('x'); // error: ?
+    +acme_count('x'); // error: InvalidArgument "Argument 1 of acme_count expects array<array-key, mixed>, but 'x' provided"
+    ```
+
+4. Run all suites, locally and [in CI](#continuous-integration).
+
+    ```shell
+    vendor/bin/psalm-tester run
+    ```
+
+    ```text
+    psalm-tester 0.1.0, Psalm 7.53.0, 1 suite, 2 fixtures
+
+    tests/psalm/default  2 passed  0.7 s
+
+    OK: 2 passed. Exit code 0.
+    ```
+
+## Suites
+
+A suite is a directory with a `psalm.xml` and `fixtures/`. Without paths, `run` takes every `tests/psalm/*/psalm.xml`.
+
+```text
+tests/psalm/default/psalm.xml        # loads the plugin or the stubs under test
+tests/psalm/default/fixtures/**.php  # one test per file
+tests/psalm/default/support/**.php   # optional declarations that fixtures share
+```
+
+```xml
+<?xml version="1.0"?>
+<psalm errorLevel="1" findUnusedCode="false" loadLibraryPlugins="false" xmlns="https://getpsalm.org/schema/config">
+    <plugins>
+        <pluginClass class="Acme\PsalmPlugin\Plugin"/>
+    </plugins>
+    <projectFiles>
+        <directory name="fixtures"/>
+        <!-- <directory name="support"/> when there is one -->
+        <ignoreFiles>
+            <directory name="../../../vendor"/>
+        </ignoreFiles>
+    </projectFiles>
+</psalm>
+```
+
+- **One suite per config.** Psalm analyses all fixtures of a suite in one run. Another error level, PHP version or plugin setting needs another suite. Suites can share parts of `psalm.xml` with XInclude.
+- **One namespace per fixture**, if it declares anything. Two fixtures that declare the same class give a `DuplicateClass`, and one of them is not checked.
+- **A fixture uses its own declarations and `support/`**, never another fixture's. A [scoped run](#scoped-runs) leaves the others out. If `support/` declares functions, set `allFunctionsGlobal="true"`, or Psalm reports them as undefined.
+- **`loadLibraryPlugins="false"`** keeps Psalm from [enabling its bundled plugins](https://psalm.dev/docs/running_psalm/configuration/#loadlibraryplugins) for the libraries in your `composer.json`. Without it, the suite can depend on plugins that `psalm.xml` does not name.
+
+## Expectations
+
 ```php
-<?php // acme_count() never returns a negative number
+<?php // Calls of acme_forbidden() are reported
+
+namespace Forbidden;
 
 use function Psalm\Testing\assertType;
 
-assertType('int<0, max>', acme_count([1, 2]));
-acme_forbidden(); // error: AcmeForbiddenCall "must not be called"
+assertType('int<0, max>', \acme_count([1, 2]));
+\acme_forbidden(); // error: AcmeForbiddenCall "must not be called"
+
+// error: InvalidArgument, AcmeForbiddenCall
+\acme_count(\acme_forbidden());
 ```
+
+[Psalm's documentation](https://psalm.dev/docs/running_psalm/command_line_usage/#testing-what-psalm-reports) defines the comments and `assertType()`, and `psalm --test` gives a fixture the same meaning as `psalm-tester run`. In short:
+
+- Any error without a comment fails the run. A fixture without expectations is a valid "no errors here" test.
+- A comment expects an **error**. An issue at `info` level does not match and does not count. To test one, use a suite whose `psalm.xml` reports it as an error.
+- An `assertType()` that Psalm never reaches, after an `exit` for example, is unchecked, not passed.
+
+The `//` comment on the `<?php` line is the title of the fixture and is printed when it does not pass. More `//` lines before the first statement are its description.
+
+psalm/tester adds rules that `psalm --test` does not have. Each one only makes a run stricter:
+
+| Rule | Otherwise |
+|---|---|
+| The plugin under test was loaded, from the code of this project and not from `vendor/`. It is `extra.psalm.pluginClass` of `composer.json`, or `--plugin=CLASS`. A package without one (stubs, a config) skips this rule | unchecked |
+| At least one fixture of the suite that is not skipped has an expectation | unchecked |
+| No file of the suite changed during the run | unchecked |
+| No comment only looks like an expectation, such as `// eror: InvalidArgument` or `// error@-1: InvalidArgument` | failed |
+| No string names `Psalm\Testing\assertType`, since Psalm can miss a call made through it | failed |
+
+### Requirements
+
+A fixture can say what it needs. If that does not hold, it is skipped: Psalm does not analyse it, and it does not fail the run.
+
+```php
+<?php // Collection::first() with a default
+
+declare(strict_types=1);
+
+// psalm-tester: requires laravel/framework ^13
+// psalm-tester: requires ext-redis
+```
+
+| Directive | Holds when |
+|---|---|
+| `requires vendor/package [constraint]` | the package is installed, in a version that satisfies the Composer constraint |
+| `requires php <constraint>` | the PHP that runs Psalm satisfies it. The PHP version Psalm analyses for is `phpVersion` in `psalm.xml` |
+| `requires ext-name [constraint]` | the extension is loaded |
+| `requires class Name`, also `interface`, `trait`, `enum` | the autoloader of the project finds it |
+
+A directive is a `//` or `#` line before the first statement (`declare(strict_types=1);` may come first). All directives of a fixture have to hold. A directive that is malformed, comes later or is in `support/` fails. A run in which every fixture of a suite, or every selected one, is skipped is unchecked.
+
+`psalm --test` does not know these directives and analyses every fixture, so run a suite that has them through psalm/tester.
+
+## Commands
+
+`vendor/bin/psalm-tester list` shows all commands, and `--help` the options of one. The command without a name is `run`.
+
+### `run [options] [PATH ...]`
+
+A path is a suite directory, its `psalm.xml`, a fixture, or a directory inside `fixtures/`.
+
+| Option | |
+|---|---|
+| `--whole-suite` | Analyse the whole suite of each path and only show the given fixtures |
+| `--jobs=N` | How many Psalm processes and worker threads run at once. Default: what the cores and the free memory allow |
+| `--threads=N` | Worker threads per suite. Default: the free jobs, for large suites |
+| `--no-cache` | Run [cold](#cache) |
+| `--format=FORMAT` | `text`, [`json`](docs/json-report.md) or `github` (the text and an annotation per mistake). Default: `github` in GitHub Actions, else `text` |
+| `--log-junit=FILE` | Also write a JUnit XML report, with one test case per fixture |
+| `--psalm=PATH` | The Psalm to run. Default: `vendor/bin/psalm` |
+| `--plugin=CLASS` | The plugin under test. Default: `extra.psalm.pluginClass` of `composer.json` |
+| `-v`, `--verbose` | Also show what passed, the skipped fixtures and the infos |
+
+The verdicts and the JSON report are the same for any `--jobs` and `--threads`.
+
+#### Scoped runs
+
+A fixture or a directory inside `fixtures/` makes a scoped run: Psalm analyses only these fixtures and `support/`, and the exit code covers only them. Issues that need the whole suite and issues in other files are listed and do not count:
+
+```text
+  not checked in a scoped run: 1 issue of a kind that needs the whole suite (ClassMustBeFinal 1)
+```
+
+A comment that expects such an issue (unused code, `ClassMustBeFinal`) leaves its fixture unchecked. Use `--whole-suite` for it.
+
+Scoped runs and runs with skipped fixtures write a copy of `psalm.xml` beside it and remove it at the end. Add `.psalm-tester-*.xml` to `.gitignore`, since a killed run can leave one behind.
+
+### `bless FIXTURE ... [--local]`
+
+Replaces `assertType('?', $x)` with the type Psalm infers and `// error: ?` with the errors of that line that no other comment takes. It runs the whole suite, prints the diff, writes the files and runs the suite again. `--no-cache`, `--psalm` and `--plugin` work as for `run`.
+
+It writes nothing and exits with 1 when a `?` cannot be filled, when something in the suite was not checked, when a file changed since Psalm read it, and in CI. Agents and some terminals set the variable `CI` on a developer's machine: pass `--local` there.
+
+A `?` that is not filled in fails, in `run` and in `psalm --test`.
+
+### `init`
+
+Writes the first suite, see [Quick start](#quick-start). It writes nothing when `tests/psalm/default/` exists.
+
+### Shell completion
+
+Add this to the configuration of your shell (`bash`, `zsh` or `fish`), or load it for one session:
 
 ```shell
-vendor/bin/psalm-tester run                                         # every tests/psalm/*/psalm.xml
-vendor/bin/psalm-tester run tests/psalm/default/fixtures/Count.php  # only this fixture, with support/
-vendor/bin/psalm-tester run --help
+eval "$(vendor/bin/psalm-tester completion bash)"
 ```
 
-| Exit code | Meaning |
+## Output
+
+Everything that is not a pass, then a line per suite.
+
+A wrong type:
+
+```text
+psalm-tester 0.1.0, Psalm 7.53.0, 1 suite, 2 fixtures
+
+FAIL  tests/psalm/default/fixtures/Count.php
+      acme_count() never returns a negative number
+  tests/psalm/default/fixtures/Count.php:7:1
+    7 | assertType('int', acme_count([1, 2]));
+      | ^ expected int, Psalm inferred int<0, max>
+
+tests/psalm/default  1 passed, 1 failed  0.4 s
+
+FAILED: 1 passed, 1 failed. Exit code 2.
+```
+
+A missing error:
+
+```text
+FAIL  tests/psalm/default/fixtures/Forbidden.php
+      Calls of acme_forbidden() are reported
+  tests/psalm/default/fixtures/Forbidden.php:5:17
+    5 | acme_count([]); // error: AcmeForbiddenCall "must not be called"
+      |                 ^ Psalm reported no AcmeForbiddenCall "must not be called" on line 5
+```
+
+If the line has that error with another message, the finding says so: `the message differs: expected a part "may not be called", Psalm reported "acme_forbidden() must not be called"`.
+
+An unchecked fixture:
+
+```text
+UNCHECKED  tests/psalm/default/fixtures/Early.php
+      A call that Psalm never reaches
+  tests/psalm/default/fixtures/Early.php:8:1
+    8 | assertType('int<0, max>', acme_count([1]));
+      | ^ Psalm did not analyze this assertType() call
+
+tests/psalm/default  2 passed, 1 unchecked  0.4 s
+
+NOT CHECKED: 2 passed, 1 unchecked. Exit code 255: what was not checked is not known to pass.
+```
+
+A scoped run:
+
+```text
+psalm-tester 0.1.0, Psalm 7.53.0, scoped: 1 of 2 fixtures of tests/psalm/default
+
+tests/psalm/default  1 passed  0.7 s
+
+OK (scoped): 1 passed. 1 fixture was not analysed: run `vendor/bin/psalm-tester run tests/psalm/default` before pushing.
+Exit code 0.
+```
+
+## Exit codes
+
+| Code | Meaning |
 |---|---|
-| 0 | Every fixture passes. Skipped fixtures do not count. |
-| 2 | A mismatch: a wrong type, a missing or unexpected error, a comment that only looks like a marker. |
-| 255 | Something was not checked, so it is not known to pass: a file or call Psalm did not analyse, a crash, a plugin that was not loaded from this project, a suite without any expectation, a file that changed during the run. |
-| 1 | A usage error. |
+| 0 | Every fixture passes. Skipped fixtures do not count |
+| 2 | A mismatch: a wrong type, a missing or an unexpected error, a malformed comment, an unfilled `?`, type coverage below `minTypeCoverage` |
+| 255 | Something was not checked, so it is not known to pass: a file or call Psalm did not analyse, a crash, a plugin that was not loaded, a suite without any expectation, a file that changed during the run |
+| 1 | A usage error, such as an unknown option or a path that selects no fixture, or a refused `bless` |
 
-A fixture that needs a certain environment says so before its first statement, and is skipped elsewhere: `// psalm-tester: requires laravel/framework ^13`, `requires php ^8.4`, `requires ext-redis`, or `requires class|interface|trait|enum Name`.
+255 wins over 2, and 2 over 0, across all suites.
 
-The second run after a change of the plugin fills Psalm's scan cache in `$XDG_CACHE_HOME/psalm-tester` (`~/.cache/psalm-tester`), and later runs use it until the plugin, the config or the installed packages change. `--no-cache` runs cold.
+## Continuous integration
+
+```yaml
+name: Psalm tests
+
+on: [push, pull_request]
+
+jobs:
+  psalm-tester:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        dependencies: [lowest, highest]
+    steps:
+      - uses: actions/checkout@v6
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: 8.3
+          coverage: none
+      - uses: ramsey/composer-install@v3
+        with:
+          dependency-versions: ${{ matrix.dependencies }}
+      - run: vendor/bin/psalm-tester run
+```
+
+On PHP 8.4 and later, the oldest dependencies of Psalm 7.51 crash its worker processes. Test the lowest versions on PHP 8.2 or 8.3.
+
+## Cache
+
+`run` keeps Psalm's scan cache in `$XDG_CACHE_HOME/psalm-tester` (`~/.cache/psalm-tester` by default). A cache is used again only while these stay the same:
+
+- the versions of Psalm and PHP, and the installed packages
+- the contents of `composer.json`, of every file in the `autoload` and `autoload-dev` paths, and in `stubs/` and `stub/`
+- `psalm.xml`, the autoloader and stubs it names, and the files beside them
+- for a scoped run or a run with skips, the selection of fixtures
+
+Editing a fixture keeps the cache. After any other change, the first run is cold, the second one fills the cache and is slower, and later ones are warm. A fresh CI job is therefore always cold. Keeping the directory between jobs pays off only where the plugin rarely changes.
+
+Pass `--no-cache` if your plugin reads files outside these paths while Psalm scans. A suite whose `psalm.xml` sets `cacheDirectory` always runs cold.
+
+## Speed
+
+Fastest of several runs with Psalm 7.53 on a 16 core M4 that was also doing other work, so read them as proportions:
+
+| Suites | Cold | Filling the cache | Warm |
+|---|---|---|---|
+| psalm-plugin-phpunit: 13 suites, 483 fixtures | 3.2 s | 6.0 s | 2.7 s |
+| psalm-plugin-laravel: 5 suites, 1,099 fixtures | 9.9 s | 13.4 s | 6.0 s |
+
+- Every suite starts Psalm and boots the plugin once more. Add a fixture to an existing suite when its config fits.
+- A run takes at least as long as its slowest suite. Large suites get worker threads, one more per 48 fixtures and at most 8.
+- By default a run uses one job per core, but no more than one per GB of free memory. Lower `--jobs` if the machine swaps.
+- While you work on one fixture, pass its path.
+
+## Agents
+
+The package ships skills for coding agents: [writing fixtures](skills/psalm-tester-write-fixtures/SKILL.md) and [migrating a test suite](skills/psalm-tester-migrate/SKILL.md). Copy or link them into the skills directory of your agent. [llms.txt](llms.txt) is an index of the documentation.
