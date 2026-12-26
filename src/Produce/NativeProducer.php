@@ -37,7 +37,6 @@ final readonly class NativeProducer implements Producer
         try {
             $process = new ChildProcess($this->cancellation);
 
-
             if ($plan->excludesFiles()) {
                 $copy = ConfigCopy::pathBeside($plan->suite->config->path);
             }

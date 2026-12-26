@@ -6,6 +6,7 @@ namespace Psalm\Tester\Plan;
 
 use Psalm\Tester\Requirement\Requirement;
 use Psalm\Tester\Requirement\RequirementProbe;
+use Psalm\Tester\Suite\AssertTypeCalls;
 use Psalm\Tester\Suite\FixtureHead;
 use Psalm\Tester\Suite\Selection;
 use Psalm\Tester\Suite\Snapshot;
@@ -50,7 +51,7 @@ final readonly class Planner
         $threads = $this->threads(\array_map(static fn(RunPlan $plan): int => $plan->obstacle === null ? \count($plan->fixtures) : 0, $plans));
 
         return \array_map(
-            static fn(RunPlan $plan, int $count): RunPlan => new RunPlan($plan->selection, $plan->snapshot, $plan->heads, $plan->fixtures, $plan->skipped, $plan->unselected, $plan->hasControl, $plan->control, $plan->obstacle, $count),
+            static fn(RunPlan $plan, int $count): RunPlan => new RunPlan($plan->selection, $plan->snapshot, $plan->heads, $plan->fixtures, $plan->skipped, $plan->unselected, $plan->control, $plan->obstacle, $count),
             $plans,
             $threads,
         );
@@ -117,12 +118,7 @@ final readonly class Planner
             }
         }
 
-        $controls = \array_filter($selection->suite->fixtures, static function (string $fixture) use ($heads, $answers, $problem): bool {
-            $head = $heads[$fixture] ?? new FixtureHead();
-
-            return $head->hasExpectation && self::skip($head->requirements, $answers) === null && ($problem === null || $head->requirements === []);
-        });
-        $hasOwnControl = \array_intersect($controls, $selection->fixtures) !== [];
+        $unselected = \array_diff_key(\array_fill_keys($selection->suite->fixtures, true), \array_flip($selection->fixtures));
 
         return new RunPlan(
             $selection,
@@ -130,9 +126,8 @@ final readonly class Planner
             $heads,
             $fixtures,
             $skipped,
-            \array_diff_key(\array_fill_keys($selection->suite->fixtures, true), \array_flip($selection->fixtures)),
-            $controls !== [],
-            $hasOwnControl ? null : \array_values($controls)[0] ?? null,
+            $unselected,
+            self::control(\array_keys($unselected), $snapshot, $heads, $answers, $problem),
             match (true) {
                 !$isAnswered => $problem,
                 $fixtures === [] && $skipped !== [] => $selection->scope === null
@@ -141,6 +136,28 @@ final readonly class Planner
                 default => null,
             },
         );
+    }
+
+    /**
+     * The first fixture that would run and has an expectation. What a run analyses is judged by its receipt instead.
+     *
+     * @param list<string> $fixtures
+     * @param array<string, FixtureHead> $heads
+     * @param array<string, ?string> $answers
+     */
+    private static function control(array $fixtures, Snapshot $snapshot, array $heads, array $answers, ?string $problem): ?string
+    {
+        foreach ($fixtures as $fixture) {
+            $head = $heads[$fixture] ?? new FixtureHead();
+
+            if (($problem === null ? self::skip($head->requirements, $answers) === null : $head->requirements === [])
+                && ($head->hasMarker || AssertTypeCalls::find($snapshot->contents[$fixture] ?? '') !== [])
+            ) {
+                return $fixture;
+            }
+        }
+
+        return null;
     }
 
     /**
@@ -159,7 +176,7 @@ final readonly class Planner
         foreach ($selections as $i => $selection) {
             foreach ($heads[$i] ?? [] as $file => $head) {
                 foreach ($head->requirements as $requirement) {
-                    if ($head->hasExpectation || \in_array($file, $selection->fixtures, true)) {
+                    if ($selection->scope !== null || \in_array($file, $selection->fixtures, true)) {
                         $requirements[$requirement->key()] = $requirement;
                     }
                 }

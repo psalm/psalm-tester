@@ -156,6 +156,34 @@ final class VerifierTest extends TestCase
         self::assertSame($expected, $result->files[0]->findings[1]->message);
     }
 
+    /**
+     * R7: the receipt tells what was checked, and the source only counts where a scoped run left it out.
+     *
+     * @param list<Issue> $raw
+     * @param list<Issue> $final
+     */
+    #[DataProvider('provideControls')]
+    public function testThePositiveControl(array $raw, array $final, int $exitCode, ?string $control, bool $expected): void
+    {
+        $receipt = new Receipt('7.53.0', $exitCode, [], [self::A, self::B], [], $raw, null);
+        $result = self::verify(self::plan(scope: $control === null ? null : [self::A], control: $control), Evidence::of($receipt, $final, $exitCode));
+
+        self::assertSame($expected, !\in_array('no_control', \array_column($result->problems, 'kind'), true));
+    }
+
+    /**
+     * @return iterable<string, array{list<Issue>, list<Issue>, int, ?string, bool}>
+     */
+    public static function provideControls(): iterable
+    {
+        yield 'nothing' => [[], [], 0, null, false];
+        yield 'an error a marker took' => [[self::issue('X')], [self::issue('X', isError: false)], 0, null, true];
+        yield 'an info' => [[self::issue('X', isError: false)], [self::issue('X', isError: false)], 0, null, false];
+        yield 'an error a marker took in another file' => [[self::issue('X', '/s/Extra.php')], [self::issue('X', '/s/Extra.php', isError: false)], 0, null, false];
+        yield 'a marker without an error' => [[], [self::issue(Issue::MISMATCHED_COMMENT, message: 'Line 2 has no (other) error: X')], 2, null, true];
+        yield 'a fixture left out' => [[], [], 0, self::B, true];
+    }
+
     /** R4 */
     public function testAnUncheckedTestInAnotherFileIsUnchecked(): void
     {
@@ -212,7 +240,7 @@ final class VerifierTest extends TestCase
      * @param ?list<string> $scope
      * @param array<string, FixtureHead> $heads
      */
-    private static function plan(array $skipped = [], ?array $scope = null, array $heads = []): RunPlan
+    private static function plan(array $skipped = [], ?array $scope = null, array $heads = [], ?string $control = null): RunPlan
     {
         $suite = new Suite('/s', new SuiteConfig('/s/psalm.xml', ''), [self::A, self::B], []);
         $selection = $scope === null ? Selection::whole($suite) : Selection::scoped($suite, $scope);
@@ -224,6 +252,7 @@ final class VerifierTest extends TestCase
             \array_values(\array_diff($selection->fixtures, \array_keys($skipped))),
             $skipped,
             \array_fill_keys(\array_diff($suite->fixtures, $selection->fixtures), true),
+            $control,
         );
     }
 
@@ -234,6 +263,9 @@ final class VerifierTest extends TestCase
      */
     private static function receipt(int $exitCode, array $issues = [], array $analyzed = [self::A, self::B], array $calls = [], ?string $policy = null): Receipt
     {
+        // an expectation that is met
+        $calls += [self::A => [900 => [['line' => 30, 'expected' => '1', 'actual' => '1', 'mismatch' => null, 'suggested_type' => '1']]]];
+
         return new Receipt('7.53.0', $exitCode, ['Acme\Plugin'], $analyzed, $calls, $issues, $policy);
     }
 

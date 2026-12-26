@@ -28,33 +28,34 @@ final class PlannerTest extends TestCase
      * @param array<string, string> $skipped name => reason
      */
     #[DataProvider('providePlans')]
-    public function testPlan(array $fixtures, array $answers, ?array $scope, array $analysed, array $skipped, bool $hasControl, ?string $obstacle): void
+    public function testPlan(array $fixtures, array $answers, ?array $scope, array $analysed, array $skipped, ?string $control, ?string $obstacle): void
     {
         $plan = self::plan($fixtures, $answers, $scope);
 
         self::assertSame($analysed, \array_map('basename', $plan->fixtures));
         self::assertSame($skipped, \array_combine(\array_map('basename', \array_keys($plan->skipped)), \array_column($plan->skipped, 'reason')));
-        self::assertSame($hasControl, $plan->hasControl);
+        self::assertSame($control, $plan->control === null ? null : \basename($plan->control));
         $obstacle === null ? self::assertNull($plan->obstacle) : self::assertStringContainsString($obstacle, (string) $plan->obstacle);
     }
 
     /**
-     * @return iterable<string, array{array<string, string>, array<string, ?string>, ?list<string>, list<string>, array<string, string>, bool, ?string}>
+     * @return iterable<string, array{array<string, string>, array<string, ?string>, ?list<string>, list<string>, array<string, string>, ?string, ?string}>
      */
     public static function providePlans(): iterable
     {
         $x = ['package acme/x ' => 'no x'];
         $both = $x + ['package acme/y ' => null];
 
-        yield 'nothing to ask' => [['A' => "<?php\n" . self::EXPECTS], [], null, ['A'], [], true, null];
-        yield 'a skip, and one that holds' => [['A' => self::NEEDS_X, 'B' => self::NEEDS_Y . self::EXPECTS], $both, null, ['B'], ['A' => 'no x'], true, null];
-        yield 'a skipped control is none' => [['A' => self::NEEDS_X . self::EXPECTS, 'B' => '<?php'], $x, null, ['B'], ['A' => 'no x'], false, null];
-        yield 'all skipped' => [['A' => self::NEEDS_X . self::EXPECTS], $x, null, [], ['A' => 'no x'], false, 'Every fixture of the suite is skipped'];
-        yield 'no answer' => [['A' => self::NEEDS_X, 'B' => "<?php\n" . self::EXPECTS], [], null, ['A', 'B'], [], true, 'There is no answer'];
-        yield 'a scope, the control left out' => [['A' => '<?php', 'B' => self::NEEDS_Y . self::EXPECTS], $both, ['A'], ['A'], [], true, null];
-        yield 'a scope, a skipped control left out' => [['A' => '<?php', 'B' => self::NEEDS_X . self::EXPECTS], $x, ['A'], ['A'], [], false, null];
-        yield 'a scope that is skipped' => [['A' => self::NEEDS_X, 'B' => "<?php\n" . self::EXPECTS], $x, ['A'], [], ['A' => 'no x'], true, 'Every selected fixture is skipped'];
-        yield 'a scope that needs no answer' => [['A' => "<?php\n" . self::EXPECTS, 'B' => self::NEEDS_X], [], ['A'], ['A'], [], true, null];
+        yield 'nothing to ask' => [['A' => "<?php\n" . self::EXPECTS], [], null, ['A'], [], null, null];
+        yield 'a skip, and one that holds' => [['A' => self::NEEDS_X, 'B' => self::NEEDS_Y . self::EXPECTS], $both, null, ['B'], ['A' => 'no x'], null, null];
+        yield 'a skipped control is none' => [['A' => self::NEEDS_X . self::EXPECTS, 'B' => '<?php'], $x, null, ['B'], ['A' => 'no x'], null, null];
+        yield 'all skipped' => [['A' => self::NEEDS_X . self::EXPECTS], $x, null, [], ['A' => 'no x'], null, 'Every fixture of the suite is skipped'];
+        yield 'no answer' => [['A' => self::NEEDS_X, 'B' => "<?php\n" . self::EXPECTS], [], null, ['A', 'B'], [], null, 'There is no answer'];
+        yield 'a scope, the control left out' => [['A' => '<?php', 'B' => self::NEEDS_Y . self::EXPECTS], $both, ['A'], ['A'], [], 'B', null];
+        yield 'a scope, a skipped control left out' => [['A' => '<?php', 'B' => self::NEEDS_X . self::EXPECTS], $x, ['A'], ['A'], [], null, null];
+        yield 'a scope, only an import left out' => [['A' => '<?php', 'B' => "<?php\nuse function Psalm\\Testing\\assertType;\n"], [], ['A'], ['A'], [], null, null];
+        yield 'a scope that is skipped' => [['A' => self::NEEDS_X, 'B' => "<?php\n" . self::EXPECTS], $x, ['A'], [], ['A' => 'no x'], 'B', 'Every selected fixture is skipped'];
+        yield 'a scope that needs no answer' => [['A' => "<?php\n" . self::EXPECTS, 'B' => self::NEEDS_X], [], ['A'], ['A'], [], null, null];
     }
 
     public function testAScopeLeavesTheOthersOut(): void

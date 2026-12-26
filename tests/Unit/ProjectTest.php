@@ -92,8 +92,8 @@ final class ProjectTest extends TestCase
     #[TestWith(['vendor/lib/Plugin.php', ['The plugin under test, Acme\Plugin, was loaded from ROOT/vendor/lib/Plugin.php, which is not the code of this project.']])]
     public function testAReceiptThatNamesTheFilesOfPlugins(string $file, array $problems): void
     {
-        $root = $this->project(['vendor/autoload.php' => '<?php throw new Exception("asked");', 'tests/psalm/a/fixtures/A.php' => "<?php\nf(); // error: A\n"]);
-        $receipt = new Receipt('7.54.0', 0, ['Acme\Plugin'], [$root . '/tests/psalm/a/fixtures/A.php'], [], [], null, ['Acme\Plugin' => $root . '/' . $file]);
+        $root = $this->project(['vendor/autoload.php' => '<?php throw new Exception("asked");']);
+        $receipt = new Receipt('7.54.0', 0, ['Acme\Plugin'], [$root . '/tests/psalm/a/fixtures/A.php'], [$root . '/tests/psalm/a/fixtures/A.php' => [6 => [['line' => 2, 'expected' => '1', 'actual' => '1', 'mismatch' => null, 'suggested_type' => '1']]]], [], null, ['Acme\Plugin' => $root . '/' . $file]);
         $producer = new class (Evidence::of($receipt, [], 0)) implements Producer {
             public function __construct(private Evidence $evidence) {}
 

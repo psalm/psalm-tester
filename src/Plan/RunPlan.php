@@ -24,8 +24,7 @@ final readonly class RunPlan
      * @param list<string> $fixtures the fixtures Psalm analyses
      * @param array<string, Skip> $skipped selected fixtures left out because a requirement does not hold, by path
      * @param array<string, true> $unselected fixtures a scoped run leaves out, by path
-     * @param bool $hasControl a fixture of the suite that is not skipped has an expectation
-     * @param ?string $control the fixture that makes $hasControl true, when the run leaves it out
+     * @param ?string $control a fixture that a scoped run leaves out and that has an expectation, by its source
      * @param ?string $obstacle why Psalm is not started at all
      * @param positive-int $threads
      * @param ?string $cacheDirectory where Psalm keeps its scan cache between runs, null for a cold run
@@ -37,7 +36,6 @@ final readonly class RunPlan
         public array $fixtures,
         public array $skipped = [],
         public array $unselected = [],
-        public bool $hasControl = true,
         public ?string $control = null,
         public ?string $obstacle = null,
         public int $threads = 1,
@@ -48,7 +46,7 @@ final readonly class RunPlan
 
     public function withCacheDirectory(?string $directory): self
     {
-        return new self($this->selection, $this->snapshot, $this->heads, $this->fixtures, $this->skipped, $this->unselected, $this->hasControl, $this->control, $this->obstacle, $this->threads, $directory);
+        return new self($this->selection, $this->snapshot, $this->heads, $this->fixtures, $this->skipped, $this->unselected, $this->control, $this->obstacle, $this->threads, $directory);
     }
 
     public function isScoped(): bool

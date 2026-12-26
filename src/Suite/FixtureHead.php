@@ -20,11 +20,9 @@ final readonly class FixtureHead
     /** Issues that depend on code outside the analysed files, which a scoped run cannot check */
     public const WHOLE_SUITE_ISSUE = '(?:(?:Possibly)?Unused(?:Class|Method|Property|Constructor|ReturnValue)|PossiblyUnusedParam|ClassMustBeFinal)';
 
-    private const ASSERT_TYPE = 'psalm\testing\asserttype';
-
     /**
      * @param list<Requirement> $requirements
-     * @param bool $hasExpectation it has an `error:` comment or calls assertType()
+     * @param bool $hasMarker it has an `error:` comment
      * @param list<array{line: int, type: string}> $wholeSuiteMarkers markers of kinds WHOLE_SUITE_ISSUE lists, at the line of their comment
      * @param list<Placeholder> $placeholders the `?` of an `error: ?` comment, at the line of code it is about (0: none), and the `'?'` of an assertType() call, with the offset of the call
      * @param list<Problem> $problems what is wrong with the source, whether it is analysed or not
@@ -33,7 +31,7 @@ final readonly class FixtureHead
         public string $title = '',
         public string $description = '',
         public array $requirements = [],
-        public bool $hasExpectation = false,
+        public bool $hasMarker = false,
         public array $wholeSuiteMarkers = [],
         public array $placeholders = [],
         public array $problems = [],
@@ -44,7 +42,7 @@ final readonly class FixtureHead
         $title = '';
         $description = [];
         $requirements = [];
-        $hasExpectation = false;
+        $hasMarker = false;
         $wholeSuiteMarkers = [];
         $placeholders = [];
         $problems = [];
@@ -55,10 +53,8 @@ final readonly class FixtureHead
         $isOpen = true;
         $isDeclare = false;
         $tokens = \PhpToken::tokenize($contents);
-        $names = new ImportedNames();
-        $previous = null;
 
-        foreach ($tokens as $i => $token) {
+        foreach ($tokens as $token) {
             if ($token->id === \T_OPEN_TAG) {
                 $openTagLine ??= $token->line;
 
@@ -85,7 +81,7 @@ final readonly class FixtureHead
                         $problems[] = ['kind' => 'malformed_directive', 'line' => $token->line, 'message' => 'Malformed directive: ' . $requirement];
                     }
                 } elseif ($isLine && \preg_match('~^(//|#)\s*error:(.*)$~s', $token->text, $match) === 1) {
-                    $hasExpectation = true;
+                    $hasMarker = true;
                     $types = (string) \preg_replace('/"[^"]*"/', '', $match[2]);
                     \preg_match_all('/\b' . self::WHOLE_SUITE_ISSUE . '\b/', $types, $found);
 
@@ -118,9 +114,6 @@ final readonly class FixtureHead
                 continue;
             }
 
-            $before = $previous;
-            $previous = $token;
-
             if ($token->id !== \T_INLINE_HTML) {
                 foreach ($pending as $placeholder) {
                     $placeholders[] = ['line' => $token->line] + $placeholder;
@@ -142,103 +135,27 @@ final readonly class FixtureHead
             if ($token->id === \T_CONSTANT_ENCAPSED_STRING) {
                 $string = \strtolower(\ltrim(\str_replace('\\\\', '\\', \substr($token->text, 1, -1)), '\\'));
 
-                if ($string === self::ASSERT_TYPE) {
+                if ($string === AssertTypeCalls::FUNCTION) {
                     $problems[] = [
                         'kind' => 'assert_type_in_string',
                         'line' => $token->line,
                         'message' => 'Psalm may miss a call through a string that names Psalm\Testing\assertType: call it by its name',
                     ];
                 }
-
-                continue;
-            }
-
-            if ($token->id === \T_NAMESPACE) {
-                $names->enter($tokens[self::next($tokens, $i) ?? $i]);
-            } elseif ($token->id === \T_USE) {
-                $names->import(self::statement($tokens, $i));
-            } elseif ($token->is([\T_STRING, \T_NAME_QUALIFIED, \T_NAME_FULLY_QUALIFIED, \T_NAME_RELATIVE])
-                && $before?->is([\T_FUNCTION, \T_NEW, \T_OBJECT_OPERATOR, \T_NULLSAFE_OBJECT_OPERATOR, \T_DOUBLE_COLON]) !== true
-                && ($next = self::next($tokens, $i)) !== null && $tokens[$next]->text === '('
-                && $names->resolve($token) === self::ASSERT_TYPE
-            ) {
-                $hasExpectation = true;
-                $placeholder = self::placeholder($tokens, $next);
-
-                if ($placeholder !== null) {
-                    $placeholders[] = ['line' => $token->line, 'offset' => $placeholder->pos, 'length' => \strlen($placeholder->text), 'call' => $token->pos];
-                }
             }
         }
 
-        return new self($title, \implode("\n", $description), $requirements, $hasExpectation, $wholeSuiteMarkers, [...$placeholders, ...$pending], $problems);
-    }
+        $placeholders = [...$placeholders, ...$pending];
 
-    /**
-     * The literal `'?'` given as the first or the `expected:` argument of a call.
-     *
-     * @param array<int, \PhpToken> $tokens
-     */
-    private static function placeholder(array $tokens, int $open): ?\PhpToken
-    {
-        $depth = 0;
-        $isExpected = true;
-
-        for ($i = $open; $i !== null; $i = self::next($tokens, $i)) {
-            $text = $tokens[$i]->text;
-
-            if ($isExpected && $depth === 1 && ($text === "'?'" || $text === '"?"')) {
-                $end = self::next($tokens, $i);
-
-                return $end !== null && ($tokens[$end]->text === ',' || $tokens[$end]->text === ')') ? $tokens[$i] : null;
-            }
-
-            $depth += match (true) {
-                \in_array($text, ['(', '[', '{', '#[', '${'], true) => 1,
-                \in_array($text, [')', ']', '}'], true) => -1,
-                default => 0,
-            };
-
-            if ($depth === 0) {
-                return null;
-            }
-
-            $isExpected = $i === $open || $text === 'expected' || ($isExpected && $text === ':');
-        }
-
-        return null;
-    }
-
-    /**
-     * The tokens after $tokens[$i] up to the end of the statement, without whitespace and comments.
-     *
-     * @param array<int, \PhpToken> $tokens
-     * @return list<\PhpToken>
-     */
-    private static function statement(array $tokens, int $i): array
-    {
-        $statement = [];
-
-        while (($i = self::next($tokens, $i)) !== null && $tokens[$i]->text !== ';' && $tokens[$i]->id !== \T_CLOSE_TAG) {
-            $statement[] = $tokens[$i];
-        }
-
-        return $statement;
-    }
-
-    /**
-     * The next token that is neither whitespace nor a comment.
-     *
-     * @param array<int, \PhpToken> $tokens
-     */
-    private static function next(array $tokens, int $i): ?int
-    {
-        while (isset($tokens[++$i])) {
-            if (!$tokens[$i]->isIgnorable()) {
-                return $i;
+        // most fixtures have none, and need no parser
+        foreach (\preg_match('/[\'"]\?[\'"]/', $contents) === 1 ? AssertTypeCalls::find($contents) : [] as ['line' => $line, 'offset' => $call, 'placeholder' => $placeholder]) {
+            if ($placeholder !== null) {
+                $placeholders[] = $placeholder + ['line' => $line, 'call' => $call];
             }
         }
 
-        return null;
+        \usort($placeholders, static fn(array $a, array $b): int => $a['offset'] <=> $b['offset']);
+
+        return new self($title, \implode("\n", $description), $requirements, $hasMarker, $wholeSuiteMarkers, $placeholders, $problems);
     }
 }

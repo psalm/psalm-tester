@@ -122,7 +122,7 @@ final readonly class Tester
                 $plan,
                 $evidence,
                 $producer->name(),
-                $plan->snapshot->drift($plan->selection, $plan->control),
+                $plan->snapshot->drift($plan->selection, Verifier::hasControl($plan, $evidence) ? null : $plan->control),
                 $evidence->receipt === null ? null : $plugin($evidence->receipt),
                 self::problemsOutside($plan, $evidence),
             );
@@ -137,7 +137,6 @@ final readonly class Tester
         } finally {
             $notes = $cache?->close() ?? [];
         }
-
 
         if ($request->threads !== null && $request->threads > $slots) {
             $notes[] = \sprintf('Each suite gets at most %d of the %d threads: that is how many jobs may run at once.', $slots, $request->threads);

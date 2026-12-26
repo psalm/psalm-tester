@@ -154,6 +154,16 @@ final class SuiteCases
             ['unchecked: no_control'],
         );
 
+        yield 'an attribute is no expectation' => new SuiteCase(
+            [
+                'fixtures/Answer.php' => "<?php\nuse function Psalm\\Testing\\assertType as at;\n#[\\Attribute]\nfinal class At { public function __construct(string \$expected, int \$value) { echo \$expected, \$value; } }\n#[At('string', 1)]\nfinal class Example {}\n",
+                'fixtures/Forbidden.php' => "<?php\n",
+                'fixtures/Nested/Scope.php' => "<?php\n",
+            ],
+            255,
+            ['unchecked: no_control'],
+        );
+
         yield 'the plugin under test is not in the config' => new SuiteCase(
             ['psalm.xml' => \str_replace('<pluginClass class="Psalm\Tester\Tests\Plugin\Plugin"/>', '', self::config()), 'fixtures/Answer.php' => "<?php\n", 'fixtures/Forbidden.php' => "<?php\n"],
             255,

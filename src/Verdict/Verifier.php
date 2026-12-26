@@ -62,7 +62,7 @@ final class Verifier
             $problems[] = self::unchecked('plugin_not_loaded', $pluginProblem);
         }
 
-        if (!$plan->hasControl) {
+        if (!self::hasControl($plan, $evidence) && $plan->control === null) {
             $problems[] = self::unchecked('no_control', 'No fixture that runs here has an `// error:` comment or an assertType() call, so the suite would also pass if the plugin did nothing.');
         }
 
@@ -106,6 +106,24 @@ final class Verifier
         }
 
         return new SuiteResult($plan, $receipt, $producer, $files, [...$problems, ...$outsideIssues], [...$notChecked, ...$left], $issues, $evidence->seconds);
+    }
+
+    /**
+     * Whether Psalm checked an expectation in a fixture of this run: it analysed an assertType() call, a marker took an
+     * error, or it says that an expectation is not met.
+     */
+    public static function hasControl(RunPlan $plan, Evidence $evidence): bool
+    {
+        $fixtures = \array_fill_keys($plan->fixtures, true);
+
+        if ($evidence->receipt === null || \array_intersect_key($evidence->receipt->calls, $fixtures) !== []) {
+            return true;
+        }
+
+        $report = Reconciliation::of($evidence, $evidence->receipt);
+        $witnesses = \is_string($report) ? [] : [...$report->expected, ...$report->findings];
+
+        return \is_string($report) || \array_filter($witnesses, static fn(Issue $issue): bool => isset($fixtures[$issue->file])) !== [];
     }
 
     /**
