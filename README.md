@@ -347,6 +347,8 @@ jobs:
 
 Under GitHub Actions `run` annotates the pull request. For other services, `--log-junit=FILE` writes a report that most of them can show.
 
+In the repository of a package that Psalm itself requires, such as `psalm/plugin-phpunit`, the workflow also sets `COMPOSER_ROOT_VERSION`. Without it, Composer cannot install Psalm there.
+
 On PHP 8.4 and later, the oldest dependencies of Psalm crash its worker processes. Test the lowest versions on PHP 8.2 or 8.3.
 
 ## Cache
