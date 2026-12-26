@@ -93,21 +93,21 @@ final class InitCommand extends Command
             '',
             'Run it:',
             '  ' . ($hasScript ? 'composer ' . self::SCRIPT : $this->program . ' run'),
-            '',
-            'In CI, after `composer install` (GitHub Actions):',
-            '  - run: vendor/bin/psalm-tester run',
         ]);
+
+        if (!InitCiCommand::hasWorkflow($this->directory)) {
+            $output->writeln([
+                '',
+                'In CI, after `composer install` (GitHub Actions):',
+                '  - run: vendor/bin/psalm-tester run',
+                'Or write a workflow:',
+                '  ' . $this->program . ' init-ci',
+            ]);
+        }
 
         return 0;
     }
 
-    private function config(Project $project): string
-    {
-        $up = \str_repeat('../', \substr_count(self::SUITE, '/') + 1);
-        $vendor = $project->vendorDirectory();
-        $vendor = \str_starts_with($vendor, $this->directory . '/') ? $up . \substr($vendor, \strlen($this->directory) + 1) : $vendor;
-        $class = $project->pluginClass();
-        $stubs = $class === null ? $this->stubs() : [];
     /**
      * Agents do not look into vendor/.
      */
@@ -144,6 +144,13 @@ final class InitCommand extends Command
         }
     }
 
+    private function config(Project $project): string
+    {
+        $up = \str_repeat('../', \substr_count(self::SUITE, '/') + 1);
+        $vendor = $project->vendorDirectory();
+        $vendor = \str_starts_with($vendor, $this->directory . '/') ? $up . \substr($vendor, \strlen($this->directory) + 1) : $vendor;
+        $class = $project->pluginClass();
+        $stubs = $class === null ? $this->stubs() : [];
         $escape = static fn(string $text): string => \htmlspecialchars($text, \ENT_XML1 | \ENT_QUOTES);
         $subject = '';
 

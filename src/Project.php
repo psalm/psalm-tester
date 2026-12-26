@@ -11,6 +11,8 @@ use Psalm\Tester\Suite\Suite;
  */
 final readonly class Project
 {
+    private const STUBS = ['stubs', 'stub'];
+
     private array $composer;
 
     /**
@@ -52,22 +54,11 @@ final readonly class Project
      */
     public function ownFiles(): array
     {
-        $paths = [$this->root . '/composer.json', $this->root . '/stubs', $this->root . '/stub'];
-
-        foreach (['autoload', 'autoload-dev'] as $section) {
-            foreach (['psr-4', 'psr-0', 'classmap', 'files'] as $kind) {
-                /** @var mixed $path */
-                foreach (self::flatten($this->section($section, $kind)) as $path) {
-                    if (\is_string($path)) {
-                        $paths[] = $this->root . '/' . \trim($path, '/');
-                    }
-                }
-            }
-        }
-
         $files = [];
 
-        foreach ($paths as $path) {
+        foreach (['composer.json', ...self::STUBS, ...$this->autoloaded('autoload'), ...$this->autoloaded('autoload-dev')] as $path) {
+            $path = $this->root . '/' . $path;
+
             if (\is_file($path)) {
                 $files[$path] = true;
             } elseif (\is_dir($path)) {
@@ -78,6 +69,50 @@ final readonly class Project
         \ksort($files, \SORT_STRING);
 
         return \array_keys($files);
+    }
+
+    /**
+     * The directories and files with the code and the stubs of the package, those that exist.
+     *
+     * @return list<string> relative to the root, '' for the root itself
+     */
+    public function sources(): array
+    {
+        return \array_values(\array_filter(
+            \array_unique([...$this->autoloaded('autoload'), ...self::STUBS]),
+            fn(string $path): bool => \file_exists($this->root . '/' . $path),
+        ));
+    }
+
+    /**
+     * The constraint on PHP in composer.json.
+     */
+    public function phpConstraint(): ?string
+    {
+        /** @var mixed $constraint */
+        $constraint = $this->section('require')['php'] ?? null;
+
+        return \is_string($constraint) ? $constraint : null;
+    }
+
+    /**
+     * @param 'autoload'|'autoload-dev' $section
+     * @return list<string> the paths it names, relative to the root
+     */
+    private function autoloaded(string $section): array
+    {
+        $paths = [];
+
+        foreach (['psr-4', 'psr-0', 'classmap', 'files'] as $kind) {
+            /** @var mixed $path */
+            foreach (self::flatten($this->section($section, $kind)) as $path) {
+                if (\is_string($path)) {
+                    $paths[] = \trim($path, '/');
+                }
+            }
+        }
+
+        return $paths;
     }
 
     /**

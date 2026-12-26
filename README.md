@@ -203,6 +203,10 @@ Writes the first suite, see [Quick start](#quick-start). It writes nothing when 
 
 `--skills` also adds the [agent skills](#using-with-ai-agents), and works in a project that has the suite too. It leaves entries that exist alone, and copies the skills where it cannot link them.
 
+### `init-ci [--force]`
+
+Writes a workflow for GitHub Actions, see [Continuous integration](#continuous-integration).
+
 ### Shell completion
 
 Add this to the configuration of your shell (`bash`, `zsh` or `fish`), or load it for one session:
@@ -275,35 +279,72 @@ Exit code 0.
 | 0 | Every fixture passes. Skipped fixtures do not count |
 | 2 | A mismatch: a wrong type, a missing or an unexpected error, a malformed comment, an unfilled `?`, type coverage below `minTypeCoverage` |
 | 255 | Something was not checked, so it is not known to pass: a file or call Psalm did not analyse, a crash, a plugin that was not loaded, a suite without any expectation, a file that changed during the run |
-| 1 | A usage error, such as an unknown option or a path that selects no fixture, or a refused `bless` or `init` |
+| 1 | A usage error, such as an unknown option or a path that selects no fixture, or a refused `bless`, `init` or `init-ci` |
 
 255 wins over 2, and 2 over 0, across all suites.
 
 ## Continuous integration
 
+```shell
+vendor/bin/psalm-tester init-ci
+```
+
+This writes `.github/workflows/psalm-tester.yml`, unless it exists (`--force` overwrites it). It uses the lowest PHP version that `composer.json` allows, and your source and stub directories in the key of the cache. For a package with `"php": "^8.2"` and its code in `src/`:
+
 ```yaml
 name: Psalm tests
 
-on: [push, pull_request]
+on:
+  pull_request: null
+# Run on push to the main branch as well:
+# push:
+#  branches:
+#   - main
+
+permissions:
+  contents: read
 
 jobs:
   psalm-tester:
+    name: psalm-tester
     runs-on: ubuntu-latest
-    strategy:
-      fail-fast: false
-      matrix:
-        dependencies: [lowest, highest]
+    # To test the oldest and the newest dependencies, use a matrix and `composer update` below:
+    # strategy:
+    #   matrix:
+    #     dependencies: ['--prefer-lowest --prefer-stable', '']
     steps:
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@v7
+
+      # The lowest PHP version that composer.json allows
       - uses: shivammathur/setup-php@v2
         with:
-          php-version: 8.3
+          php-version: '8.2'
           coverage: none
-      - uses: ramsey/composer-install@v3
+
+      # With the matrix: composer update --no-interaction --no-progress --prefer-dist ${{ matrix.dependencies }}
+      - name: Install dependencies
+        run: composer install --no-interaction --no-progress --prefer-dist
+
+      # Psalm's scan cache. The second run with the same sources fills it, later ones use it, so each run saves its own:
+      # an entry of actions/cache never changes.
+      - uses: actions/cache@v6
         with:
-          dependency-versions: ${{ matrix.dependencies }}
-      - run: vendor/bin/psalm-tester run
+          path: ~/.cache/psalm-tester
+          key: psalm-tester-${{ runner.os }}-8.2-${{ hashFiles('composer.lock') }}-${{ hashFiles('composer.json', 'src/**') }}-${{ github.run_id }}
+          restore-keys: |
+            psalm-tester-${{ runner.os }}-8.2-${{ hashFiles('composer.lock') }}-${{ hashFiles('composer.json', 'src/**') }}-
+            psalm-tester-${{ runner.os }}-8.2-${{ hashFiles('composer.lock') }}-
+
+      # Under GitHub Actions it annotates the pull request with each mistake.
+      #
+      # Tips:
+      #  - in a build of a release, analyse without a cache: --no-cache
+      #  - when the job runs out of memory, run fewer processes at once: --jobs=2
+      - name: Run psalm-tester
+        run: vendor/bin/psalm-tester run
 ```
+
+Under GitHub Actions `run` annotates the pull request. For other services, `--log-junit=FILE` writes a report that most of them can show.
 
 On PHP 8.4 and later, the oldest dependencies of Psalm 7.51 crash its worker processes. Test the lowest versions on PHP 8.2 or 8.3.
 
@@ -316,7 +357,7 @@ On PHP 8.4 and later, the oldest dependencies of Psalm 7.51 crash its worker pro
 - `psalm.xml`, the autoloader and stubs it names, and the files beside them
 - for a scoped run or a run with skips, the selection of fixtures
 
-Editing a fixture keeps the cache. After any other change, the first run is cold, the second one fills the cache and is slower, and later ones are warm. A fresh CI job is therefore always cold. Keeping the directory between jobs pays off only where the plugin rarely changes.
+Editing a fixture keeps the cache. After any other change, the first run is cold, the second one fills the cache and is slower, and later ones are warm. A CI job that does not keep the directory is therefore always cold. Keeping it, as the workflow of `init-ci` does, helps only the pushes that change nothing but fixtures.
 
 Pass `--no-cache` if your plugin reads files outside these paths while Psalm scans. A suite whose `psalm.xml` sets `cacheDirectory` always runs cold.
 

@@ -47,7 +47,8 @@
         "friendsofphp/php-cs-fixer": "^3.94",
         "phpunit/phpunit": "^11.5 || ^12.0 || ^13.0",
         "phpyh/coding-standard": "^2.6",
-        "shipmonk/composer-dependency-analyser": "^1.8"
+        "shipmonk/composer-dependency-analyser": "^1.8",
+        "symfony/yaml": "^6.4 || ^7.0 || ^8.0"
     },
     "suggest": {
         "ext-pcntl": "Worker threads inside a suite, and cleanup when a run is interrupted",
@@ -75,10 +76,10 @@
     "extra": {
         "branch-alias": {
             "dev-main": "0.1.x-dev"
-        }
         },
         "skills": {
             "source": "skills"
+        }
     },
     "scripts": {
         "cs": "php-cs-fixer fix --dry-run --diff --verbose",
