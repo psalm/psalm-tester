@@ -1,0 +1,76 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Psalm\Tester\Suite;
+
+/**
+ * A suite directory: psalm.xml, fixtures/ (one test per file) and the optional support/. The files come
+ * from disk, whatever Psalm visits, and are listed as `psalm --test` lists them (real paths).
+ */
+final readonly class Suite
+{
+    /**
+     * @param string $directory real path
+     * @param list<string> $fixtures real paths, sorted
+     * @param list<string> $support real paths, sorted
+     */
+    public function __construct(
+        public string $directory,
+        public SuiteConfig $config,
+        public array $fixtures,
+        public array $support,
+    ) {}
+
+    /**
+     * @throws \InvalidArgumentException when $directory is not a suite
+     */
+    public static function load(string $directory): self
+    {
+        $real = \realpath($directory);
+
+        if ($real === false || !self::isSuite($real)) {
+            throw new \InvalidArgumentException(\sprintf('%s is not a suite: it needs psalm.xml and fixtures/.', $directory));
+        }
+
+        $config = SuiteConfig::read($real . '/psalm.xml');
+
+        return new self(
+            $real,
+            $config,
+            self::files($real . '/fixtures', $config->extensions),
+            self::files($real . '/support', $config->extensions),
+        );
+    }
+
+    public static function isSuite(string $directory): bool
+    {
+        return \is_file($directory . '/psalm.xml') && \is_dir($directory . '/fixtures');
+    }
+
+    /**
+     * @param list<lowercase-string> $extensions
+     * @return list<string>
+     */
+    private static function files(string $directory, array $extensions): array
+    {
+        if (!\is_dir($directory)) {
+            return [];
+        }
+
+        $files = [];
+        $iterator = new \RecursiveIteratorIterator(new \RecursiveDirectoryIterator($directory, \FilesystemIterator::SKIP_DOTS));
+
+        /** @var \SplFileInfo $file */
+        foreach ($iterator as $file) {
+            // any case: Psalm leaves out Foo.PHP, which then is unchecked rather than overlooked
+            if ($file->isFile() && \in_array(\strtolower($file->getExtension()), $extensions, true)) {
+                $files[] = (string) $file->getRealPath();
+            }
+        }
+
+        \sort($files, \SORT_STRING);
+
+        return $files;
+    }
+}
