@@ -15,8 +15,8 @@ The first release of `psalm/tester`, which replaces `alies-dev/psalm-tester`. It
 - Psalm's scan cache is kept between runs, while nothing but fixtures changes. `--no-cache` turns this off.
 - Checks that `psalm --test` does not make: the plugin under test was loaded from this project, the suite has an expectation, and no file changed during the run.
 - `psalm-tester bless` replaces `assertType('?', $x)` and `// error: ?` with what Psalm reports.
-- `psalm-tester init` creates the first suite. `init --skills` also links the agent skills into the project.
+- `psalm-tester init` creates the first suite. `init --skills` also links the agent skill into the project.
 - `psalm-tester init-ci` writes a workflow for GitHub Actions.
 - Reports as text, JSON, GitHub annotations (the default in GitHub Actions) and JUnit XML (`--log-junit=FILE`).
 - Shell completion for bash, zsh and fish: `psalm-tester completion`.
-- A [migration guide](docs/migrating.md) from Behat, Codeception, `.phpt` files and PHPUnit, two [agent skills](skills) and [llms.txt](llms.txt).
+- An [agent skill](skills) for writing fixtures, and [llms.txt](llms.txt).

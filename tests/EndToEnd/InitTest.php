@@ -154,8 +154,8 @@ final class InitTest extends TestCase
 
         self::assertSame(0, $this->command(['init', '--skills'], $root)[0]);
         self::assertFileExists($root . '/tests/psalm/default/psalm.xml');
-        self::assertFalse(is_link($root . '/.agents/skills/psalm-tester-migrate'));
-        self::assertFileExists($root . '/.agents/skills/psalm-tester-migrate/SKILL.md');
+        self::assertFalse(is_link($root . '/.agents/skills/psalm-tester-write-fixtures'));
+        self::assertFileExists($root . '/.agents/skills/psalm-tester-write-fixtures/SKILL.md');
     }
 
     public function testWithoutAPackage(): void

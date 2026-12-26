@@ -66,7 +66,7 @@ final class AgentSkillTest extends TestCase
 
     public function testTheyShipWithThePackage(): void
     {
-        self::assertGreaterThan(1, \count([...self::provideSkills()]));
+        self::assertNotSame([], [...self::provideSkills()]);
         self::assertDoesNotMatchRegularExpression('~^/?skills~m', (string) file_get_contents(self::ROOT . '/.gitattributes'));
         // where llm/skills looks
         self::assertStringContainsString('"source": "skills"', (string) file_get_contents(self::ROOT . '/composer.json'));

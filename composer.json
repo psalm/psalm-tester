@@ -53,7 +53,7 @@
     "suggest": {
         "ext-pcntl": "Worker threads inside a suite, and cleanup when a run is interrupted",
         "ext-posix": "Needed to run suites on Linux and macOS",
-        "llm/skills": "Copies the agent skills of this package into the project"
+        "llm/skills": "Copies the agent skill of this package into the project"
     },
     "autoload": {
         "psr-4": {

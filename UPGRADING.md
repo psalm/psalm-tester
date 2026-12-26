@@ -2,7 +2,7 @@
 
 ## From alies-dev/psalm-tester 0.4 to psalm/tester 0.1
 
-`psalm/tester` is a new package with another test format. It has no `.phpt` support, no PHPUnit API and no `migrate` command. Convert the tests with the [migration guide](docs/migrating.md): it has the rules for each `.phpt` section and the steps that prove the result.
+`psalm/tester` is a new package with another test format. It has no `.phpt` support, no PHPUnit API and no `migrate` command. Convert the tests by hand: the [README](README.md#expectations) describes the format of a fixture.
 
 Both packages can be installed together while you migrate: they share no namespace, and 0.4 has no binary.
 

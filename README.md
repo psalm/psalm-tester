@@ -2,7 +2,7 @@
 
 Tests what Psalm reports, for authors of Psalm plugins, stubs and configs. A test is a plain PHP file: expected errors are `// error:` comments, expected types are `Psalm\Testing\assertType()` calls. Psalm itself checks them with [`psalm --test`](https://psalm.dev/docs/running_psalm/command_line_usage/#testing-what-psalm-reports). psalm/tester finds the suites, runs them beside each other, skips fixtures whose requirements do not hold, fills in expectations, and reports. A run never passes on something that was not checked.
 
-[Migrating an existing test suite](docs/migrating.md) · [Upgrading from alies-dev/psalm-tester](UPGRADING.md) · [JSON report](docs/json-report.md) · [AI agents](#using-with-ai-agents) · [Changelog](CHANGELOG.md)
+[Upgrading from alies-dev/psalm-tester](UPGRADING.md) · [JSON report](docs/json-report.md) · [AI agents](#using-with-ai-agents) · [Changelog](CHANGELOG.md)
 
 ## Install
 
@@ -198,7 +198,7 @@ A `?` that is not filled in fails, in `run` and in `psalm --test`.
 
 Writes the first suite, see [Quick start](#quick-start). It writes nothing when `tests/psalm/default/` exists.
 
-`--skills` also adds the [agent skills](#using-with-ai-agents), and works in a project that has the suite too. It leaves entries that exist alone, and copies the skills where it cannot link them.
+`--skills` also adds the [agent skill](#using-with-ai-agents), and works in a project that has the suite too. It leaves entries that exist alone, and copies the skills where it cannot link them.
 
 ### `init-ci [--force]`
 
@@ -382,9 +382,9 @@ Fastest of several runs with Psalm 7.54.0 on a 16 core M4 that was also doing ot
 
 ## Using with AI agents
 
-The package ships two [agent skills](https://agentskills.io): [psalm-tester-write-fixtures](skills/psalm-tester-write-fixtures/SKILL.md) and [psalm-tester-migrate](skills/psalm-tester-migrate/SKILL.md). Agents do not look into `vendor/`, so add them to your project, in one of these ways:
+The package ships an [agent skill](https://agentskills.io), [psalm-tester-write-fixtures](skills/psalm-tester-write-fixtures/SKILL.md). Agents do not look into `vendor/`, so add it to your project, in one of these ways:
 
-- Link them into `.agents/skills/` (Codex, Cursor, Amp and others) and `.claude/skills/` (Claude Code):
+- Link it into `.agents/skills/` (Codex, Cursor, Amp and others) and `.claude/skills/` (Claude Code):
 
     ```shell
     vendor/bin/psalm-tester init --skills
@@ -398,7 +398,7 @@ The package ships two [agent skills](https://agentskills.io): [psalm-tester-writ
     ln -s ../../vendor/psalm/tester/skills/psalm-tester-write-fixtures .claude/skills/psalm-tester-write-fixtures
     ```
 
-- Let [`llm/skills`](https://github.com/roxblnfk/skills) copy them, and update the copies when Composer updates the package:
+- Let [`llm/skills`](https://github.com/roxblnfk/skills) copy it, and update the copy when Composer updates the package:
 
     ```shell
     composer require --dev llm/skills

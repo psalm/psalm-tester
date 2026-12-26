@@ -12,16 +12,14 @@ Install with `composer require --dev psalm/tester`. It needs PHP 8.2 and Psalm 7
 - [Scoped runs](README.md#scoped-runs): what a run of single fixtures does not check.
 - [Exit codes](README.md#exit-codes): 0 pass, 2 mismatch, 255 not checked, 1 usage error.
 - [JSON report schema](docs/json-report.md): every key and every `kind` of `run --format=json`, version 1.
-- [Migrating a test suite](docs/migrating.md): conversion rules from Behat, Codeception, `.phpt` and PHPUnit, the pitfalls and the verification protocol.
 - [Upgrading from alies-dev/psalm-tester](UPGRADING.md): what maps to what, and what is gone.
 - [Psalm: testing what Psalm reports](https://psalm.dev/docs/running_psalm/command_line_usage/#testing-what-psalm-reports): the definition of `// error:` comments and `assertType()`.
 
 ## Skills
 
-They ship in `vendor/psalm/tester/skills/`, where agents do not look: `vendor/bin/psalm-tester init --skills` links them into `.agents/skills/` and `.claude/skills/`. See [Using with AI agents](README.md#using-with-ai-agents).
+The skill ships in `vendor/psalm/tester/skills/`, where agents do not look: `vendor/bin/psalm-tester init --skills` links it into `.agents/skills/` and `.claude/skills/`. See [Using with AI agents](README.md#using-with-ai-agents).
 
 - [psalm-tester-write-fixtures](skills/psalm-tester-write-fixtures/SKILL.md): write, change and debug fixtures.
-- [psalm-tester-migrate](skills/psalm-tester-migrate/SKILL.md): replace an existing test suite, with proof.
 
 ## Optional
 
