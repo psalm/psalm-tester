@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Psalm\Tester\Cli;
 
 use Composer\InstalledVersions;
+use Psalm\Tester\Interrupted;
 use Symfony\Component\Console\Application as ConsoleApplication;
 use Symfony\Component\Console\Command\Command;
 use Symfony\Component\Console\Exception\ExceptionInterface;
@@ -42,6 +43,8 @@ final class Application extends ConsoleApplication
         } catch (ExceptionInterface $e) {
             // shown with the usage of the command; the exit code is 1
             throw $e;
+        } catch (Interrupted $e) {
+            return 128 + $e->signal;
         } catch (\Exception $e) {
             $error = $output instanceof ConsoleOutputInterface ? $output->getErrorOutput() : $output;
             $error->writeln('<error>' . OutputFormatter::escape($e->getMessage()) . '</error>');

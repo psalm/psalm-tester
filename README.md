@@ -14,7 +14,7 @@ composer require --dev psalm/tester
 |---|---|
 | Psalm | `^7.51`, the first version with `--test` |
 | PHP | `^8.2` |
-| Systems | Linux and macOS. `ext-pcntl` is optional: it enables worker threads and the cleanup after Ctrl+C |
+| Systems | Linux and macOS, with `ext-posix`. `ext-pcntl` is optional: without it there are no worker threads, and after Ctrl+C the Psalm processes go on to their end and temporary files stay |
 
 Psalm 6 is planned for 0.2, through a backport of `psalm --test` to Psalm 6.
 

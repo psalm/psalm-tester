@@ -13,7 +13,7 @@ $configuration = (new Configuration())
     // suites, which Psalm analyses
     ->addPathToExclude(__DIR__ . '/tests/Suites')
     // optional: the code asks function_exists() first
-    ->ignoreErrorsOnExtensionAndPath('ext-pcntl', __DIR__ . '/src/Produce/PsalmProcesses.php', [ErrorType::SHADOW_DEPENDENCY])
+    ->ignoreErrorsOnExtensionAndPath('ext-pcntl', __DIR__ . '/src/Produce/Scheduler.php', [ErrorType::SHADOW_DEPENDENCY])
     ->ignoreErrorsOnExtensionAndPath('ext-pcntl', __DIR__ . '/tests/EndToEnd/RunTest.php', [ErrorType::SHADOW_DEPENDENCY]);
 
 // an attribute whose class nothing loads: it only exists since PHP 8.3

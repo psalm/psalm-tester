@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Psalm\Tester\Produce;
 
+use Amp\Cancellation;
+use Amp\Process\ProcessException;
 use Psalm\Tester\Plan\Capabilities;
 use Psalm\Tester\Plan\ConfigCopy;
 use Psalm\Tester\Plan\RunPlan;
@@ -20,7 +22,7 @@ final readonly class NativeProducer implements Producer
     public function __construct(
         private Capabilities $psalm,
         private string $root,
-        private PsalmProcesses $processes,
+        private Cancellation $cancellation,
     ) {}
 
     #[\Override]
@@ -28,10 +30,16 @@ final readonly class NativeProducer implements Producer
     {
         $started = \microtime(true);
 
+        $process = null;
+
         try {
-            return $this->processes->with(fn(PsalmProcess $process): Evidence => $this->run($plan, $process, $started));
-        } catch (\RuntimeException $e) {
+            $process = new PsalmProcess($this->cancellation);
+
+            return $this->run($plan, $process, $started);
+        } catch (\RuntimeException|ProcessException $e) {
             return Evidence::missing($e->getMessage(), \microtime(true) - $started);
+        } finally {
+            $process?->dispose();
         }
     }
 
@@ -43,6 +51,7 @@ final readonly class NativeProducer implements Producer
 
     /**
      * @throws \RuntimeException
+     * @throws ProcessException
      */
     private function run(RunPlan $plan, PsalmProcess $process, float $started): Evidence
     {

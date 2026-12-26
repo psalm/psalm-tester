@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Psalm\Tester;
 
+use Amp\DeferredCancellation;
 use Psalm\Tester\Plan\Capabilities;
 use Psalm\Tester\Plan\Planner;
 use Psalm\Tester\Plan\RunPlan;
@@ -11,7 +12,6 @@ use Psalm\Tester\Plan\ScanCache;
 use Psalm\Tester\Produce\Evidence;
 use Psalm\Tester\Produce\NativeProducer;
 use Psalm\Tester\Produce\Producer;
-use Psalm\Tester\Produce\PsalmProcesses;
 use Psalm\Tester\Produce\Scheduler;
 use Psalm\Tester\Requirement\ComposerRuntimeProbe;
 use Psalm\Tester\Requirement\RequirementProbe;
@@ -62,6 +62,7 @@ final readonly class Tester
      * @param ?callable(SuiteResult): void $onSuite called for each suite when its run ends, in that order
      * @throws \InvalidArgumentException when the installed Psalm cannot run suites
      * @throws \RuntimeException when a file of a suite cannot be read
+     * @throws Interrupted on SIGINT and SIGTERM, with ext-pcntl
      */
     public function run(RunRequest $request, ?callable $onSuite = null): RunResult
     {
@@ -69,8 +70,8 @@ final readonly class Tester
         $psalm = Capabilities::of($request->psalm ?? $project->vendorDirectory() . '/bin/psalm');
         $plugin = PluginUnderTest::of($project, $request->plugin);
         $slots = $request->slots ?? Machine::slots();
-        $processes = new PsalmProcesses();
-        $producer = $this->producer ?? new NativeProducer($psalm, $this->root, $processes);
+        $cancellation = new DeferredCancellation();
+        $producer = $this->producer ?? new NativeProducer($psalm, $this->root, $cancellation->getCancellation());
         $plans = (new Planner($slots, $psalm->canFork, $request->threads))->plan(
             $request->selections,
             \array_map(static fn(Selection $selection): Snapshot => Snapshot::take($selection->suite), $request->selections),
@@ -97,8 +98,13 @@ final readonly class Tester
 
             return $result;
         };
-        /** @var non-empty-list<SuiteResult> $suites one per plan */
-        $suites = $processes->guard(static fn(): array => (new Scheduler($slots))->run($plans, $task), static fn() => $cache?->close());
+
+        try {
+            /** @var non-empty-list<SuiteResult> $suites one per plan */
+            $suites = (new Scheduler($slots, $cancellation))->run($plans, $task);
+        } finally {
+            $cache?->close();
+        }
 
         return new RunResult($this->root, $psalm->version, $suites);
     }

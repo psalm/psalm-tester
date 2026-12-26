@@ -43,7 +43,7 @@ final readonly class Capabilities
             throw new \InvalidArgumentException(\sprintf('%s is Psalm %s, which has no --test: psalm-tester needs Psalm 7.51 or later.', $binary, $version));
         }
 
-        return new self($binary, $version, \function_exists('pcntl_fork') && \extension_loaded('posix'), $installation);
+        return new self($binary, $version, \function_exists('pcntl_fork'), $installation);
     }
 
     /**

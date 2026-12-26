@@ -257,13 +257,17 @@ final class RunTest extends TestCase
     }
 
     #[RequiresPhpExtension('pcntl')]
-    public function testAnInterruptedRunLeavesNothingBehind(): void
+    #[TestWith([\SIGINT, 1])]
+    #[TestWith([\SIGTERM, 1])]
+    #[TestWith([\SIGINT, 4])]
+    public function testAnInterruptedRunLeavesNothingBehind(int $signal, int $jobs): void
     {
-        // a scoped run writes a copy of psalm.xml
-        $suite = $this->suite();
+        // scoped runs write a copy of psalm.xml; with one job the second suite never starts
+        $suites = [$this->suite([], 'a'), $this->suite([], 'b')];
+        $isStarted = static fn(string $suite): bool => \glob($suite . '/.psalm-tester-*') !== [];
         $temporary = $this->directory();
         $process = \proc_open(
-            [\PHP_BINARY, self::ROOT . '/bin/psalm-tester', 'run', '--no-cache', $suite . '/fixtures/Answer.php'],
+            [\PHP_BINARY, self::ROOT . '/bin/psalm-tester', 'run', '--no-cache', '--jobs=' . $jobs, ...\array_map(static fn(string $suite): string => $suite . '/fixtures/Answer.php', $suites)],
             [['file', '/dev/null', 'r'], ['file', '/dev/null', 'w'], ['file', '/dev/null', 'w']],
             $pipes,
             self::ROOT,
@@ -271,17 +275,37 @@ final class RunTest extends TestCase
         );
         self::assertIsResource($process);
 
-        for ($i = 0; $i < 500 && \glob($suite . '/.psalm-tester-*') === []; ++$i) {
-            \usleep(10_000);
+        for ($i = 0; $i < 1000 && !($isStarted($suites[0]) && ($jobs === 1 || $isStarted($suites[1]))); ++$i) {
+            \usleep(5_000);
         }
 
         \usleep(200_000);
-        self::assertNotSame([], \glob($suite . '/.psalm-tester-*'), 'the run never started');
-        \proc_terminate($process, \SIGINT);
+        self::assertSame([true, $jobs > 1], \array_map($isStarted, $suites));
+        \proc_terminate($process, $signal);
 
-        self::assertSame(130, \proc_close($process));
-        self::assertSame([], \glob($suite . '/.psalm-tester-*'));
-        self::assertStringNotContainsString($suite, (string) \shell_exec('ps -A -o command='));
+        self::assertSame(128 + $signal, \proc_close($process));
+        self::assertSame([false, false], \array_map($isStarted, $suites));
+        $commands = (string) \shell_exec('ps -A -o command=');
+        self::assertStringNotContainsString($suites[0], $commands);
+        self::assertStringNotContainsString($suites[1], $commands);
+    }
+
+    /**
+     * ext-pcntl is optional: without it there are no worker threads and no cleanup after an interrupt.
+     */
+    public function testWithoutPcntl(): void
+    {
+        $suite = $this->suite(['fixtures/A.php' => "<?php\n\$_ = example_forbidden();\n"]);
+        $process = \proc_open(
+            [\PHP_BINARY, '-d', 'disable_functions=pcntl_fork,pcntl_signal,pcntl_signal_dispatch,pcntl_signal_get_handler,pcntl_async_signals,pcntl_waitpid', self::ROOT . '/bin/psalm-tester', 'run', '--format=text', '--jobs=4', '--no-cache', '--plugin=' . self::PLUGIN, $suite, $this->suite()],
+            [['file', '/dev/null', 'r'], ['file', $output = $this->directory() . '/out', 'w'], ['file', '/dev/null', 'w']],
+            $pipes,
+            self::ROOT,
+        );
+        self::assertIsResource($process);
+
+        self::assertSame(2, \proc_close($process), (string) \file_get_contents($output));
+        self::assertStringContainsString('FAILED: 6 passed, 1 failed.', (string) \file_get_contents($output));
     }
 
     /**
