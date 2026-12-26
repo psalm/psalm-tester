@@ -124,7 +124,8 @@ final readonly class FixtureHead
             }
 
             if ($token->id === T_CONSTANT_ENCAPSED_STRING) {
-                $string = strtolower(ltrim(str_replace('\\\\', '\\', substr($token->text, 1, -1)), '\\'));
+                // 'x', "x" or b'x'
+                $string = strtolower(ltrim(str_replace('\\\\', '\\', substr(ltrim($token->text, 'bB'), 1, -1)), '\\'));
 
                 if ($string === AssertTypeCalls::FUNCTION) {
                     $problems[] = [

@@ -123,6 +123,13 @@ final class SuiteCases
             onPsalm6: [2, ['fail fixtures/A.php: assert_type_in_string@2']],
         );
 
+        yield 'a call through a binary string' => new SuiteCase(
+            ['fixtures/A.php' => "<?php\n\$check = b'Psalm\\Testing\\assertType';\n\$check('int', example_answer());\n\$check = B\"\\\\Psalm\\\\Testing\\\\assertType\";\n"],
+            2,
+            ['fail fixtures/A.php: assert_type_in_string@2, assert_type@3, assert_type_in_string@4'],
+            onPsalm6: [2, ['fail fixtures/A.php: assert_type_in_string@2, assert_type_in_string@4']],
+        );
+
         yield 'one call, two types' => new SuiteCase(['fixtures/A.php' => self::traitOf('float')], 2, ['fail fixtures/A.php: assert_type_conflict@3']);
 
         yield 'an error in support/' => new SuiteCase(['support/more.php' => "<?php\n\$_ = example_forbidden();\n"], 2, ['fail support/more.php: unexpected_issue@2']);
