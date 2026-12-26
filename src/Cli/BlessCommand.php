@@ -205,6 +205,6 @@ final class BlessCommand extends Command
             }
         }
 
-        return $diff;
+        return TextReporter::printable($diff);
     }
 }

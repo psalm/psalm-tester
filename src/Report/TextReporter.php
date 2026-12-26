@@ -49,7 +49,19 @@ final readonly class TextReporter implements Reporter
             }
         }
 
-        return $out . $this->suites($result) . "\n" . $this->summary($result);
+        return self::printable($out . $this->suites($result) . "\n" . $this->summary($result));
+    }
+
+    /**
+     * A text for a terminal: control characters of a fixture or of Psalm are shown, so that they cannot hide a part of it.
+     */
+    public static function printable(string $text): string
+    {
+        return (string) preg_replace_callback(
+            '/[\x00-\x08\x0B-\x1F\x7F]|\xC2([\x80-\x9F])/',
+            static fn(array $match): string => \sprintf(isset($match[1]) ? '\u{%X}' : '\x%02X', \ord($match[1] ?? $match[0])),
+            $text,
+        );
     }
 
     private static function header(RunResult $result): string
