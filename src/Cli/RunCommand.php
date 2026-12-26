@@ -92,11 +92,13 @@ final class RunCommand extends Command
             $options['plugin'],
             $junit === null ? [] : [$junit],
         ), self::progress(\count($selections), $output));
-        $output->write($reporter->render($result), false, OutputInterface::OUTPUT_RAW);
 
+        // first: when it fails, the exit code is another one than the summary tells
         if ($junit !== null) {
             (new Filesystem())->dumpFile($junit, (new JunitReporter())->render($result));
         }
+
+        $output->write($reporter->render($result), false, OutputInterface::OUTPUT_RAW);
 
         return $result->verdict()->exitCode();
     }

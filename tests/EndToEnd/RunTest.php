@@ -410,6 +410,14 @@ final class RunTest extends TestCase
         self::assertStringContainsString(str_repeat("line\n", 30), file_get_contents($match[1]) . "\n");
     }
 
+    public function testAJunitReportThatCannotBeWrittenComesBeforeTheSummary(): void
+    {
+        [$exitCode, $output, $error] = $this->psalmTester(['run', '--no-cache', '--log-junit=composer.json/junit.xml', $this->suite()]);
+
+        self::assertSame([255, ''], [$exitCode, $output]);
+        self::assertStringContainsString('composer.json', $error);
+    }
+
     public function testWithoutAHomeThereIsNoCache(): void
     {
         $temporary = $this->directory();
