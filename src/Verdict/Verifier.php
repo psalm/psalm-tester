@@ -49,7 +49,7 @@ final class Verifier
         if ($receipt === null || \is_string($evidenceParts)) {
             $problems[] = self::unchecked('no_evidence', \is_string($evidenceParts) ? $evidenceParts : '');
 
-            return new SuiteResult($plan, $receipt->psalm ?? null, $producer, self::unproved($plan), $problems, seconds: $evidence->seconds);
+            return new SuiteResult($plan, $receipt, $producer, self::unproved($plan), $problems, seconds: $evidence->seconds);
         }
 
         $pluginProblem = $plugin?->problem($receipt);
@@ -96,7 +96,7 @@ final class Verifier
             $files[] = self::file($plan, $receipt, $file, true, $byFile[$file] ?? [], isset($analyzed[$file]));
         }
 
-        return new SuiteResult($plan, $receipt->psalm, $producer, $files, [...$problems, ...$outsideIssues], [...$notChecked, ...$left], $issues, $evidence->seconds);
+        return new SuiteResult($plan, $receipt, $producer, $files, [...$problems, ...$outsideIssues], [...$notChecked, ...$left], $issues, $evidence->seconds);
     }
 
     /**
@@ -207,7 +207,7 @@ final class Verifier
             $findings[] = new Finding('requires_in_support', Verdict::Fail, 'A `requires` directive works in fixtures only: a support file is always analysed', $requirement->line);
         }
 
-        return new FileResult($file, $isSupport, $head, [...$findings, ...self::sourceProblems($head)]);
+        return new FileResult($file, $isSupport, $head, self::inOrder([...$findings, ...self::sourceProblems($head)]));
     }
 
     /**
@@ -233,10 +233,10 @@ final class Verifier
         $head = $plan->heads[$file] ?? new FixtureHead();
         $skip = $plan->skipped[$file];
 
-        return new FileResult($file, false, $head, [
+        return new FileResult($file, false, $head, self::inOrder([
             new Finding('skipped', Verdict::Skipped, $skip['reason'], $skip['line']),
             ...self::sourceProblems($head),
-        ]);
+        ]));
     }
 
     /**
@@ -261,6 +261,19 @@ final class Verifier
         }
 
         return $files;
+    }
+
+    /**
+     * As they stand in the file, what is about the whole file first.
+     *
+     * @param list<Finding> $findings
+     * @return list<Finding>
+     */
+    private static function inOrder(array $findings): array
+    {
+        \usort($findings, static fn(Finding $a, Finding $b): int => [$a->line, $a->column] <=> [$b->line, $b->column]);
+
+        return $findings;
     }
 
     /**
@@ -316,12 +329,14 @@ final class Verifier
         }
 
         if (\preg_match('/^Line (\d+) has no \(other\) error: (\w+)(?: "(.*)")?$/s', $issue->message, $match) === 1) {
-            $isSame = static fn(Issue $other): bool => $other->isError && $other->file === $issue->file && $other->line === (int) $match[1] && $other->type === $match[2];
+            $same = \array_filter($receipt->issues, static fn(Issue $other): bool => $other->file === $issue->file && $other->line === (int) $match[1] && $other->type === $match[2]);
+            $infos = \array_filter($same, static fn(Issue $other): bool => !$other->isError && \str_contains($other->message, $match[3] ?? ''));
+            $message = \sprintf('Psalm reported no %s%s%s on line %d', \in_array(true, \array_column($same, 'isError'), true) ? 'other ' : '', $match[2], isset($match[3]) ? ' "' . $match[3] . '"' : '', (int) $match[1]);
 
             return new Finding(
                 'missing_issue',
                 Verdict::Fail,
-                \sprintf('Psalm reported no %s%s%s on line %d', \array_filter($receipt->issues, $isSame) === [] ? '' : 'other ', $match[2], isset($match[3]) ? ' "' . $match[3] . '"' : '', (int) $match[1]),
+                $infos === [] ? $message : \sprintf('Psalm reported %s as info on line %d, and a marker takes errors only', $match[2], (int) $match[1]),
                 $issue->line,
                 $issue->column,
                 ['type' => $match[2], 'text' => $match[3] ?? null, 'expected_line' => (int) $match[1]],

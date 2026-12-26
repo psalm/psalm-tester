@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Psalm\Tester\Tests\Unit;
 
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;
 use Psalm\Tester\Plan\RunPlan;
 use Psalm\Tester\Produce\Evidence;
@@ -141,6 +142,18 @@ final class VerifierTest extends TestCase
 
         self::assertSame(['near_miss_marker'], \array_column($result->files[0]->findings, 'kind'));
         self::assertSame(Verdict::Fail, $result->verdict);
+    }
+
+    #[TestWith(['', 'Psalm reported InvalidArgument as info on line 2, and a marker takes errors only'])]
+    #[TestWith([' "mess"', 'Psalm reported InvalidArgument as info on line 2, and a marker takes errors only'])]
+    #[TestWith([' "else"', 'Psalm reported no InvalidArgument "else" on line 2'])]
+    public function testAMissingErrorThatIsAnInfo(string $text, string $expected): void
+    {
+        $info = self::issue('InvalidArgument', isError: false);
+        $missing = new Issue(true, Issue::MISMATCHED_COMMENT, 'Line 2 has no (other) error: InvalidArgument' . $text, self::A, 2, 30, 40, 60);
+        $result = self::verify(self::plan(), Evidence::of(self::receipt(2, [$info]), [$info, $missing], 2));
+
+        self::assertSame($expected, $result->files[0]->findings[1]->message);
     }
 
     /** R4 */

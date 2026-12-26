@@ -36,7 +36,7 @@ final readonly class JsonReporter implements Reporter
 
         return [
             'suite' => $relative($suite->plan->suite->directory),
-            'psalm' => $suite->psalm,
+            'psalm' => $suite->receipt?->psalm,
             'producer' => $suite->producer,
             'verdict' => $suite->verdict->value,
             'exit' => $suite->verdict->exitCode(),
@@ -66,7 +66,7 @@ final readonly class JsonReporter implements Reporter
                 static fn(ReportedIssue $note): string => \sprintf('Info outside the suite\'s files: %s:%d: %s: %s', $relative($note->issue->file), $note->issue->line, $note->issue->type, $note->issue->message),
                 \array_values(\array_filter($suite->issues, $isInfoOutside)),
             ),
-            'files' => \array_map(static fn(FileResult $file): array => self::file($file, $relative($file->file), $file->isSupport || $suite->plan->selection->displays($file->file)), $suite->files),
+            'files' => \array_map(static fn(FileResult $file): array => self::file($file, $relative($file->file), $suite->displays($file)), $suite->files),
         ];
     }
 

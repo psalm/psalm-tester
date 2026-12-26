@@ -116,56 +116,27 @@ final readonly class TextReporter implements Reporter
 
     private function file(SuiteResult $suite, FileResult $file, string $root): string
     {
-        $isProblem = $file->verdict === Verdict::Fail || $file->verdict === Verdict::Unchecked;
-        $findings = \array_filter($file->findings, fn(Finding $finding): bool => $finding->kind !== 'nothing_proved'
-            && ($finding->verdict === Verdict::Fail || $finding->verdict === Verdict::Unchecked || $this->isVerbose));
+        $mistakes = $file->mistakes();
+        $isProblem = $file->verdict->exitCode() !== 0;
 
         // what is wrong with the whole run is said once
-        if (($isProblem && $findings === []) || (!$isProblem && !$this->isVerbose) || (!$file->isSupport && !$suite->plan->selection->displays($file->file))) {
+        if (($isProblem && $mistakes === []) || (!$isProblem && !$this->isVerbose) || !$suite->displays($file)) {
             return '';
         }
+
+        $others = $this->isVerbose ? \array_filter($file->findings, static fn(Finding $finding): bool => $finding->verdict === null || $finding->verdict === Verdict::Skipped) : [];
 
         $path = Files::relative($file->file, $root);
         $out = self::title($file->verdict, $path) . ($file->head->title === '' ? '' : '      ' . $file->head->title . "\n");
         $lines = \explode("\n", $suite->plan->snapshot->contents[$file->file] ?? '');
 
-        foreach (self::merge(\array_values($findings)) as $finding) {
+        foreach ([...$mistakes, ...$others] as $finding) {
             $out .= $finding->line === null
                 ? self::indent($finding->message)
                 : self::excerpt($path, $finding->line, $finding->column, $lines[$finding->line - 1] ?? '', $finding->message);
         }
 
         return $out . "\n";
-    }
-
-    /**
-     * An error with another message than its marker expects is one mistake, not a missing and an unexpected error.
-     *
-     * @param list<Finding> $findings
-     * @return list<Finding>
-     */
-    private static function merge(array $findings): array
-    {
-        foreach ($findings as $i => $missing) {
-            if ($missing->kind !== 'missing_issue' || $missing->text('text') === '') {
-                continue;
-            }
-
-            foreach ($findings as $j => $unexpected) {
-                if ($unexpected->kind === 'unexpected_issue' && $unexpected->line === ($missing->data['expected_line'] ?? null) && $unexpected->text('type') === $missing->text('type')) {
-                    $findings[$i] = new Finding($missing->kind, $missing->verdict, \sprintf(
-                        'the message differs: expected a part "%s", Psalm reported "%s"',
-                        $missing->text('text'),
-                        $unexpected->text('issue_message'),
-                    ), $missing->line, $missing->column);
-                    unset($findings[$j]);
-
-                    break;
-                }
-            }
-        }
-
-        return \array_values($findings);
     }
 
     private static function excerpt(string $path, int $line, ?int $column, string $source, string $message): string
@@ -215,7 +186,7 @@ final readonly class TextReporter implements Reporter
                 $out .= '  not checked in a scoped run: ' . $what . "\n";
             }
 
-            $hidden = \count(\array_filter($suite->files, static fn(FileResult $file): bool => $file->verdict->exitCode() !== 0 && !$file->isSupport && !$suite->plan->selection->displays($file->file)));
+            $hidden = \count(\array_filter($suite->files, static fn(FileResult $file): bool => $file->verdict->exitCode() !== 0 && !$suite->displays($file)));
 
             if ($hidden > 0) {
                 $out .= \sprintf("  %s that did not pass not shown: run without the path\n", self::count($hidden, 'fixture'));

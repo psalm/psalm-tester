@@ -101,7 +101,7 @@ final class SuiteCases
         yield 'a call through a string' => new SuiteCase(
             ['fixtures/A.php' => "<?php\n\$check = 'Psalm\\Testing\\assertType';\n\$check('int', example_answer());\n"],
             2,
-            ['fail fixtures/A.php: assert_type@3, assert_type_in_string@2'],
+            ['fail fixtures/A.php: assert_type_in_string@2, assert_type@3'],
         );
 
         yield 'one call, two types' => new SuiteCase(['fixtures/A.php' => self::traitOf('float')], 2, ['fail fixtures/A.php: assert_type_conflict@3']);

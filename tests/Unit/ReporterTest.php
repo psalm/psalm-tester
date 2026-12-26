@@ -7,6 +7,7 @@ namespace Psalm\Tester\Tests\Unit;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Psalm\Tester\Plan\RunPlan;
+use Psalm\Tester\Produce\Receipt;
 use Psalm\Tester\Report\JsonReporter;
 use Psalm\Tester\Report\TextReporter;
 use Psalm\Tester\RunResult;
@@ -231,6 +232,6 @@ final class ReporterTest extends TestCase
 
         $plan = new RunPlan($selection, new Snapshot(\array_combine($paths, \array_keys($fixtures)), ''), [], $selection->fixtures, $skipped, \array_fill_keys(\array_diff($paths, $selection->fixtures), true));
 
-        return new SuiteResult($plan, '7.53.0@1', 'native', $files, $problems, $notChecked, seconds: 0.31);
+        return new SuiteResult($plan, new Receipt('7.53.0@1', 0, [], [], [], [], null), 'native', $files, $problems, $notChecked, seconds: 0.31);
     }
 }

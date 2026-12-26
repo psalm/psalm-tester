@@ -76,6 +76,40 @@ final class RunTest extends TestCase
         self::assertStringContainsString('unexpected UndefinedFunction', $output);
     }
 
+    public function testACrashIsShownWithoutItsStackTrace(): void
+    {
+        $suite = $this->suite(['fixtures/A.php' => "<?php\n\$_ = example_crash();\n"]);
+
+        [$exitCode, $output] = $this->psalmTester(['run', '--no-cache', $suite]);
+
+        self::assertSame(255, $exitCode);
+        self::assertStringContainsString('The example plugin crashes on example_crash().', $output);
+        self::assertStringContainsString('  #2 ', $output);
+        self::assertStringNotContainsString('  #3 ', $output);
+        self::assertMatchesRegularExpression('/\(\d+ more lines\)/', $output);
+        self::assertSame(1, \preg_match('/^ *Full report: (\S+)$/m', $output, $match), $output);
+        self::assertStringContainsString('#3 ', (string) \file_get_contents($match[1]));
+        \unlink($match[1]);
+    }
+
+    /**
+     * What Psalm prints when it does not crash by its own account, such as a fatal error of PHP.
+     */
+    public function testLongOutputIsKeptInAFile(): void
+    {
+        $psalm = $this->directory() . '/psalm';
+        \file_put_contents($psalm, "#!/usr/bin/env php\n<?php if (in_array('--version', \$argv)) { exit('Psalm 7.53.0'); } echo implode(\"\\n\", range(1, 50)); exit(9);");
+        self::write(\dirname($psalm), ['src/Psalm/Internal/Testing/TestRun.php' => '']);
+
+        [$exitCode, $output] = $this->psalmTester(['run', '--no-cache', '--psalm=' . $psalm, $this->suite()]);
+
+        self::assertSame(255, $exitCode);
+        self::assertStringContainsString("  20\n  (30 more lines)\n  Full output: ", $output);
+        self::assertSame(1, \preg_match('/Full output: (\S+)$/m', $output, $match));
+        self::assertSame(\implode("\n", \range(1, 50)), \file_get_contents($match[1]));
+        \unlink($match[1]);
+    }
+
     public function testAFileThatChangesDuringTheRunIsUnchecked(): void
     {
         $suite = $this->suite(['fixtures/A.php' => "<?php\n\$_ = example_rewrite();\n"]);
