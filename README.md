@@ -365,12 +365,12 @@ Psalm scans a changed fixture again, but not the others. If your plugin reads on
 
 ## Speed
 
-Fastest of several runs with a Psalm commit before 7.54 on a 16 core M4 that was also doing other work, so read them as proportions:
+Fastest of several runs with Psalm 7.54.0 on a 16 core M4 that was also doing other work, so read them as proportions:
 
 | Suites | Cold | Filling the cache | Warm |
 |---|---|---|---|
-| psalm-plugin-phpunit: 13 suites, 483 fixtures | 3.1 s | 4.1 s | 2.3 s |
-| psalm-plugin-laravel: 5 suites, 1,099 fixtures | 9.7 s | 13.1 s | 5.6 s |
+| psalm-plugin-phpunit: 13 suites, 483 fixtures | 2.8 s | too fast for a cache | |
+| psalm-plugin-laravel: 5 suites, 1,099 fixtures | 9.3 s | 12.8 s | 5.6 s |
 
 - Every suite starts Psalm and boots the plugin once more. Add a fixture to an existing suite when its config fits.
 - A run takes at least as long as its slowest suite. Large suites get worker threads, one more per 48 fixtures and at most 8.
