@@ -81,13 +81,6 @@ final class FixtureHeadTest extends TestCase
         self::assertFalse(FixtureHead::parse("<?php\necho 'error: A'; // no error: here\n/* error: A */")->hasMarker);
     }
 
-    public function testMarkersThatNeedTheWholeSuite(): void
-    {
-        $head = FixtureHead::parse("<?php\nclass A {} // error: ClassMustBeFinal, UnusedClass \"A, UnusedMethod\"\n// error: UndefinedClass, UnusedVariable\nnew B();");
-
-        self::assertSame([['line' => 2, 'type' => 'ClassMustBeFinal'], ['line' => 2, 'type' => 'UnusedClass']], $head->wholeSuiteMarkers);
-    }
-
     public function testPlaceholders(): void
     {
         $contents = <<<'PHP'

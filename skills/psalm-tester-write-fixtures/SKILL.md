@@ -64,6 +64,6 @@ vendor/bin/psalm-tester bless --local tests/psalm/default/fixtures/Count/NeverNe
 vendor/bin/psalm-tester run --format=json | jq -r '.suites[] | .problems[].message, .files[].reasons[]'
 ```
 
-- `whole_suite_marker`: the fixture expects an issue such as `UnusedClass`. Run it with `--whole-suite`.
+- `whole_suite_marker`: the fixture expects an issue such as `UnusedClass`, or something in a trait. Run it with `--whole-suite`.
 - `Psalm reported X as info on line N`: raise X to an error in the `psalm.xml` of a suite, see the rules above.
 - The report format is in `vendor/psalm/tester/docs/json-report.md`, and what comments and `assertType()` accept is in [Psalm's documentation](https://psalm.dev/docs/running_psalm/command_line_usage/#testing-what-psalm-reports).

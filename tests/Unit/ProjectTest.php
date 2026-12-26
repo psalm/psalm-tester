@@ -116,6 +116,21 @@ final class ProjectTest extends TestCase
         self::assertNotNull($this->cacheDirectory($root));
     }
 
+    public function testAScopedRunUsesTheCacheOfTheSuite(): void
+    {
+        $root = $this->project(['tests/psalm/a/fixtures/B.php' => '<?php']);
+        $suite = Suite::load($root . '/tests/psalm/a');
+        $selection = Selection::scoped($suite, [$suite->directory . '/fixtures/B.php']);
+        $scoped = new RunPlan($selection, new Snapshot([], ''), [], $selection->fixtures);
+        $this->cacheDirectory($root);
+        // it says nothing about the time of the suite
+        $this->cache($root)->measured($scoped, 0.1);
+        $directory = $this->cacheDirectory($root);
+
+        self::assertNotNull($directory);
+        self::assertSame($directory, $this->cache($root)->directory($scoped));
+    }
+
     /**
      * What the run depends on is not known, so a cache could hide a change.
      *
@@ -237,7 +252,7 @@ final class ProjectTest extends TestCase
             'vendor/bin/psalm' => "#!/usr/bin/env php\n<?php",
             'vendor/lib/Plugin.php' => '<?php namespace Lib; class Plugin {}',
             'vendor/composer/installed.php' => '<?php return ["versions" => ["vimeo/psalm" => ["pretty_version" => "7.54.0", "install_path" => __DIR__ . "/../vimeo/psalm"]]];',
-            'vendor/vimeo/psalm/src/Psalm/Internal/Testing/TestRun.php' => "<?php 'plugin_files'",
+            'vendor/vimeo/psalm/src/Psalm/Internal/Testing/TestRun.php' => "<?php 'selection'",
             ...$files,
         ]);
 

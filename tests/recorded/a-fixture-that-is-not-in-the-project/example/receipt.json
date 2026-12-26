@@ -1,1 +1,0 @@
-{"version":1,"psalm":"dev-master@be5d2ee281f73500b72d97fca5e6f3c6f914d28c","exit_code":255,"plugins":["Psalm\\Tester\\Tests\\Plugin\\Plugin"],"plugin_files":{"Psalm\\Tester\\Tests\\Plugin\\Plugin":"%ROOT%\/tests\/Plugin\/Plugin.php"},"file_plugins":{},"analyzed":["%SUITE%\/support\/functions.php"],"calls":{},"issues":[],"failed_policy":null}

@@ -12,7 +12,7 @@ composer require --dev psalm/tester
 
 | | 0.1 |
 |---|---|
-| Psalm | `^7.54`, the first version whose `--test` tells which file each plugin came from |
+| Psalm | `^7.54`, the first version whose `--test` takes paths and tells which file each plugin came from |
 | PHP | `^8.2` |
 | Systems | Linux and macOS, with `ext-posix`: the package installs without it, as on Windows, but runs no suite there. `ext-pcntl` is optional: without it there are no worker threads, and after Ctrl+C the Psalm processes go on to their end and temporary files stay |
 
@@ -129,7 +129,6 @@ psalm/tester adds rules that `psalm --test` does not have. Each one only makes a
 | The plugin under test was loaded, from the code of this project and not from `vendor/`, also when `COMPOSER_VENDOR_DIR` names another directory. It is `extra.psalm.pluginClass` of `composer.json`, or `--plugin=CLASS`. A package without one (stubs, a config) skips this rule, unless its `type` is `psalm-plugin` | unchecked |
 | At least one fixture of the suite that is not skipped has an expectation: an `// error:` comment or a call of `assertType()` | unchecked |
 | No file of the suite changed during the run | unchecked |
-| No directory in `fixtures/` or `support/` is a symbolic link, which Psalm does not follow. Linked files are fine | unchecked |
 | No string names `Psalm\Testing\assertType`, since Psalm can miss a call made through it | failed |
 
 ### Requirements
@@ -152,7 +151,7 @@ declare(strict_types=1);
 | `requires ext-name [constraint]` | the extension is loaded |
 | `requires class Name`, also `interface`, `trait`, `enum` | the autoloader of the project finds it |
 
-A directive is a `//` or `#` line before the first statement (`declare(strict_types=1);` may come first). All directives of a fixture have to hold. A directive that is malformed, comes later or is in `support/` fails. A skipped fixture still fails for a malformed `// error:` comment and for a `?`. A run in which every fixture of a suite, or every selected one, is skipped is unchecked.
+A directive is a `//` or `#` line before the first statement (`declare(strict_types=1);` may come first). All directives of a fixture have to hold. A directive that is malformed, comes later or is in `support/` fails. A skipped fixture still fails for a `?` and, when the whole suite runs, for a malformed `// error:` comment. A run in which every fixture of a suite, or every selected one, is skipped is unchecked.
 
 `psalm --test` does not know these directives and analyses every fixture, so run a suite that has them through psalm/tester.
 
@@ -181,17 +180,11 @@ The verdicts and the JSON report are the same for any `--jobs` and `--threads`.
 
 #### Scoped runs
 
-A fixture, a directory inside `fixtures/` or a `--filter` makes a scoped run of its suite, unless that is every fixture of the suite: Psalm analyses only these fixtures and `support/`, and the exit code covers only them. Issues that need the whole suite and issues in other files are listed and do not count:
+A fixture, a directory inside `fixtures/` or a `--filter` makes a scoped run of its suite, unless that is every fixture of the suite. It is a run of [`psalm --test` with paths](https://psalm.dev/docs/running_psalm/command_line_usage/#some-of-the-fixtures), as if the other fixtures did not exist. `support/` and the rest of `<projectFiles>` stay, and errors there count.
 
-```text
-  not checked in a scoped run: 1 issue of a kind that needs the whole suite (ClassMustBeFinal 1)
-```
+It leaves out what needs the whole suite: unused code, `ClassMustBeFinal`, unused suppressions and the type coverage. A comment that expects such an issue, and any expectation inside a trait, leaves its fixture unchecked. Use `--whole-suite` for it. Selected fixtures that `psalm.xml` leaves out make the run unchecked.
 
-A selected fixture keeps the attributes of its `<directory>` in `<projectFiles>`, and one that the config leaves out is unchecked. So is the run when a name with `**` cannot be narrowed to the selection.
-
-A comment that expects such an issue (unused code, `ClassMustBeFinal`) leaves its fixture unchecked. Use `--whole-suite` for it.
-
-Scoped runs and runs with skipped fixtures write a copy of `psalm.xml` beside it and remove it at the end. Add `.psalm-tester-*.xml` to `.gitignore`, since a killed run can leave one behind.
+A run of a whole suite with skipped fixtures writes a copy of `psalm.xml` beside it and removes it at the end. Add `.psalm-tester-*.xml` to `.gitignore`, since a killed run can leave one behind. Such a suite needs its `<projectFiles>` in `psalm.xml` itself, not in a file it includes, with the directories of the skipped fixtures and not their names.
 
 ### `bless FIXTURE ... [--local]`
 
@@ -360,7 +353,6 @@ A plugin can change what Psalm keeps from scanning, so psalm/tester only keeps P
 - the versions of Psalm and PHP, and the installed packages
 - every file of the project, except `vendor/`, `.git`, `node_modules` and the PHP files in `fixtures/`
 - the files outside of the project that `composer.json` loads or `psalm.xml` names as stubs
-- for a scoped run or a run with skips, the selection of fixtures
 
 After a change, the first run is cold, the second one fills the cache and is slower, and later ones are warm. A CI job that does not keep the directory is always cold, which is best for most plugins.
 

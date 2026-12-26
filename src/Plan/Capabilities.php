@@ -40,8 +40,8 @@ final readonly class Capabilities
         $source = $package['install_path'] ?? \dirname($real);
         $version = $package['pretty_version'] ?? self::askVersion($real);
 
-        // the receipt names the files of the plugins since 7.54
-        if (!\str_contains((string) @\file_get_contents($source . '/src/Psalm/Internal/Testing/TestRun.php'), "'plugin_files'")) {
+        // it takes paths since 7.54, and its receipt names them and the files of the plugins
+        if (!\str_contains((string) @\file_get_contents($source . '/src/Psalm/Internal/Testing/TestRun.php'), "'selection'")) {
             throw new \InvalidArgumentException(\sprintf('%s is Psalm %s, which psalm-tester cannot read: it needs Psalm 7.54 or later.', $binary, $version));
         }
 

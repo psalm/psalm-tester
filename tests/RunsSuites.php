@@ -121,10 +121,6 @@ trait RunsSuites
                     );
                 }
             }
-
-            foreach ($suite->notChecked as $what) {
-                $lines[] = 'not checked: ' . $what;
-            }
         }
 
         return $lines;

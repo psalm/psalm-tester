@@ -13,13 +13,12 @@ There is no report when the command ends with a usage error (exit code 1) or can
     "suites": [
         {
             "suite": "tests/psalm/default",
-            "psalm": "7.54.0@be5d2ee281f73500b72d97fca5e6f3c6f914d28c",
+            "psalm": "7.54.0@86bca4c9fdc5282531ea1d9d13f9b2ce171e2ed8",
             "producer": "native",
             "verdict": "fail",
             "exit": 2,
             "scope": null,
             "problems": [],
-            "not_checked": [],
             "issues": [
                 {
                     "file": "tests/psalm/default/fixtures/Forbidden.php",
@@ -74,7 +73,6 @@ There is no report when the command ends with a usage error (exit code 1) or can
 | `exit` | The [exit code](../README.md#exit-codes) of this suite. The one at the top is the worst of all suites |
 | `scope` | `null` for the whole suite. For a scoped run `{"fixtures": selected, "analysed": selected and not skipped, "total": all of the suite}` |
 | `problems` | Reasons that belong to no fixture: `verdict`, `kind`, `file` (or `null`), `line` (or `null`), `message` |
-| `not_checked` | Texts: what a scoped run leaves to the whole suite |
 | `issues` | Every issue Psalm found, sorted by place. `severity` is `error` or `info`, as Psalm found it |
 | `notes` | Texts: infos outside the files of the suite |
 | `files` | The selected fixtures, then the support files, each sorted by path |
@@ -86,7 +84,6 @@ There is no report when the command ends with a usage error (exit code 1) or can
 | `marker` | An `// error:` comment expects it |
 | `unexpected` | In a fixture or support file, and no comment expects it. An `info` does not fail |
 | `outside` | In no file of the suite. An `error` fails the suite |
-| `not_checked` | A scoped run leaves it to the whole suite |
 
 Kinds of `problems`:
 
@@ -94,12 +91,11 @@ Kinds of `problems`:
 |---|---|
 | `no_evidence` | Psalm crashed, refused the config or left a report that contradicts itself, or every selected fixture is skipped |
 | `changed` | A file of the suite changed during the run |
-| `link` | A linked directory, or a link that leads nowhere, in `fixtures/` or `support/`: Psalm does not follow it |
 | `plugin_not_loaded` | The plugin under test was not loaded, or not from this project |
 | `no_control` | No fixture that runs has an expectation |
 | `policy` | A policy failed the run, such as `minTypeCoverage` |
 | `left_out_yet_analysed` | A skipped or unselected fixture was analysed |
-| `issue_outside`, `unchecked_outside` | An error, or something unchecked, in a file that is not the suite's |
+| `issue_outside`, `unchecked_outside` | An error, or something unchecked, in a file that is not the suite's or not selected, or behind a link that Psalm does not follow |
 
 A problem in the source of such a file has one of the kinds that `details` uses for it, such as `assert_type_in_string`.
 
@@ -124,7 +120,7 @@ A problem in the source of such a file has one of the kinds that `details` uses 
 | `missing_issue` | `type`, `text` (or `null`), `expected_line`: the line that has to have the error, while `line` is the line of the comment |
 | `unexpected_issue`, `unexpected_info` | `type`, `issue_message` |
 | `malformed_marker`, `placeholder_marker` | |
-| `whole_suite_marker`: a scoped run cannot check it | `type` |
+| `whole_suite_marker`: a scoped run cannot check it | |
 | `malformed_directive`, `requires_in_support` | |
 | `skipped` | |
 | `not_analysed` | |

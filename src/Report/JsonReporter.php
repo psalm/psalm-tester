@@ -52,7 +52,6 @@ final readonly class JsonReporter implements Reporter
                 'line' => $problem->line,
                 'message' => $relative($problem->message),
             ], $suite->problems),
-            'not_checked' => $suite->notChecked,
             'issues' => \array_map(static fn(ReportedIssue $reported): array => [
                 'file' => $relative($reported->issue->file),
                 'line' => $reported->issue->line,

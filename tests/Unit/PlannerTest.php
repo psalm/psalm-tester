@@ -63,8 +63,8 @@ final class PlannerTest extends TestCase
         $plan = self::plan(['A' => '<?php', 'B' => '<?php'], [], ['A']);
 
         self::assertTrue($plan->isScoped());
-        self::assertTrue($plan->excludes('/s/fixtures/B'));
-        self::assertFalse($plan->excludes('/s/fixtures/A'));
+        self::assertSame(['/s/fixtures/B' => true], $plan->unselected);
+        self::assertSame(['/s/fixtures/A'], $plan->paths());
     }
 
     public function testASelectionOfEveryFixtureIsTheWholeSuite(): void

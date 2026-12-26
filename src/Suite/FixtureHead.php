@@ -17,13 +17,9 @@ use Psalm\Tester\Requirement\Requirement;
  */
 final readonly class FixtureHead
 {
-    /** Issues that depend on code outside the analysed files, which a scoped run cannot check */
-    public const WHOLE_SUITE_ISSUE = '(?:(?:Possibly)?Unused(?:Class|Method|Property|Constructor|ReturnValue)|PossiblyUnusedParam|ClassMustBeFinal)';
-
     /**
      * @param list<Requirement> $requirements
      * @param bool $hasMarker it has an `error:` comment
-     * @param list<array{line: int, type: string}> $wholeSuiteMarkers markers of kinds WHOLE_SUITE_ISSUE lists, at the line of their comment
      * @param list<Placeholder> $placeholders the `?` of an `error: ?` comment, at the line of code it is about (0: none) with the docblock before it, and the `'?'` of an assertType() call, with the offset of the call
      * @param list<Problem> $problems what is wrong with the source, whether it is analysed or not
      */
@@ -32,7 +28,6 @@ final readonly class FixtureHead
         public string $description = '',
         public array $requirements = [],
         public bool $hasMarker = false,
-        public array $wholeSuiteMarkers = [],
         public array $placeholders = [],
         public array $problems = [],
     ) {}
@@ -43,7 +38,6 @@ final readonly class FixtureHead
         $description = [];
         $requirements = [];
         $hasMarker = false;
-        $wholeSuiteMarkers = [];
         $placeholders = [];
         $problems = [];
         $openTagLine = null;
@@ -88,12 +82,6 @@ final readonly class FixtureHead
                     }
                 } elseif ($isLine && \preg_match('~^(//|#)\s*error:(.*)$~s', $token->text, $match) === 1) {
                     $hasMarker = true;
-                    $types = (string) \preg_replace('/"[^"]*"/', '', $match[2]);
-                    \preg_match_all('/\b' . self::WHOLE_SUITE_ISSUE . '\b/', $types, $found);
-
-                    foreach ($found[0] as $type) {
-                        $wholeSuiteMarkers[] = ['line' => $token->line, 'type' => $type];
-                    }
 
                     if (\trim($match[2]) === '?') {
                         $isAlone = \trim((string) \strrchr("\n" . \substr($contents, 0, $token->pos), "\n")) === '';
@@ -158,6 +146,6 @@ final readonly class FixtureHead
 
         \usort($placeholders, static fn(array $a, array $b): int => $a['offset'] <=> $b['offset']);
 
-        return new self($title, \implode("\n", $description), $requirements, $hasMarker, $wholeSuiteMarkers, $placeholders, $problems);
+        return new self($title, \implode("\n", $description), $requirements, $hasMarker, $placeholders, $problems);
     }
 }

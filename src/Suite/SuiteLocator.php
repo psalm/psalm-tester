@@ -81,7 +81,7 @@ final readonly class SuiteLocator
             };
         }
 
-        return $filters === [] ? $selections : $this->filter($selections, $wholeSuite, $filters);
+        return $filters === [] ? $selections : self::filter($selections, $wholeSuite, $filters);
     }
 
     /**
@@ -89,7 +89,7 @@ final readonly class SuiteLocator
      * @param non-empty-list<string> $filters
      * @return non-empty-list<Selection>
      */
-    private function filter(array $selections, bool $wholeSuite, array $filters): array
+    private static function filter(array $selections, bool $wholeSuite, array $filters): array
     {
         foreach ($filters as $filter) {
             // also one that no text would get to
@@ -101,9 +101,9 @@ final readonly class SuiteLocator
         foreach ($selections as $selection) {
             $suite = $selection->suite;
             $contents = Snapshot::take($suite)->contents;
-            $found = \array_values(\array_filter($selection->fixtures, fn(string $fixture): bool => $selection->displays($fixture) && (
-                // a linked file is known by the name in the reports
-                self::isFound($filters, Files::relative(Files::relative($fixture, $suite->directory . '/fixtures'), $this->root))
+            $links = \array_flip($suite->linked);
+            $found = \array_values(\array_filter($selection->fixtures, static fn(string $fixture): bool => $selection->displays($fixture) && (
+                self::isFound($filters, Files::relative($links[$fixture] ?? $fixture, $suite->directory . '/fixtures'))
                 || self::isFound($filters, FixtureHead::parse($contents[$fixture])->title)
             )));
 

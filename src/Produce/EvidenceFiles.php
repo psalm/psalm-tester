@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace Psalm\Tester\Produce;
 
 use Psalm\Tester\Machine;
-use Psalm\Tester\Plan\ConfigCopy;
 
 /**
  * Evidence as two files, receipt.json and report.json. With PSALM_TESTER_RECORD=DIR in the environment each run leaves
@@ -38,7 +37,7 @@ final class EvidenceFiles
         return Evidence::of($receipt, Issue::listFromJson($files[1]), $receipt->exitCode);
     }
 
-    public static function record(string $suite, string $root, string $receipt, string $report, ?ConfigCopy $config = null): void
+    public static function record(string $suite, string $root, string $receipt, string $report): void
     {
         $target = Machine::variable('PSALM_TESTER_RECORD');
 
@@ -50,7 +49,6 @@ final class EvidenceFiles
         @\mkdir($directory, 0777, true);
 
         foreach (['receipt.json' => $receipt, 'report.json' => $report] as $name => $json) {
-            $json = $config === null ? $json : \str_replace(self::encode($config->path), self::encode($config->source), $json);
             \file_put_contents($directory . '/' . $name, \str_replace([self::encode($suite), $suite, self::encode($root), $root], [self::SUITE, self::SUITE, self::ROOT, self::ROOT], $json));
         }
     }

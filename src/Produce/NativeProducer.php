@@ -32,16 +32,17 @@ final readonly class NativeProducer implements Producer
         $started = \microtime(true);
 
         $process = null;
-        $copy = null;
+        $config = $plan->suite->config->path;
+        $copy = $plan->skipped === [] || $plan->isScoped() ? null : ConfigCopy::pathBeside($config);
 
         try {
             $process = new ChildProcess($this->cancellation);
 
-            if ($plan->excludesFiles()) {
-                $copy = ConfigCopy::pathBeside($plan->suite->config->path);
+            if ($copy !== null && @\file_put_contents($copy, ConfigCopy::contents((string) @\file_get_contents($config), \array_keys($plan->skipped))) === false) {
+                throw new \RuntimeException(\sprintf('Failed to write %s, a copy of psalm.xml without the skipped fixtures.', $copy));
             }
 
-            return $this->run($plan, $copy === null ? null : ConfigCopy::write($plan, $copy, $this->root), $process, $started);
+            return $this->run($plan, $copy ?? $config, $process, $started);
         } catch (\RuntimeException|ProcessException $e) {
             return Evidence::missing($e->getMessage(), \microtime(true) - $started);
         } finally {
@@ -60,14 +61,14 @@ final readonly class NativeProducer implements Producer
      * @throws \RuntimeException
      * @throws ProcessException
      */
-    private function run(RunPlan $plan, ?ConfigCopy $config, ChildProcess $process, float $started): Evidence
+    private function run(RunPlan $plan, string $config, ChildProcess $process, float $started): Evidence
     {
         $receipt = $process->directory . '/receipt.json';
         $report = $process->directory . '/report.json';
         [$exitCode, $output, $error] = $process->run(
             $this->psalm->command([
                 '-c',
-                $config->path ?? $plan->suite->config->path,
+                $config,
                 '--root=' . $this->root,
                 '--test',
                 '--test-receipt=' . $receipt,
@@ -77,23 +78,26 @@ final readonly class NativeProducer implements Producer
                 '--no-progress',
                 '--threads=' . $plan->threads,
                 ...($plan->cacheDirectory === null ? ['--no-cache'] : []),
+                ...$plan->paths(),
             ]),
             $this->root,
             ['XDG_CACHE_HOME' => $plan->cacheDirectory ?? $process->directory],
         );
         $seconds = \microtime(true) - $started;
-        $output = self::keepCrashReports(\trim($error . "\n" . $output), $process->directory);
+        // to a reader a copy is psalm.xml
+        $original = static fn(string $text): string => \str_replace(\basename($config), 'psalm.xml', $text);
+        $output = $original(self::keepCrashReports(\trim($error . "\n" . $output), $process->directory));
 
         // written last: a run that did not end as it should leaves none
         if (!\is_file($receipt)) {
-            return Evidence::missing(\sprintf("Psalm ended with exit code %d and left no receipt.\n%s", $exitCode, self::excerpt($config === null ? $output : $config->relocateText($output))), $seconds);
+            return Evidence::missing(\sprintf("Psalm ended with exit code %d and left no receipt.\n%s", $exitCode, self::excerpt($output)), $seconds);
         }
 
-        $receipt = (string) \file_get_contents($receipt);
-        $report = (string) @\file_get_contents($report);
-        EvidenceFiles::record($plan->suite->directory, $this->root, $receipt, $report, $config);
+        $receipt = $original((string) \file_get_contents($receipt));
+        $report = $original((string) @\file_get_contents($report));
+        EvidenceFiles::record($plan->suite->directory, $this->root, $receipt, $report);
 
-        return Evidence::of(Receipt::fromJson($receipt, $config), Issue::listFromJson($report, $config), $exitCode, $seconds);
+        return Evidence::of(Receipt::fromJson($receipt), Issue::listFromJson($report), $exitCode, $seconds);
     }
 
     /**

@@ -141,7 +141,7 @@ final class BlesserTest extends TestCase
         $suite = new Suite('/s', new SuiteConfig('/s/psalm.xml', ''), [self::FILE], []);
         $plan = new RunPlan(Selection::whole($suite), new Snapshot([self::FILE => $contents], ''), [self::FILE => $head], [self::FILE]);
         $receipt = new Receipt('7.54.0@1', 0, [], [], $calls === [] ? [] : [self::FILE => $calls], [], null);
-        $blessing = Blesser::bless(new SuiteResult($plan, $receipt, 'native', [$file], [], [], $issues), $file);
+        $blessing = Blesser::bless(new SuiteResult($plan, $receipt, 'native', [$file], [], $issues), $file);
 
         return [Edit::apply($blessing->edits, $contents), $blessing->problems];
     }

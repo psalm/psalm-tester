@@ -87,11 +87,11 @@ final readonly class SuiteConfig
 
     /**
      * The XML file with its XIncludes expanded as Psalm expands them: warnings (an include with a fallback)
-     * pass, errors do not. Included elements get no xml:base unless $baseFix.
+     * pass, errors do not.
      *
      * @throws \RuntimeException why there is no document, to follow the file's name: "does not load"
      */
-    public static function expand(string $path, bool $baseFix = false): \DOMDocument
+    public static function expand(string $path): \DOMDocument
     {
         $document = new \DOMDocument();
         $internalErrors = \libxml_use_internal_errors(true);
@@ -103,7 +103,7 @@ final readonly class SuiteConfig
             }
 
             if ($document->getElementsByTagNameNS(self::XINCLUDE, 'include')->length > 0) {
-                $document->xinclude(\LIBXML_NOWARNING | \LIBXML_NONET | ($baseFix ? 0 : self::NO_BASE_FIX));
+                $document->xinclude(\LIBXML_NOWARNING | \LIBXML_NONET | self::NO_BASE_FIX);
 
                 foreach (\libxml_get_errors() as $error) {
                     if ($error->level >= \LIBXML_ERR_ERROR) {

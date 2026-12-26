@@ -96,6 +96,13 @@ final class SuiteLocatorTest extends TestCase
         [$selection] = $locator->locate(['tests/psalm/a/../b/fixtures/Linked.inc']);
         self::assertSame([$root . '/tests/psalm/b', [$root . '/other/fixtures/One.php']], [$selection->suite->directory, $selection->fixtures]);
 
+        \symlink($root . '/other/fixtures/One.php', $root . '/tests/psalm/a/fixtures/Sub/Linked.php');
+
+        foreach ([[['tests/psalm/a/fixtures/Sub'], []], [['tests/psalm/a'], ['^Sub/']]] as [$paths, $filters]) {
+            [$selection] = $locator->locate($paths, false, $filters);
+            self::assertSame(['/other/fixtures/One.php', '/tests/psalm/a/fixtures/Sub/Three.PHP', '/tests/psalm/a/fixtures/Sub/Two.php'], \array_map(static fn(string $file): string => \substr($file, \strlen($root)), $selection->fixtures));
+        }
+
         [$selection] = $locator->locate(['linked-suite/fixtures/One.php']);
         self::assertSame([$root . '/tests/psalm/a', [$root . '/tests/psalm/a/fixtures/One.php']], [$selection->suite->directory, $selection->fixtures]);
     }

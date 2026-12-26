@@ -171,22 +171,35 @@ final class VerifierTest extends TestCase
         yield 'a fixture left out' => [[], [], 0, self::B, true];
     }
 
-    /** R4 */
-    public function testAnUncheckedTestInAnotherFileIsUnchecked(): void
+    /**
+     * R4 and R5, whatever part of the suite runs.
+     *
+     * @param ?list<string> $scope
+     */
+    #[TestWith([null])]
+    #[TestWith([[self::A]])]
+    public function testWhatIsNotAboutAFixtureCounts(?array $scope): void
     {
-        $evidence = Evidence::of(self::receipt(255), [self::issue(Issue::UNCHECKED, '/s/Extra.php')], 255);
+        $plan = self::plan(scope: $scope);
+        $analyzed = $plan->fixtures;
 
-        self::assertSame(Verdict::Unchecked, self::verify(self::plan(), $evidence)->verdict);
-        self::assertSame(['1 issue outside the selected fixtures (UncheckedTest 1)'], self::verify(self::plan(scope: [self::A]), $evidence)->notChecked);
+        self::assertSame(Verdict::Unchecked, self::verify($plan, Evidence::of(self::receipt(255, analyzed: $analyzed), [self::issue(Issue::UNCHECKED, '/s/Extra.php')], 255))->verdict);
+        self::assertSame(Verdict::Fail, self::verify($plan, Evidence::of(self::receipt(2, analyzed: $analyzed, policy: 'Type coverage 1%'), [], 2))->verdict);
     }
 
-    /** R5 */
-    public function testAFailedPolicyIsNotCheckedInAScopedRun(): void
+    /**
+     * R4: Psalm says so of a file that a selected fixture uses.
+     *
+     * @param array<string, array{reason: string, line: int}> $skipped
+     */
+    #[TestWith([[]])]
+    #[TestWith([[self::B => ['reason' => 'no B', 'line' => 2]]])]
+    public function testAnUncheckedTestInAFixtureLeftOutOfAScopedRunCounts(array $skipped): void
     {
-        $evidence = Evidence::of(self::receipt(2, policy: 'Type coverage 1%'), [], 2);
+        $plan = self::plan(skipped: $skipped, scope: $skipped === [] ? [self::A] : [self::A, self::B], fixtures: [self::A, self::B, '/s/fixtures/C.php']);
+        $result = self::verify($plan, Evidence::of(self::receipt(255, analyzed: $plan->fixtures), [self::issue(Issue::UNCHECKED, self::B, 0)], 255));
 
-        self::assertSame(Verdict::Fail, self::verify(self::plan(), $evidence)->verdict);
-        self::assertSame(['Type coverage 1%'], self::verify(self::plan(scope: [self::A]), Evidence::of(self::receipt(2, analyzed: [self::A], policy: 'Type coverage 1%'), [], 2))->notChecked);
+        self::assertSame(['unchecked_outside'], \array_column($result->problems, 'kind'));
     }
 
     /** R6 */
@@ -231,10 +244,11 @@ final class VerifierTest extends TestCase
      * @param array<string, array{reason: string, line: int}> $skipped
      * @param ?list<string> $scope
      * @param array<string, FixtureHead> $heads
+     * @param list<string> $fixtures
      */
-    private static function plan(array $skipped = [], ?array $scope = null, array $heads = [], ?string $control = null): RunPlan
+    private static function plan(array $skipped = [], ?array $scope = null, array $heads = [], ?string $control = null, array $fixtures = [self::A, self::B]): RunPlan
     {
-        $suite = new Suite('/s', new SuiteConfig('/s/psalm.xml', ''), [self::A, self::B], []);
+        $suite = new Suite('/s', new SuiteConfig('/s/psalm.xml', ''), $fixtures, []);
         $selection = $scope === null ? Selection::whole($suite) : Selection::scoped($suite, $scope);
 
         return new RunPlan(

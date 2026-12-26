@@ -294,7 +294,30 @@ final class RunTest extends TestCase
 
         [$exitCode, $output] = $this->psalmTester(['run', '--no-cache', $suite . '/fixtures/A.php']);
         self::assertSame(0, $exitCode, $output);
-        self::assertStringContainsString('not checked in a scoped run: Type coverage ', $output);
+        self::assertStringNotContainsString('Type coverage', $output);
+    }
+
+    /**
+     * Psalm knows a linked fixture by the file that the link leads to, and says which other links it did not follow.
+     */
+    public function testLinks(): void
+    {
+        $suite = $this->suite(['fixtures/links/A.php' => "<?php\n", 'shared/B.php' => "<?php\n\$_ = example_forbidden();\n"]);
+        \symlink($suite . '/shared/B.php', $suite . '/fixtures/links/B.php');
+
+        [$exitCode, $output] = $this->psalmTester(['run', '--no-cache', $suite . '/fixtures/links']);
+
+        self::assertSame(2, $exitCode, $output);
+        self::assertStringContainsString('scoped: 2 of 5 fixtures', $output);
+        self::assertStringContainsString($suite . '/shared/B.php:2', $output);
+
+        \unlink($suite . '/fixtures/links/B.php');
+        \symlink($suite . '/shared', $suite . '/fixtures/directory');
+
+        [$exitCode, $output] = $this->psalmTester(['run', '--no-cache', $suite]);
+
+        self::assertSame(255, $exitCode, $output);
+        self::assertStringContainsString($suite . '/fixtures/directory:1: UncheckedTest: Psalm did not analyze ', $output);
     }
 
     public function testAFilterRunsWhatItFindsInEachSuite(): void
@@ -383,15 +406,15 @@ final class RunTest extends TestCase
     #[TestWith([\SIGTERM, 4, '/nonexistent'])]
     public function testAnInterruptedRunLeavesNothingBehind(int $signal, int $jobs, ?string $path = null): void
     {
-        // scoped runs write a copy of psalm.xml; with one job the second suite never starts
-        $files = ['psalm.xml' => SuiteCases::config('', 'autoloader="slow.php"'), 'slow.php' => '<?php sleep(30);'];
+        // a run with a skip writes a copy of psalm.xml; with one job the second suite never starts
+        $files = ['fixtures/Skipped.php' => "<?php\n// psalm-tester: requires php <8\n", 'psalm.xml' => SuiteCases::config('', 'autoloader="slow.php"'), 'slow.php' => '<?php sleep(30);'];
         $suites = [$this->suite($files, 'a'), $this->suite($files, 'b')];
         // they run in the order of their paths
         \sort($suites);
         $isStarted = static fn(string $suite): bool => \glob($suite . '/.psalm-tester-*') !== [];
         $temporary = $this->directory();
         $process = \proc_open(
-            [\PHP_BINARY, self::ROOT . '/bin/psalm-tester', 'run', '--no-cache', '--jobs=' . $jobs, ...\array_map(static fn(string $suite): string => $suite . '/fixtures/Answer.php', $suites)],
+            [\PHP_BINARY, self::ROOT . '/bin/psalm-tester', 'run', '--no-cache', '--jobs=' . $jobs, ...$suites],
             [['file', '/dev/null', 'r'], ['file', '/dev/null', 'w'], ['file', '/dev/null', 'w']],
             $pipes,
             self::ROOT,
@@ -449,7 +472,7 @@ final class RunTest extends TestCase
     {
         $directory = $this->directory();
         self::write($directory, ['crash-mine.txt' => 'mine']);
-        self::write($directory . '/psalm', ['src/Psalm/Internal/Testing/TestRun.php' => "'plugin_files'", 'psalm' => "#!/usr/bin/env php\n<?php if (in_array('--version', \$argv)) { exit('Psalm 7.54.0'); } echo 'See $directory/crash-mine.txt'; exit(9);"]);
+        self::write($directory . '/psalm', ['src/Psalm/Internal/Testing/TestRun.php' => "'selection'", 'psalm' => "#!/usr/bin/env php\n<?php if (in_array('--version', \$argv)) { exit('Psalm 7.54.0'); } echo 'See $directory/crash-mine.txt'; exit(9);"]);
 
         [$exitCode, $output] = $this->psalmTester(['run', '--no-cache', '--psalm=' . $directory . '/psalm/psalm', $this->suite()]);
 

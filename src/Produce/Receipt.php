@@ -4,8 +4,6 @@ declare(strict_types=1);
 
 namespace Psalm\Tester\Produce;
 
-use Psalm\Tester\Plan\ConfigCopy;
-
 /**
  * Version 1 of the receipt of `psalm --test --test-receipt`: what Psalm found, before the expectations are applied.
  *
@@ -36,7 +34,7 @@ final readonly class Receipt
      *
      * @throws \UnexpectedValueException
      */
-    public static function fromJson(string $json, ?ConfigCopy $config = null): self
+    public static function fromJson(string $json): self
     {
         /** @var mixed $data */
         $data = \json_decode($json, true);
@@ -75,7 +73,7 @@ final readonly class Receipt
         }
 
         try {
-            $issues = \array_map(static fn(mixed $row): Issue => Issue::fromReport($row, $config), $issues);
+            $issues = \array_map(Issue::fromReport(...), $issues);
         } catch (\UnexpectedValueException $e) {
             throw self::unreadable($e->getMessage());
         }

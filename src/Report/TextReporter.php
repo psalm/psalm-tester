@@ -166,7 +166,7 @@ final readonly class TextReporter implements Reporter
 
     private function suites(RunResult $result): string
     {
-        $isPassed = static fn(SuiteResult $suite): bool => $suite->verdict === Verdict::Pass && $suite->notChecked === [];
+        $isPassed = static fn(SuiteResult $suite): bool => $suite->verdict === Verdict::Pass;
         $passed = \count(\array_filter($result->suites, $isPassed));
         $areCollapsed = !$this->isVerbose && $result->verdict() !== Verdict::Pass && $passed > self::PASSED_SUITES;
         $names = \array_map(static fn(SuiteResult $suite): string => Files::relative($suite->plan->suite->directory, $result->root), $result->suites);
@@ -184,10 +184,6 @@ final readonly class TextReporter implements Reporter
 
             foreach ($reasons as $reason => $count) {
                 $out .= \sprintf("  %d skipped: %s\n", $count, $reason);
-            }
-
-            foreach ($suite->notChecked as $what) {
-                $out .= '  not checked in a scoped run: ' . $what . "\n";
             }
 
             $hidden = \count(\array_filter($suite->files, static fn(FileResult $file): bool => $file->verdict->exitCode() !== 0 && !$suite->displays($file)));

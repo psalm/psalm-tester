@@ -52,8 +52,8 @@ final class RunCommand extends Command
             ->addOption('psalm', null, InputOption::VALUE_REQUIRED, 'The Psalm to run (default: vendor/bin/psalm)')
             ->addOption('plugin', null, InputOption::VALUE_REQUIRED, 'The class of the plugin under test (default: extra.psalm.pluginClass of composer.json)')
             ->setHelp(<<<'TXT'
-                A path inside fixtures/ or a <info>--filter</info> makes a scoped run: Psalm analyses only these fixtures and support/, and what
-                needs the whole suite is listed as not checked.
+                A path inside fixtures/ or a <info>--filter</info> makes a scoped run: Psalm leaves the other fixtures out, and does not
+                look for what needs the whole suite, such as unused classes.
 
                 A suite that takes Psalm 3 seconds or more has a scan cache. The first run after a change of a file is cold, the second
                 one fills the cache, and later ones use it. <info>--no-cache</info> always runs cold.

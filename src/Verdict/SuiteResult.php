@@ -15,7 +15,6 @@ final readonly class SuiteResult
      * @param ?Receipt $receipt null when the run left no evidence
      * @param list<FileResult> $files fixtures, then support files, both sorted; without those a scoped run leaves out
      * @param list<Finding> $problems of the run as a whole
-     * @param list<string> $notChecked what a scoped run leaves to the whole suite
      * @param list<ReportedIssue> $issues every issue Psalm found, sorted
      */
     public function __construct(
@@ -24,7 +23,6 @@ final readonly class SuiteResult
         public string $producer,
         public array $files,
         public array $problems,
-        public array $notChecked = [],
         public array $issues = [],
         public float $seconds = 0.0,
     ) {

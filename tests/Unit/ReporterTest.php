@@ -135,7 +135,6 @@ final class ReporterTest extends TestCase
             [self::suite(
                 'a',
                 ['<?php' => [new Finding('unexpected_info', null, 'info: A: b', 1, 1)], '<?php ' => [new Finding('skipped', Verdict::Skipped, 'requires x', 2)], '<?php  ' => []],
-                notChecked: ['2 issues'],
                 scope: ['0', '1'],
             )],
             <<<'TXT'
@@ -143,7 +142,6 @@ final class ReporterTest extends TestCase
 
                 a  1 passed, 1 skipped  0.3 s
                   1 skipped: requires x
-                  not checked in a scoped run: 2 issues
 
                 OK (scoped): 1 passed, 1 skipped. 1 fixture was not analysed: run `vendor/bin/psalm-tester run a` before pushing.
                 Exit code 0.
@@ -246,7 +244,6 @@ final class ReporterTest extends TestCase
                 'exit' => 2,
                 'scope' => null,
                 'problems' => [['verdict' => 'fail', 'kind' => 'issue_outside', 'file' => 'src/A.php', 'line' => 7, 'message' => 'A: b']],
-                'not_checked' => [],
                 'issues' => [],
                 'notes' => [],
                 'files' => [[
@@ -276,10 +273,9 @@ final class ReporterTest extends TestCase
     /**
      * @param non-empty-array<string, list<Finding>> $fixtures contents => findings; named by their number
      * @param list<Finding> $problems
-     * @param list<string> $notChecked
      * @param ?list<string> $scope
      */
-    private static function suite(string $name, array $fixtures, array $problems = [], array $notChecked = [], ?array $scope = null): SuiteResult
+    private static function suite(string $name, array $fixtures, array $problems = [], ?array $scope = null): SuiteResult
     {
         $directory = '/p/' . $name;
         $paths = \array_map(static fn(int $i): string => $directory . '/fixtures/' . $i . '.php', \range(0, \count($fixtures) - 1));
@@ -300,6 +296,6 @@ final class ReporterTest extends TestCase
 
         $plan = new RunPlan($selection, new Snapshot(\array_combine($paths, \array_keys($fixtures)), ''), [], $selection->fixtures, $skipped, \array_fill_keys(\array_diff($paths, $selection->fixtures), true));
 
-        return new SuiteResult($plan, new Receipt('7.54.0@1', 0, [], [], [], [], null), 'native', $files, $problems, $notChecked, seconds: 0.31);
+        return new SuiteResult($plan, new Receipt('7.54.0@1', 0, [], [], [], [], null), 'native', $files, $problems, seconds: 0.31);
     }
 }

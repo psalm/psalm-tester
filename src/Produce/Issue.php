@@ -4,8 +4,6 @@ declare(strict_types=1);
 
 namespace Psalm\Tester\Produce;
 
-use Psalm\Tester\Plan\ConfigCopy;
-
 /**
  * An issue as Psalm's JSON report gives it.
  */
@@ -32,10 +30,9 @@ final readonly class Issue
     ) {}
 
     /**
-     * @param ?ConfigCopy $config the config of the run, when it was a copy: its issues are about psalm.xml
      * @throws \UnexpectedValueException
      */
-    public static function fromReport(mixed $row, ?ConfigCopy $config = null): self
+    public static function fromReport(mixed $row): self
     {
         if (!\is_array($row)) {
             throw new \UnexpectedValueException('an issue is not an object');
@@ -50,11 +47,6 @@ final readonly class Issue
             throw new \UnexpectedValueException('an issue lacks a field, or has one of another kind: ' . \substr((string) \json_encode($row), 0, 500));
         }
 
-        if ($config !== null) {
-            [$file, $line] = $config->locate($file, $line);
-            $message = $config->relocateText($message);
-        }
-
         return new self($severity === 'error', $type, $message, $file, $line, $column, $from, $to);
     }
 
@@ -62,7 +54,7 @@ final readonly class Issue
      * @return list<self>
      * @throws \UnexpectedValueException when $json is not Psalm's JSON report
      */
-    public static function listFromJson(string $json, ?ConfigCopy $config = null): array
+    public static function listFromJson(string $json): array
     {
         /** @var mixed $rows */
         $rows = \json_decode($json, true);
@@ -72,7 +64,7 @@ final readonly class Issue
         }
 
         try {
-            return \array_map(static fn(mixed $row): self => self::fromReport($row, $config), $rows);
+            return \array_map(self::fromReport(...), $rows);
         } catch (\UnexpectedValueException $e) {
             throw new \UnexpectedValueException('Psalm\'s report cannot be read: ' . $e->getMessage(), previous: $e);
         }

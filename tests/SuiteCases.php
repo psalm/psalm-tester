@@ -237,12 +237,18 @@ final class SuiteCases
 
         yield 'a skip in a config with an include' => new SuiteCase(
             [
-                'psalm.xml' => (string) \preg_replace('~<projectFiles>.*</projectFiles>~s', '<xi:include xmlns:xi="http://www.w3.org/2001/XInclude" href="project.xml"/>', self::config()),
-                'project.xml' => '<projectFiles xmlns="https://getpsalm.org/schema/config"><directory name="fixtures"/><directory name="support"/></projectFiles>',
+                'psalm.xml' => (string) \preg_replace('~<plugins>.*</plugins>~s', '<xi:include xmlns:xi="http://www.w3.org/2001/XInclude" href="shared/plugins.xml"/>', self::config()),
+                'shared/plugins.xml' => '<plugins xmlns="https://getpsalm.org/schema/config"><pluginClass class="Psalm\Tester\Tests\Plugin\Plugin"/></plugins>',
                 'fixtures/A.php' => "<?php\n" . $requires . "\$_ = example_forbidden();\n",
             ],
             0,
             ['skipped fixtures/A.php: skipped@2'],
+        );
+
+        yield 'a skip in a config that names the fixture' => new SuiteCase(
+            ['psalm.xml' => self::config('<file name="fixtures/A.php"/>'), 'fixtures/A.php' => "<?php\n" . $requires . "\$_ = example_forbidden();\n"],
+            2,
+            ['fail: left_out_yet_analysed', 'skipped fixtures/A.php: skipped@2'],
         );
 
         yield 'a skipped fixture with a near miss' => new SuiteCase(
@@ -312,8 +318,8 @@ final class SuiteCases
 
         yield 'a fixture that includes one left out' => new SuiteCase(
             ['fixtures/A.php' => "<?php\nrequire_once __DIR__ . '/Answer.php';\n"],
-            0,
-            [],
+            255,
+            ['unchecked: unchecked_outside'],
             ['fixtures/A.php'],
         );
 
@@ -331,7 +337,7 @@ final class SuiteCases
         yield 'a fixture that is not in the project' => new SuiteCase(
             $strict,
             255,
-            ['unchecked fixtures/Answer.php: not_analysed, assert_type_not_analysed@9'],
+            self::unproved(only: 'fixtures/Answer.php'),
             ['fixtures/Answer.php'],
         );
 
@@ -341,9 +347,23 @@ final class SuiteCases
                 'Other.php' => "<?php\nfunction of_other(): int { return 1; }\n",
                 'fixtures/A.php' => self::USE . "assertType('int', of_other());\n",
             ],
-            2,
-            ['fail fixtures/A.php: assert_type@3, unexpected_issue@3'],
+            0,
+            [],
             ['fixtures/A.php'],
+        );
+
+        yield 'an error in another project file, one fixture selected' => new SuiteCase(
+            ['psalm.xml' => self::config('<file name="Extra.php"/>'), 'Extra.php' => "<?php\n\$_ = example_forbidden();\n"],
+            2,
+            ['fail: issue_outside'],
+            ['fixtures/Answer.php'],
+        );
+
+        yield 'a selected fixture that is skipped' => new SuiteCase(
+            ['fixtures/Nested/A.php' => "<?php\n// psalm-tester: requires acme/not-installed ^1.0\n\$_ = example_forbidden();\n"],
+            0,
+            ['skipped fixtures/Nested/A.php: skipped@2'],
+            ['fixtures/Nested'],
         );
 
         yield 'issues that need the whole suite' => new SuiteCase(
@@ -352,7 +372,7 @@ final class SuiteCases
                 'fixtures/Open.php' => "<?php\nclass Open {}\n",
             ],
             0,
-            ['not checked: 1 issue outside the selected fixtures (UnusedIssueHandlerSuppression 1)', 'not checked: 1 issue of a kind that needs the whole suite (ClassMustBeFinal 1)'],
+            [],
             ['fixtures/Open.php'],
         );
 
@@ -362,6 +382,8 @@ final class SuiteCases
             ['unchecked fixtures/Open.php: whole_suite_marker@2, whole_suite_marker@3'],
             ['fixtures/Open.php'],
         );
+
+        yield 'a trait two classes use, selected' => new SuiteCase(['fixtures/A.php' => self::traitOf('int')], 255, ['unchecked fixtures/A.php: whole_suite_marker@3'], ['fixtures/A.php']);
 
         yield 'the whole suite, one fixture shown' => new SuiteCase($broken, 255, [
             'unchecked fixtures/Dead.php: assert_type_not_analysed@4',
@@ -392,13 +414,13 @@ final class SuiteCases
     /**
      * @return list<string>
      */
-    private static function unproved(string $fixture = ''): array
+    private static function unproved(string $fixture = '', ?string $only = null): array
     {
         return [
             'unchecked: no_evidence',
             ...\array_map(
                 static fn(string $file): string => 'unchecked ' . $file . ': nothing_proved',
-                [...($fixture === '' ? [] : ['fixtures/' . $fixture]), 'fixtures/Answer.php', 'fixtures/Forbidden.php', 'fixtures/Nested/Scope.php', 'support/functions.php'],
+                $only !== null ? [$only, 'support/functions.php'] : [...($fixture === '' ? [] : ['fixtures/' . $fixture]), 'fixtures/Answer.php', 'fixtures/Forbidden.php', 'fixtures/Nested/Scope.php', 'support/functions.php'],
             ),
         ];
     }

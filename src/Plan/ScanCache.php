@@ -16,7 +16,7 @@ use Symfony\Component\Filesystem\Path;
  *
  * What a plugin adds while Psalm scans is in that cache, and Psalm does not know every file it came from. So a directory
  * is only used again in the same world: the same Psalm and PHP, installed packages, files of the project, config with
- * what it names, and selection of fixtures. When the tester cannot look at all of that, the run is cold.
+ * what it names. When the tester cannot look at all of that, the run is cold.
  * Each suite has its own directories, so that suites that run beside each other share nothing a plugin writes there.
  *
  * Filling a cache makes a run slower, by more than a small suite can ever win back: a suite has a cache only when its
@@ -28,7 +28,7 @@ final class ScanCache
     /** A cold run of Psalm that a cache can shorten noticeably. The README names it */
     private const WORTH_SECONDS = 3;
 
-    /** Directories kept per suite, of 50 MB and more each: the last worlds and selections */
+    /** Directories kept per suite, of 50 MB and more each: the last worlds */
     private const KEPT = 2;
 
     /** An older directory that no run can still be using */
@@ -37,8 +37,8 @@ final class ScanCache
     /** The mark of a world that a run was in */
     private const SEEN = '.seen';
 
-    /** The seconds that Psalm took for a suite or a selection in the last cold run */
-    private const COLD = '.cold';
+    /** The seconds that Psalm took for the whole suite in the last cold run */
+    private const COLD = '/suite.cold';
 
     /** A suite that is gone, or that nobody runs */
     private const FORGOTTEN_SECONDS = 30 * 24 * 3600;
@@ -81,14 +81,14 @@ final class ScanCache
             return null;
         }
 
-        $seconds = @\file_get_contents($this->selection($plan) . self::COLD);
+        $seconds = @\file_get_contents($this->suite($plan) . self::COLD);
 
         if ($seconds !== false && (float) $seconds < self::WORTH_SECONDS) {
             return null;
         }
 
         try {
-            $directory = $this->selection($plan) . '-' . $this->key($plan);
+            $directory = $this->suite($plan) . '/' . $this->key($plan);
         } catch (\UnexpectedValueException $e) {
             $this->notes[\sprintf('Without a scan cache: %s.', $e->getMessage())] = true;
 
@@ -119,12 +119,12 @@ final class ScanCache
     }
 
     /**
-     * Notes how long Psalm took, when it ran cold.
+     * Notes how long Psalm took for a whole suite, when it ran cold.
      */
     public function measured(RunPlan $plan, float $seconds): void
     {
-        if ($plan->cacheDirectory === null) {
-            $file = $this->selection($plan) . self::COLD;
+        if ($plan->cacheDirectory === null && !$plan->isScoped()) {
+            $file = $this->suite($plan) . self::COLD;
             @\mkdir(\dirname($file), 0777, true);
             @\file_put_contents($file, \sprintf('%.1F', $seconds));
         }
@@ -141,7 +141,7 @@ final class ScanCache
 
         foreach ($this->used as $directory => $plan) {
             try {
-                $isSameWorld = $directory === $this->selection($plan) . '-' . $this->key($plan);
+                $isSameWorld = $directory === $this->suite($plan) . '/' . $this->key($plan);
             } catch (\UnexpectedValueException) {
                 $isSameWorld = false;
             }
@@ -158,7 +158,7 @@ final class ScanCache
                 }
             }
 
-            foreach (self::ages(\glob($suite . '/*' . self::SEEN)) + self::ages(\glob($suite . '/*' . self::COLD)) as $mark => $age) {
+            foreach (self::ages(\glob($suite . '/*' . self::SEEN)) as $mark => $age) {
                 if ($age > self::FORGOTTEN_SECONDS) {
                     @\unlink($mark);
                 }
@@ -177,11 +177,11 @@ final class ScanCache
     }
 
     /**
-     * The start of the paths that belong to a selection of fixtures of a suite.
+     * What belongs to a suite, whichever of its fixtures run: Psalm uses one cache for all of them too.
      */
-    private function selection(RunPlan $plan): string
+    private function suite(RunPlan $plan): string
     {
-        return $this->base . '/' . \hash('xxh128', $plan->suite->directory) . '/' . \hash('xxh3', \implode("\0", $plan->excludesFiles() ? $plan->fixtures : []));
+        return $this->base . '/' . \hash('xxh128', $plan->suite->directory);
     }
 
     /**

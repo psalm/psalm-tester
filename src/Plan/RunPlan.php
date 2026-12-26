@@ -55,18 +55,12 @@ final readonly class RunPlan
     }
 
     /**
-     * Whether Psalm has to read another config than the suite's psalm.xml to leave files out.
+     * What `psalm --test` is asked to check, none for the whole suite.
+     *
+     * @return list<string>
      */
-    public function excludesFiles(): bool
+    public function paths(): array
     {
-        return $this->skipped !== [] || $this->unselected !== [];
-    }
-
-    /**
-     * Whether $file is a fixture that this run leaves out on purpose.
-     */
-    public function excludes(string $file): bool
-    {
-        return isset($this->skipped[$file]) || isset($this->unselected[$file]);
+        return $this->skipped === [] || !$this->isScoped() ? $this->selection->scope ?? [] : $this->fixtures;
     }
 }

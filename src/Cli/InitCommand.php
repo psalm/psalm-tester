@@ -220,7 +220,7 @@ final class InitCommand extends Command
     {
         $contents = (string) @\file_get_contents($this->directory . '/.gitignore');
 
-        // a run that leaves fixtures out has such a copy of psalm.xml beside it
+        // a run that skips fixtures has such a copy of psalm.xml beside it
         if (!\in_array(self::IGNORED, \array_map('trim', \explode("\n", $contents)), true)) {
             $this->write($output, '.gitignore', $contents . ($contents === '' || \str_ends_with($contents, "\n") ? '' : "\n") . self::IGNORED . "\n");
         }

@@ -19,12 +19,12 @@ use Psalm\Tester\Suite\FixtureHead;
  * R1  a file of the suite changed during the run: unchecked
  * R2  a file left out was analysed: fail
  * R3  a file: unchecked with an UncheckedTest or without its end, fail with an error, else pass
- * R4  an error in another file: fail, or unchecked for an UncheckedTest; not checked in a scoped run
- * R5  a policy failed the run: fail; not checked in a scoped run
+ * R4  an error in another file: fail, or unchecked for an UncheckedTest
+ * R5  a policy failed the run: fail
  * R6  the plugin under test was not loaded from the project: unchecked
  * R7  no fixture has an expectation: unchecked
  * R8  something in the source that Psalm would overlook (FixtureHead::$problems): fail
- * R9  a scoped run and a kind of issue that needs the whole suite: a marker is unchecked, an issue is not checked
+ * R9  an expectation that needs the whole suite in a scoped run: unchecked
  * R10 the verdicts and Psalm's exit code differ: part of R0, for every run
  *
  * @psalm-import-type Problem from FixtureHead
@@ -41,10 +41,6 @@ final class Verifier
 
         foreach ($drift as $change) {
             $problems[] = self::unchecked('changed', $change . ' during the run, so the result is not about these files.');
-        }
-
-        foreach (\array_filter($plan->suite->links, $plan->selection->selects(...)) as $link) {
-            $problems[] = new Finding('link', Verdict::Unchecked, 'Psalm does not follow this link, so nothing it leads to was checked: link the files one by one, or copy them.', data: ['file' => $link]);
         }
 
         $receipt = $evidence->receipt;
@@ -66,14 +62,8 @@ final class Verifier
             $problems[] = self::unchecked('no_control', 'No fixture that runs here has an `// error:` comment or an assertType() call, so the suite would also pass if the plugin did nothing.');
         }
 
-        $notChecked = [];
-
         if ($receipt->failedPolicy !== null) {
-            if ($plan->isScoped()) {
-                $notChecked[] = $receipt->failedPolicy;
-            } else {
-                $problems[] = new Finding('policy', Verdict::Fail, $receipt->failedPolicy);
-            }
+            $problems[] = new Finding('policy', Verdict::Fail, $receipt->failedPolicy);
         }
 
         foreach ($outside as $file => $sourceProblems) {
@@ -82,17 +72,12 @@ final class Verifier
             }
         }
 
-        [$byFile, $outsideIssues, $issues, $left] = self::route($plan, $evidenceParts);
+        [$byFile, $outsideIssues, $issues] = self::route($plan, $evidenceParts);
         $analyzed = \array_fill_keys($receipt->analyzed, true);
         $touched = $analyzed + $receipt->calls + \array_fill_keys(\array_column($receipt->issues, 'file'), true);
 
         foreach (\array_keys(\array_intersect_key($plan->skipped + $plan->unselected, $touched)) as $file) {
-            // Psalm cannot ignore a linked file, and more files than selected do no harm
-            if (isset($plan->unselected[$file]) && !\str_starts_with($file, $plan->suite->directory . '/')) {
-                continue;
-            }
-
-            $problems[] = new Finding('left_out_yet_analysed', Verdict::Fail, 'This file was left out of the run, yet Psalm analysed it.', data: ['file' => $file]);
+            $problems[] = new Finding('left_out_yet_analysed', Verdict::Fail, 'This file was left out of the run, yet Psalm analysed it. Psalm cannot ignore a file that <projectFiles> names, or a linked one: name its directory, or copy it.', data: ['file' => $file]);
         }
 
         $files = [];
@@ -105,7 +90,7 @@ final class Verifier
             $files[] = self::file($plan, $receipt, $file, true, $byFile[$file] ?? [], isset($analyzed[$file]));
         }
 
-        return new SuiteResult($plan, $receipt, $producer, $files, [...$problems, ...$outsideIssues], [...$notChecked, ...$left], $issues, $evidence->seconds);
+        return new SuiteResult($plan, $receipt, $producer, $files, [...$problems, ...$outsideIssues], $issues, $evidence->seconds);
     }
 
     /**
@@ -127,9 +112,9 @@ final class Verifier
     }
 
     /**
-     * Gives each issue of the report to a file, to the run, or to what a scoped run does not check.
+     * Gives each issue of the report to a file or to the run.
      *
-     * @return array{array<string, list<Issue>>, list<Finding>, list<ReportedIssue>, list<string>}
+     * @return array{array<string, list<Issue>>, list<Finding>, list<ReportedIssue>}
      */
     private static function route(RunPlan $plan, Reconciliation $report): array
     {
@@ -137,22 +122,14 @@ final class Verifier
         $byFile = [];
         $problems = [];
         $issues = [];
-        /** @var array<string, int> $outsideScope */
-        $outsideScope = [];
-        /** @var array<string, int> $wholeSuite */
-        $wholeSuite = [];
 
         foreach ($report->findings as $issue) {
             if (isset($inventory[$issue->file])) {
                 $byFile[$issue->file][] = $issue;
-            } elseif (isset($plan->skipped[$issue->file]) && self::isMalformedMarker($issue)) {
+            } elseif (!isset($plan->skipped[$issue->file]) || $plan->isScoped()) {
+                $problems[] = self::outside($issue);
+            } elseif (self::isMalformedMarker($issue)) {
                 $byFile[$issue->file][] = $issue;
-            } elseif (!$plan->excludes($issue->file)) {
-                if ($plan->isScoped()) {
-                    $outsideScope[$issue->type] = ($outsideScope[$issue->type] ?? 0) + 1;
-                } else {
-                    $problems[] = self::outside($issue);
-                }
             }
         }
 
@@ -163,18 +140,9 @@ final class Verifier
         foreach ($report->open as $issue) {
             $match = 'unexpected';
 
-            if ($plan->excludes($issue->file)) {
-                // R2 fails the run for it, unless it is a linked file
-                $match = isset($plan->unselected[$issue->file]) ? 'not_checked' : $match;
-            } elseif ($plan->isScoped() && \preg_match('/^' . FixtureHead::WHOLE_SUITE_ISSUE . '$/', $issue->type) === 1) {
-                $match = 'not_checked';
-                $wholeSuite[$issue->type] = ($wholeSuite[$issue->type] ?? 0) + 1;
-            } elseif (isset($inventory[$issue->file])) {
+            if (isset($inventory[$issue->file])) {
                 $byFile[$issue->file][] = $issue;
-            } elseif ($plan->isScoped()) {
-                $match = 'not_checked';
-                $outsideScope[$issue->type] = ($outsideScope[$issue->type] ?? 0) + ($issue->isError ? 1 : 0);
-            } else {
+            } elseif (!isset($plan->skipped[$issue->file])) {
                 $match = 'outside';
 
                 if ($issue->isError) {
@@ -187,12 +155,7 @@ final class Verifier
 
         \usort($issues, static fn(ReportedIssue $a, ReportedIssue $b): int => self::order($a->issue) <=> self::order($b->issue));
 
-        return [
-            $byFile,
-            $problems,
-            $issues,
-            [...self::count($outsideScope, 'outside the selected fixtures'), ...self::count($wholeSuite, 'of a kind that needs the whole suite')],
-        ];
+        return [$byFile, $problems, $issues];
     }
 
     /**
@@ -204,23 +167,13 @@ final class Verifier
     {
         $head = $plan->heads[$file] ?? new FixtureHead();
         $findings = [];
-        $needsWholeSuite = [];
-
-        foreach ($plan->isScoped() ? $head->wholeSuiteMarkers : [] as ['line' => $line, 'type' => $type]) {
-            $needsWholeSuite[$line . ' ' . $type] = true;
-            $findings[] = new Finding('whole_suite_marker', Verdict::Unchecked, $type . ' depends on the whole suite: run it with --whole-suite', $line, data: ['type' => $type]);
-        }
-
         $isUnchecked = false;
         \usort($issues, static fn(Issue $a, Issue $b): int => self::order($a) <=> self::order($b));
 
         foreach ($issues as $issue) {
             $finding = self::finding($issue, $receipt, $head);
             $isUnchecked = $isUnchecked || $finding->kind === 'not_analysed';
-
-            if ($finding->kind !== 'missing_issue' || !isset($needsWholeSuite[$issue->line . ' ' . $finding->text('type')])) {
-                $findings[] = $finding;
-            }
+            $findings[] = $finding;
         }
 
         // Psalm says so itself of the files in fixtures/ and support/ next to the config it read
@@ -336,6 +289,10 @@ final class Verifier
             );
         }
 
+        if ($issue->type === Issue::UNCHECKED && \str_starts_with($issue->message, 'Only a run of --test without paths ')) {
+            return new Finding('whole_suite_marker', Verdict::Unchecked, $issue->message . "\nRun it with --whole-suite.", $issue->line, $issue->column);
+        }
+
         if ($issue->type === Issue::UNCHECKED) {
             // the end of the file is missing, or one call
             $isFile = $issue->from === 0;
@@ -407,24 +364,6 @@ final class Verifier
     private static function unchecked(string $kind, string $message): Finding
     {
         return new Finding($kind, Verdict::Unchecked, $message);
-    }
-
-    /**
-     * @param array<string, int> $types
-     * @return list<string>
-     */
-    private static function count(array $types, string $where): array
-    {
-        $types = \array_filter($types);
-
-        if ($types === []) {
-            return [];
-        }
-
-        \ksort($types);
-        $counts = \array_map(static fn(string $type, int $count): string => $type . ' ' . $count, \array_keys($types), $types);
-
-        return [\sprintf('%d %s %s (%s)', \array_sum($types), \array_sum($types) === 1 ? 'issue' : 'issues', $where, \implode(', ', $counts))];
     }
 
     /**
