@@ -55,8 +55,8 @@ final class RunCommand extends Command
                 A path inside fixtures/ or a <info>--filter</info> makes a scoped run: Psalm leaves the other fixtures out, and does not
                 look for what needs the whole suite, such as unused classes.
 
-                A suite that takes Psalm 3 seconds or more has a scan cache. The first run after a change of a file is cold, the second
-                one fills the cache, and later ones use it. <info>--no-cache</info> always runs cold.
+                Psalm's scan cache is kept between runs while nothing but fixtures changes. The first run after another
+                change is cold, the second one fills the cache, and later ones use it. <info>--no-cache</info> always runs cold.
 
                 <info>--format=github</info> prints the text and an annotation per mistake. <info>--log-junit</info> writes a test case per fixture.
                 <info>-v</info> also shows what passed, the skipped fixtures and the infos.

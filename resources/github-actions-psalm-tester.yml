@@ -31,9 +31,9 @@ jobs:
       - name: Install dependencies
         run: composer install --no-interaction --no-progress --prefer-dist
 
-      # Psalm's scan cache pays only for suites that take Psalm more than a few seconds, and only between runs that change
-      # nothing but fixtures. Runs of main fill it for pull requests too, so add the push above. Each run saves its own
-      # entry, since one of actions/cache never changes:
+      # Psalm's scan cache pays only between runs that change nothing but fixtures, and saves little with many small suites.
+      # Runs of main fill it for pull requests too, so add the push above. Each run saves its own entry, since one of
+      # actions/cache never changes:
       # - uses: actions/cache@v6
       #   with:
       #     path: ~/.cache/psalm-tester

@@ -107,15 +107,6 @@ final class ProjectTest extends TestCase
         }
     }
 
-    public function testASuiteThatIsFastEnoughIsNotCached(): void
-    {
-        $root = $this->project();
-
-        self::assertNull($this->cacheDirectory($root, 2.9));
-        self::assertNull($this->cacheDirectory($root, 3.0), 'the last cold run took less than 3 s');
-        self::assertNotNull($this->cacheDirectory($root));
-    }
-
     public function testAScopedRunUsesTheCacheOfTheSuite(): void
     {
         $root = $this->project(['tests/psalm/a/fixtures/B.php' => '<?php']);
@@ -123,8 +114,6 @@ final class ProjectTest extends TestCase
         $selection = Selection::scoped($suite, [$suite->directory . '/fixtures/B.php']);
         $scoped = new RunPlan($selection, new Snapshot([], ''), [], $selection->fixtures);
         $this->cacheDirectory($root);
-        // it says nothing about the time of the suite
-        $this->cache($root)->measured($scoped, 0.1);
         $directory = $this->cacheDirectory($root);
 
         self::assertNotNull($directory);
@@ -250,14 +239,12 @@ final class ProjectTest extends TestCase
     }
 
     /**
-     * What a run gets, which takes $seconds when it is cold.
+     * What a run gets.
      */
-    private function cacheDirectory(string $root, float $seconds = 5.0): ?string
+    private function cacheDirectory(string $root): ?string
     {
         $cache = $this->cache($root);
-        $plan = self::plan($root);
-        $directory = $cache->directory($plan);
-        $cache->measured($plan->withCacheDirectory($directory), $seconds);
+        $directory = $cache->directory(self::plan($root));
         $this->notes = $cache->close();
 
         return $directory;

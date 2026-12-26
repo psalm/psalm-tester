@@ -71,7 +71,6 @@ final class RunTest extends TestCase
         self::assertSame(255, $expected[0], $expected[2]);
         self::assertSame([], glob($cache['XDG_CACHE_HOME'] . '/*'));
         self::assertSame($expected, $run('--jobs=4', '--threads=4'), 'cold, with workers');
-        self::pretendToBeSlow($cache['XDG_CACHE_HOME']);
         self::assertSame($expected, $run('--jobs=4', '--threads=4'), 'fills the cache, with workers');
         self::assertSame($expected, $run('--jobs=4', '--threads=4'), 'warm, with workers');
         self::assertSame($expected, $run('--jobs=3'), 'warm');
@@ -157,22 +156,11 @@ final class RunTest extends TestCase
         for ($i = 0; $i < 3; ++$i) {
             [$exitCode, $output] = $this->psalmTester(['run', '-v'], $cache, $root);
             self::assertSame(0, $exitCode, $output);
-            self::pretendToBeSlow($cache['XDG_CACHE_HOME']);
         }
 
         self::assertCount(1, (array) glob($cache['XDG_CACHE_HOME'] . '/psalm-tester/*/*', GLOB_ONLYDIR), $output);
 
         return $cache;
-    }
-
-    /**
-     * Only a suite whose cold run took some seconds has a cache.
-     */
-    private static function pretendToBeSlow(string $cache): void
-    {
-        foreach ((array) glob($cache . '/psalm-tester/*/*.cold') as $file) {
-            file_put_contents((string) $file, '9');
-        }
     }
 
     public function testAFileThatChangesDuringTheRunIsUnchecked(): void

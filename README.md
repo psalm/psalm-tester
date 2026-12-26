@@ -324,9 +324,9 @@ jobs:
       - name: Install dependencies
         run: composer install --no-interaction --no-progress --prefer-dist
 
-      # Psalm's scan cache pays only for suites that take Psalm more than a few seconds, and only between runs that change
-      # nothing but fixtures. Runs of main fill it for pull requests too, so add the push above. Each run saves its own
-      # entry, since one of actions/cache never changes:
+      # Psalm's scan cache pays only between runs that change nothing but fixtures, and saves little with many small suites.
+      # Runs of main fill it for pull requests too, so add the push above. Each run saves its own entry, since one of
+      # actions/cache never changes:
       # - uses: actions/cache@v6
       #   with:
       #     path: ~/.cache/psalm-tester
@@ -351,13 +351,13 @@ On PHP 8.4 and later, the oldest dependencies of Psalm crash its worker processe
 
 ## Cache
 
-A plugin can change what Psalm keeps from scanning, so psalm/tester only keeps Psalm's scan cache for a suite whose last cold run of Psalm took 3 seconds or more. Smaller suites always run cold, which is faster than filling a cache. The caches are in `$XDG_CACHE_HOME/psalm-tester` (`~/.cache/psalm-tester` by default), and one is used again only while these stay the same:
+psalm/tester keeps Psalm's scan cache between runs, one for each suite. The caches are in `$XDG_CACHE_HOME/psalm-tester` (`~/.cache/psalm-tester` by default), and one is only used again while these stay the same:
 
 - the versions of Psalm and PHP, and the installed packages
 - every file of the project, except `vendor/`, `.git`, `node_modules` and the PHP files in `fixtures/`
 - the files outside of the project that `composer.json` loads or `psalm.xml` names as stubs
 
-After a change, the first run is cold, the second one fills the cache and is slower, and later ones are warm. A CI job that does not keep the directory is always cold, which is best for most plugins.
+After a change, the first run is cold, the second one fills the cache and is slower, and later ones are warm. Filling costs more than the first warm runs save when many small suites run beside each other, see [Speed](#speed): pass `--no-cache` there. A CI job that does not keep the directory is always cold, which is best for most plugins.
 
 A suite also runs cold when psalm/tester cannot know what it depends on: a link that leads nowhere, a plugin file or an autoloader outside of the project, a `classmap` with a wildcard outside of it, more than 20,000 files or 256 MB outside of `vendor/`. `-v` says why. A suite whose `psalm.xml` sets `cacheDirectory` always runs cold, and so does every suite when neither `XDG_CACHE_HOME` nor `HOME` is set.
 
@@ -369,8 +369,9 @@ Fastest of several runs with Psalm 7.54.0 on a 16 core M4 that was also doing ot
 
 | Suites | Cold | Filling the cache | Warm |
 |---|---|---|---|
-| psalm-plugin-phpunit: 13 suites, 483 fixtures | 2.8 s | too fast for a cache | |
-| psalm-plugin-laravel: 5 suites, 1,099 fixtures | 9.3 s | 12.8 s | 5.6 s |
+| psalm-plugin-mockery: 1 suite, 8 fixtures | 1.7 s | 2.2 s | 0.8 s |
+| psalm-plugin-phpunit: 13 suites, 483 fixtures | 2.9 s | 5.6 s | 2.7 s |
+| psalm-plugin-laravel: 5 suites, 1,099 fixtures | 9.3 s | 12.5 s | 5.5 s |
 
 - Every suite starts Psalm and boots the plugin once more. Add a fixture to an existing suite when its config fits.
 - A run takes at least as long as its slowest suite. Large suites get worker threads, one more per 48 fixtures and at most 8.

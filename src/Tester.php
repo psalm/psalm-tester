@@ -99,13 +99,8 @@ final readonly class Tester
             $plans = array_map(static fn(RunPlan $plan): RunPlan => $plan->withCacheDirectory($plan->obstacle === null ? $cache->directory($plan) : null), $plans);
         }
 
-        $task = static function (RunPlan $plan) use ($producer, $plugin, $onSuite, $cache): SuiteResult {
+        $task = static function (RunPlan $plan) use ($producer, $plugin, $onSuite): SuiteResult {
             $evidence = $plan->obstacle === null ? $producer->produce($plan) : Evidence::missing($plan->obstacle);
-
-            if ($evidence->receipt !== null) {
-                $cache?->measured($plan, $evidence->seconds);
-            }
-
             $result = Verifier::verify(
                 $plan,
                 $evidence,

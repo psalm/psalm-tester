@@ -19,15 +19,11 @@ use Symfony\Component\Filesystem\Path;
  * what it names. When the tester cannot look at all of that, the run is cold.
  * Each suite has its own directories, so that suites that run beside each other share nothing a plugin writes there.
  *
- * Filling a cache makes a run slower, by more than a small suite can ever win back: a suite has a cache only when its
- * last cold run took a while. The first run in a world is cold too and only leaves a mark, and the second one fills the
- * cache: nobody pays for a cache that the next edit of the plugin, or the end of a CI job, makes useless.
+ * Filling a cache makes a run slower. So the first run in a world is cold and only leaves a mark, and the second one
+ * fills the cache: nobody pays for a cache that the next edit of the plugin, or the end of a CI job, makes useless.
  */
 final class ScanCache
 {
-    /** A cold run of Psalm that a cache can shorten noticeably. The README names it */
-    private const WORTH_SECONDS = 3;
-
     /** Directories kept per suite, of 50 MB and more each: the last worlds */
     private const KEPT = 2;
 
@@ -36,9 +32,6 @@ final class ScanCache
 
     /** The mark of a world that a run was in */
     private const SEEN = '.seen';
-
-    /** The seconds that Psalm took for the whole suite in the last cold run */
-    private const COLD = '/suite.cold';
 
     /** A suite that is gone, or that nobody runs */
     private const FORGOTTEN_SECONDS = 30 * 24 * 3_600;
@@ -85,12 +78,6 @@ final class ScanCache
             return null;
         }
 
-        $seconds = @file_get_contents($this->suite($plan) . self::COLD);
-
-        if ($seconds !== false && (float) $seconds < self::WORTH_SECONDS) {
-            return null;
-        }
-
         try {
             $directory = $this->suite($plan) . '/' . $this->key($plan);
         } catch (\UnexpectedValueException $e) {
@@ -100,7 +87,7 @@ final class ScanCache
         }
 
         if (!is_dir($directory)) {
-            if ($seconds === false || !is_file($directory . self::SEEN)) {
+            if (!is_file($directory . self::SEEN)) {
                 @mkdir(\dirname($directory), 0o777, true);
                 @touch($directory . self::SEEN);
 
@@ -120,18 +107,6 @@ final class ScanCache
         $this->used[$directory] = $plan;
 
         return $directory;
-    }
-
-    /**
-     * Notes how long Psalm took for a whole suite, when it ran cold.
-     */
-    public function measured(RunPlan $plan, float $seconds): void
-    {
-        if ($plan->cacheDirectory === null && !$plan->isScoped()) {
-            $file = $this->suite($plan) . self::COLD;
-            @mkdir(\dirname($file), 0o777, true);
-            @file_put_contents($file, \sprintf('%.1F', $seconds));
-        }
     }
 
     /**
