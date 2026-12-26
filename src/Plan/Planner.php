@@ -50,7 +50,7 @@ final readonly class Planner
         $threads = $this->threads(\array_map(static fn(RunPlan $plan): int => $plan->obstacle === null ? \count($plan->fixtures) : 0, $plans));
 
         return \array_map(
-            static fn(RunPlan $plan, int $count): RunPlan => new RunPlan($plan->selection, $plan->snapshot, $plan->heads, $plan->fixtures, $plan->skipped, $plan->unselected, $plan->hasControl, $plan->obstacle, $count),
+            static fn(RunPlan $plan, int $count): RunPlan => new RunPlan($plan->selection, $plan->snapshot, $plan->heads, $plan->fixtures, $plan->skipped, $plan->unselected, $plan->hasControl, $plan->control, $plan->obstacle, $count),
             $plans,
             $threads,
         );
@@ -117,13 +117,12 @@ final readonly class Planner
             }
         }
 
-        $hasControl = false;
-
-        foreach ($selection->suite->fixtures as $fixture) {
+        $controls = \array_filter($selection->suite->fixtures, static function (string $fixture) use ($heads, $answers, $problem): bool {
             $head = $heads[$fixture] ?? new FixtureHead();
-            $hasControl = $hasControl || ($head->hasExpectation && self::skip($head->requirements, $answers) === null
-                && ($problem === null || $head->requirements === []));
-        }
+
+            return $head->hasExpectation && self::skip($head->requirements, $answers) === null && ($problem === null || $head->requirements === []);
+        });
+        $hasOwnControl = \array_intersect($controls, $selection->fixtures) !== [];
 
         return new RunPlan(
             $selection,
@@ -132,7 +131,8 @@ final readonly class Planner
             $fixtures,
             $skipped,
             \array_diff_key(\array_fill_keys($selection->suite->fixtures, true), \array_flip($selection->fixtures)),
-            $hasControl,
+            $controls !== [],
+            $hasOwnControl ? null : \array_values($controls)[0] ?? null,
             match (true) {
                 !$isAnswered => $problem,
                 $fixtures === [] && $skipped !== [] => $selection->scope === null

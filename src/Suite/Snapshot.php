@@ -39,11 +39,12 @@ final readonly class Snapshot
     }
 
     /**
-     * How the selected files on disk differ from this snapshot by now.
+     * How the files that a run is about differ from this snapshot by now.
      *
+     * @param ?string $control a fixture that is not selected and counts too
      * @return list<string> such as "/path/A.php changed"
      */
-    public function drift(Selection $selection): array
+    public function drift(Selection $selection, ?string $control = null): array
     {
         try {
             $now = self::take(Suite::load($selection->suite->directory));
@@ -55,7 +56,7 @@ final readonly class Snapshot
 
         foreach ($this->contents + $now->contents as $file => $_) {
             $change = match (true) {
-                !$selection->selects($file) => null,
+                !$selection->selects($file) && $file !== $control => null,
                 !isset($now->contents[$file]) => 'was removed',
                 !isset($this->contents[$file]) => 'appeared',
                 $now->contents[$file] !== $this->contents[$file] => 'changed',

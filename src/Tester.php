@@ -106,7 +106,7 @@ final readonly class Tester
                 $plan,
                 $evidence,
                 $producer->name(),
-                $plan->snapshot->drift($plan->selection),
+                $plan->snapshot->drift($plan->selection, $plan->control),
                 $evidence->receipt === null ? null : $plugin->await(),
                 self::problemsOutside($plan, $evidence),
             );

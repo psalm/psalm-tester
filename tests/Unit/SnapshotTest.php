@@ -41,6 +41,7 @@ final class SnapshotTest extends TestCase
             [$directory . '/fixtures/Nested/New.php appeared', $directory . '/support/New.php appeared'],
             $before->drift(Selection::scoped($suite, [$directory . '/fixtures/Nested'])),
         );
+        self::assertContains($directory . '/fixtures/Answer.php changed', $before->drift(Selection::scoped($suite, [$directory . '/fixtures/Nested']), $directory . '/fixtures/Answer.php'));
     }
 
     public function testAnIncludedPartOfTheConfigCounts(): void

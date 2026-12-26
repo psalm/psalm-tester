@@ -131,6 +131,25 @@ final class RunTest extends TestCase
     }
 
     /**
+     * The selected fixture has no expectation, so its verdict rests on the one that is left out.
+     */
+    public function testAControlLeftOutThatChangesDuringTheRunIsUnchecked(): void
+    {
+        $suite = $this->suite([
+            'fixtures/A.php' => "<?php\n\$_ = example_answer();\n",
+            'fixtures/Forbidden.php' => "<?php\n",
+            'fixtures/Nested/Scope.php' => "<?php\n",
+            'boot.php' => "<?php file_put_contents(__DIR__ . '/fixtures/Answer.php', '<?php');",
+            'psalm.xml' => SuiteCases::config('', 'autoloader="boot.php"'),
+        ]);
+
+        [$exitCode, $output] = $this->psalmTester(['run', '--no-cache', $suite . '/fixtures/A.php']);
+
+        self::assertSame(255, $exitCode);
+        self::assertStringContainsString($suite . '/fixtures/Answer.php changed during the run', $output);
+    }
+
+    /**
      * The plugin of a project is the one its composer.json names, from its own code: Psalm 7 loads its own plugins too.
      */
     #[TestWith(['src', 0, 'OK: 3 passed'])]
