@@ -64,11 +64,15 @@ final class ScanCache
         private readonly array $written = [],
     ) {}
 
-    public static function defaultBase(): string
+    /**
+     * @return ?string null without a directory of the user: others can write to the temporary one
+     */
+    public static function defaultBase(): ?string
     {
         $home = Machine::variable('HOME');
+        $caches = Machine::variable('XDG_CACHE_HOME') ?? ($home === null ? null : $home . '/.cache');
 
-        return (Machine::variable('XDG_CACHE_HOME') ?? ($home === null ? sys_get_temp_dir() : $home . '/.cache')) . '/psalm-tester';
+        return $caches === null ? null : $caches . '/psalm-tester';
     }
 
     /**

@@ -396,6 +396,17 @@ final class RunTest extends TestCase
         self::assertStringNotContainsString('::', $output);
     }
 
+    public function testWithoutAHomeThereIsNoCache(): void
+    {
+        $temporary = $this->directory();
+
+        for ($i = 0; $i < 2; ++$i) {
+            self::assertSame(0, $this->psalmTester(['run'], ['XDG_CACHE_HOME' => '', 'HOME' => '', 'TMPDIR' => $temporary], $root ??= $this->pluginProject('src'))[0]);
+        }
+
+        self::assertDirectoryDoesNotExist($temporary . '/psalm-tester');
+    }
+
     #[RequiresPhpExtension('pcntl')]
     #[TestWith([SIGINT, 1])]
     #[TestWith([SIGTERM, 1])]
