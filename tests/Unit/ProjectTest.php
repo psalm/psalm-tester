@@ -14,6 +14,11 @@ use Psalm\Tester\Plan\Capabilities;
 use Psalm\Tester\Plan\RunPlan;
 use Psalm\Tester\Plan\ScanCache;
 use Psalm\Tester\Project;
+use Psalm\Tester\Tester;
+use Psalm\Tester\RunRequest;
+use Psalm\Tester\Produce\Receipt;
+use Psalm\Tester\Produce\Producer;
+use Psalm\Tester\Produce\Evidence;
 use Psalm\Tester\Suite\Selection;
 use Psalm\Tester\Suite\Snapshot;
 use Psalm\Tester\Suite\Suite;
@@ -45,7 +50,7 @@ final class ProjectTest extends TestCase
         try {
             $project = new Project($root);
             $autoloadFiles = Capabilities::of($root . '/vendor/bin/psalm')->autoloadFiles($project);
-            $plugin = PluginUnderTest::of($project, $class, $autoloadFiles, new ComposerRuntimeProbe($autoloadFiles, $root, new NullCancellation()));
+            $plugin = PluginUnderTest::of($project, $class, $autoloadFiles, (new ComposerRuntimeProbe($autoloadFiles, $root, new NullCancellation()))->fileOfPlugin(...));
         } finally {
             \putenv('COMPOSER_VENDOR_DIR');
         }
@@ -78,6 +83,36 @@ final class ProjectTest extends TestCase
             'Acme\Plugin copy/Plugin.php foreign',
         ];
         yield 'an autoloader that fails' => [['vendor/autoload.php' => '<?php throw new Exception();'], null, '', 'Acme\Plugin  foreign failed'];
+    }
+
+    /**
+     * The receipt speaks of the class that ran, so nothing else is asked.
+     */
+    #[TestWith(['src/Plugin.php', []])]
+    #[TestWith(['vendor/lib/Plugin.php', ['The plugin under test, Acme\Plugin, was loaded from ROOT/vendor/lib/Plugin.php, which is not the code of this project.']])]
+    public function testAReceiptThatNamesTheFilesOfPlugins(string $file, array $problems): void
+    {
+        $root = $this->project(['vendor/autoload.php' => '<?php throw new Exception("asked");', 'tests/psalm/a/fixtures/A.php' => "<?php\nf(); // error: A\n"]);
+        $receipt = new Receipt('7.54.0', 0, ['Acme\Plugin'], [$root . '/tests/psalm/a/fixtures/A.php'], [], [], null, ['Acme\Plugin' => $root . '/' . $file]);
+        $producer = new class (Evidence::of($receipt, [], 0)) implements Producer {
+            public function __construct(private Evidence $evidence) {}
+
+            #[\Override]
+            public function produce(RunPlan $plan): Evidence
+            {
+                return $this->evidence;
+            }
+
+            #[\Override]
+            public function name(): string
+            {
+                return 'fake';
+            }
+        };
+        $tester = new Tester($root, producer: $producer);
+        $result = $tester->run(new RunRequest($tester->select()));
+
+        self::assertSame(\str_replace('ROOT', $root, $problems), \array_column($result->suites[0]->problems, 'message'));
     }
 
     public function testWhatPsalmCanDo(): void

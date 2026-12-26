@@ -6,7 +6,6 @@ namespace Psalm\Tester\Verdict;
 
 use Psalm\Tester\Produce\Receipt;
 use Psalm\Tester\Project;
-use Psalm\Tester\Requirement\ComposerRuntimeProbe;
 
 /**
  * The plugin a project tests. Psalm 7 enables its own plugins for some libraries, so a class of that name in the run
@@ -30,9 +29,10 @@ final readonly class PluginUnderTest
     /**
      * @param ?string $class null for the one composer.json names
      * @param list<string> $autoloadFiles those Psalm loads
+     * @param \Closure(string): ?string $fileOf the file Psalm loaded a class from, null when it found none; throws a RuntimeException without an answer
      * @return ?self null for a package that is no plugin: stubs or a config
      */
-    public static function of(Project $project, ?string $class, array $autoloadFiles, ComposerRuntimeProbe $probe): ?self
+    public static function of(Project $project, ?string $class, array $autoloadFiles, \Closure $fileOf): ?self
     {
         $class = \ltrim($class ?? $project->pluginClass() ?? '', '\\');
 
@@ -41,7 +41,7 @@ final readonly class PluginUnderTest
         }
 
         try {
-            $file = $probe->fileOfPlugin($class);
+            $file = $fileOf($class);
         } catch (\RuntimeException $e) {
             return new self($class, null, false, $e->getMessage());
         }

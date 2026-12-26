@@ -13,6 +13,7 @@ use Psalm\Tester\Process\Interrupts;
 use Psalm\Tester\Produce\Evidence;
 use Psalm\Tester\Produce\NativeProducer;
 use Psalm\Tester\Produce\Producer;
+use Psalm\Tester\Produce\Receipt;
 use Psalm\Tester\Produce\Scheduler;
 use Psalm\Tester\Requirement\ComposerRuntimeProbe;
 use Psalm\Tester\Requirement\RequirementProbe;
@@ -25,7 +26,6 @@ use Psalm\Tester\Verdict\SuiteResult;
 use Psalm\Tester\Verdict\Verifier;
 
 use function Amp\async;
-use function Amp\Future\awaitAll;
 
 /**
  * The whole run as a library: the CLI is a thin layer over it, and an adapter for a test framework can be one too.
@@ -86,8 +86,19 @@ final readonly class Tester
         $producer = $this->producer ?? new NativeProducer($psalm, $this->root, $cancellation->getCancellation());
         $autoloadFiles = $psalm->autoloadFiles($project);
         $probe = new ComposerRuntimeProbe($autoloadFiles, $this->root, $cancellation->getCancellation());
-        // beside the first Psalm, which takes longer
-        $plugin = async(static fn(): ?PluginUnderTest => PluginUnderTest::of($project, $request->plugin, $autoloadFiles, $probe))->ignore();
+        $probed = null;
+        // the class that ran, where the receipt tells; else the one that the same autoloaders find, asked once
+        $plugin = static function (Receipt $receipt) use ($project, $request, $autoloadFiles, $probe, &$probed): ?PluginUnderTest {
+            return PluginUnderTest::of($project, $request->plugin, $autoloadFiles, static function (string $class) use ($receipt, $probe, &$probed): ?string {
+                if ($receipt->pluginFiles !== null) {
+                    return \array_change_key_case($receipt->pluginFiles)[\strtolower($class)] ?? null;
+                }
+
+                $probed ??= async(static fn(): ?string => $probe->fileOfPlugin($class));
+
+                return $probed->await();
+            });
+        };
         $plans = (new Planner($slots, $psalm->canFork, $request->threads))->plan(
             $request->selections,
             \array_map(static fn(Selection $selection): Snapshot => Snapshot::take($selection->suite), $request->selections),
@@ -112,7 +123,7 @@ final readonly class Tester
                 $evidence,
                 $producer->name(),
                 $plan->snapshot->drift($plan->selection, $plan->control),
-                $evidence->receipt === null ? null : $plugin->await(),
+                $evidence->receipt === null ? null : $plugin($evidence->receipt),
                 self::problemsOutside($plan, $evidence),
             );
             $onSuite === null || $onSuite($result);
@@ -124,7 +135,6 @@ final readonly class Tester
             /** @var non-empty-list<SuiteResult> $suites one per plan */
             $suites = (new Scheduler($slots, $cancellation))->run($plans, $task);
         } finally {
-            awaitAll([$plugin]);
             $notes = $cache?->close() ?? [];
         }
 

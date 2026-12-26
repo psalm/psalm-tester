@@ -32,6 +32,13 @@ final class ReceiptTest extends TestCase
         self::assertEquals([new Issue(true, 'A', 'b', '/a.php', 2, 1, 6, 9)], $receipt->issues);
     }
 
+    public function testTheFilesOfPluginsAreOptional(): void
+    {
+        self::assertNull(Receipt::fromJson((string) \json_encode(self::RECEIPT))->pluginFiles);
+        self::assertSame([], Receipt::fromJson((string) \json_encode(self::RECEIPT + ['plugin_files' => new \stdClass()]))->pluginFiles);
+        self::assertSame(['A\P' => '/P.php'], Receipt::fromJson((string) \json_encode(self::RECEIPT + ['plugin_files' => ['A\P' => '/P.php']]))->pluginFiles);
+    }
+
     #[DataProvider('provideDamagedReceipts')]
     public function testAReceiptItCannotReadIsNoEvidence(string $json, string $why): void
     {
@@ -67,6 +74,8 @@ final class ReceiptTest extends TestCase
             'a call that matches without a type' => ['calls', ['/a.php' => [12 => [['actual' => null] + self::CALL]]], 'at offset 12 is malformed'],
             'an issue of another severity' => ['issues', [['severity' => 'warning'] + self::ISSUE], 'an issue lacks a field'],
             'an issue without a line' => ['issues', [\array_diff_key(self::ISSUE, ['line_from' => 0])], 'an issue lacks a field'],
+            'files of plugins as a list' => ['plugin_files', ['/a.php'], 'plugin_files'],
+            'a file of a plugin that is no path' => ['plugin_files', ['P' => null], 'plugin_files'],
             'a policy that is no text' => ['failed_policy', true, 'failed_policy'],
         ] as $name => [$key, $value, $why]) {
             yield $name => [(string) \json_encode([$key => $value] + self::RECEIPT), $why];
