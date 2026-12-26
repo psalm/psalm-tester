@@ -15,7 +15,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Ste
 
 ### Fixed
 
-- A fixture that nobody selected can no longer block a scoped run with a `requires` directive that has no answer.
+- A `requires` directive without an answer, in a fixture that nobody selected, no longer blocks the requirements of the selected ones. The run still needs a fixture with an expectation that is known to run, selected or not.
 - JUnit: a fixture with a malformed directive in a run that Psalm did not finish is an `<error>`, not a `<failure>`.
 - Control characters in a fixture or in the output of Psalm are shown as text, in the report and in the diff of `bless`. They could hide a part of it in a terminal.
 

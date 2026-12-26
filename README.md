@@ -358,7 +358,7 @@ psalm/tester keeps Psalm's scan cache between runs, one for each suite. The cach
 - every file of the project, except `vendor/`, `.git`, `node_modules` and the PHP files in `fixtures/`
 - the files outside of the project that `composer.json` loads or `psalm.xml` names as stubs
 
-After a change, the first run is cold, the second one fills the cache and is slower, and later ones are warm. A cold run costs nothing on disk.
+After a change, the first run is cold, the second one fills the cache and is slower, and later ones are warm. The first run leaves only a marker, not a filled scan cache.
 
 A filled cache takes about 50 to 75 MB and 2,700 files for each suite, however small the suite is: most of it is what Psalm reads of `vendor/` and of PHP itself. Any edit in the project outside of `fixtures/` leaves the caches of all suites behind, and the second run after it fills new ones. A run that uses a cache removes the older ones of its suites once nothing has used them for 10 minutes, so edits in quick succession add up until then. Each git worktree has caches of its own. Those of a suite that nobody ran for 30 days go too, and you can delete the directory at any time.
 
@@ -380,7 +380,8 @@ Suites work the same on Psalm 6.23 and later. One suite can run on both majors, 
 - **Fewer issues.** Psalm 6 has no `MissingTypeArguments`, for example. A comment that expects an issue Psalm 6 does not have fails there.
 - **No type coverage.** Psalm 6 ignores `minTypeCoverage` in `psalm.xml`.
 - **No cache.** `psalm --test` always runs cold.
-- `loadLibraryPlugins` has no effect, since Psalm 6 has no bundled plugins, and `COMPOSER_VENDOR_DIR` neither. `<stubs>` takes files only, no directories.
+- **`COMPOSER_VENDOR_DIR`.** Psalm 6 does not look there for the autoloader. psalm/tester still does for the Psalm to run, and for what counts as a package and not as the plugin under test. Pass `--psalm=vendor/bin/psalm` to run the one of the project.
+- `loadLibraryPlugins` has no effect, since Psalm 6 has no bundled plugins. `<stubs>` takes files only, no directories.
 
 ## Speed
 
