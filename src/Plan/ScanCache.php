@@ -202,12 +202,11 @@ final class ScanCache
     {
         $hash = \hash_init('xxh128');
         $config = $plan->suite->config->path;
-        $source = \realpath($config);
         $directories = [];
 
         foreach ($plan->suite->config->runtimeFiles as $file) {
             // relative to the config, or to the project with resolveFromConfigFile="false"
-            foreach ([\dirname($source === false ? $config : $source) . '/', $this->project->root . '/', ''] as $base) {
+            foreach ([\dirname($config) . '/', $this->project->root . '/', ''] as $base) {
                 $real = \realpath($base . $file);
 
                 if ($real !== false) {

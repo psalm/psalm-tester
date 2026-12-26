@@ -66,6 +66,18 @@ final class SuiteLocatorTest extends TestCase
         $locator->locate([$path]);
     }
 
+    public function testALinkedConfigIsAnError(): void
+    {
+        $root = $this->project();
+        \rename($root . '/tests/psalm/a/psalm.xml', $root . '/shared.xml');
+        \symlink($root . '/shared.xml', $root . '/tests/psalm/a/psalm.xml');
+
+        $this->expectException(\InvalidArgumentException::class);
+        $this->expectExceptionMessage('tests/psalm/a/psalm.xml is a link');
+
+        (new SuiteLocator($root))->locate([]);
+    }
+
     public function testAProjectWithoutSuitesIsAnError(): void
     {
         $this->expectExceptionMessage('No suite found');

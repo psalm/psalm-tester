@@ -33,6 +33,10 @@ final readonly class Suite
             throw new \InvalidArgumentException(\sprintf('%s is not a suite: it needs psalm.xml and fixtures/.', $directory));
         }
 
+        if (\is_link($real . '/psalm.xml')) {
+            throw new \InvalidArgumentException(\sprintf('%s/psalm.xml is a link, and Psalm looks for fixtures/ beside the file it leads to. Make it a file: it can take shared parts from another one with XInclude.', $real));
+        }
+
         $config = SuiteConfig::read($real . '/psalm.xml');
 
         return new self(

@@ -7,8 +7,8 @@ namespace Psalm\Tester\Plan;
 use Psalm\Tester\Suite\SuiteConfig;
 
 /**
- * The suite's psalm.xml for one run: without the files the run leaves out. It is written beside the file psalm.xml resolves to, since Psalm reads relative paths from there. XIncludes are
- * expanded, since the changed section can come from an included file. Nothing is added before the original content;
+ * The suite's psalm.xml for one run: without the files the run leaves out. It lies beside psalm.xml, since
+ * Psalm reads relative paths from there. XIncludes are expanded, since the changed section can come from an included file. Nothing is added before the original content;
  * locate() maps a line of the copy to where it was written.
  */
 final readonly class ConfigCopy
@@ -17,7 +17,7 @@ final readonly class ConfigCopy
 
     /**
      * @param string $path of the copy, as Psalm reports it
-     * @param string $source the real path of the suite's psalm.xml
+     * @param string $source the suite's psalm.xml
      * @param list<array{int, string, int}> $lines per element of the copy, in document order: its line, then the file and line it was written at
      */
     private function __construct(
@@ -27,13 +27,11 @@ final readonly class ConfigCopy
     ) {}
 
     /**
-     * Where a copy of $config goes: a new name beside the file it resolves to.
+     * Where a copy of $config goes: a new name beside it.
      */
     public static function pathBeside(string $config): string
     {
-        $source = \realpath($config);
-
-        return \dirname($source === false ? $config : $source) . '/.psalm-tester-' . \bin2hex(\random_bytes(6)) . '.xml';
+        return \dirname($config) . '/.psalm-tester-' . \bin2hex(\random_bytes(6)) . '.xml';
     }
 
     /**
@@ -42,12 +40,7 @@ final readonly class ConfigCopy
      */
     public static function write(RunPlan $plan, string $path): self
     {
-        $config = $plan->suite->config->path;
-        $source = \realpath($config);
-
-        if ($source === false) {
-            throw new \RuntimeException($config . ' does not load.');
-        }
+        $source = $plan->suite->config->path;
 
         // The copy keeps the xml:base attributes the files have; the expansion that tells which file an element comes
         // from adds its own, so it is a second document.
@@ -55,7 +48,7 @@ final readonly class ConfigCopy
             $document = SuiteConfig::expand($source);
             $located = SuiteConfig::expand($source, true);
         } catch (\RuntimeException $e) {
-            throw new \RuntimeException(\sprintf('%s %s.', $config, $e->getMessage()), previous: $e);
+            throw new \RuntimeException(\sprintf('%s %s.', $source, $e->getMessage()), previous: $e);
         }
 
         $origins = self::origins($document, $located, $source);
@@ -69,7 +62,7 @@ final readonly class ConfigCopy
         $xml = $document->saveXML();
 
         if ($xml === false) {
-            throw new \RuntimeException(\sprintf('Failed to copy %s.', $config));
+            throw new \RuntimeException(\sprintf('Failed to copy %s.', $source));
         }
 
         // DOMDocument writes a declaration the original may not have
@@ -78,7 +71,7 @@ final readonly class ConfigCopy
         }
 
         if (@\file_put_contents($path, $xml) !== \strlen($xml)) {
-            throw new \RuntimeException(\sprintf('Failed to write %s, a copy of %s for this run.', $path, $config));
+            throw new \RuntimeException(\sprintf('Failed to write %s, a copy of %s for this run.', $path, $source));
         }
 
         return new self((string) \realpath($path), $source, self::lines($document, $path, $origins));

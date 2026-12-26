@@ -35,7 +35,6 @@ final readonly class SuiteLocator
         foreach ($paths === [] ? $this->defaultSuites() : $paths as $path) {
             $path = \str_starts_with($path, '/') ? $path : $this->root . '/' . $path;
 
-            // also when psalm.xml links to a config elsewhere
             if (\basename($path) === 'psalm.xml' && Suite::isSuite(\dirname($path))) {
                 $path = \dirname($path);
             }

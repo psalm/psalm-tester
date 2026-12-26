@@ -15,7 +15,7 @@ final readonly class SuiteConfig
     private const NO_BASE_FIX = 1 << 18;
 
     /**
-     * @param string $path psalm.xml in the suite directory, which may be a link
+     * @param string $path psalm.xml in the suite directory
      * @param string $contents with the XIncludes expanded
      * @param non-empty-list<lowercase-string> $extensions of the files Psalm analyses, without the dot
      * @param bool $setsCacheDirectory the config chooses where Psalm keeps its cache
