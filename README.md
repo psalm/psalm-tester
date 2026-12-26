@@ -358,7 +358,15 @@ psalm/tester keeps Psalm's scan cache between runs, one for each suite. The cach
 - every file of the project, except `vendor/`, `.git`, `node_modules` and the PHP files in `fixtures/`
 - the files outside of the project that `composer.json` loads or `psalm.xml` names as stubs
 
-After a change, the first run is cold, the second one fills the cache and is slower, and later ones are warm. Filling costs more than the first warm runs save when many small suites run beside each other, see [Speed](#speed): pass `--no-cache` there. A CI job that does not keep the directory is always cold, which is best for most plugins.
+After a change, the first run is cold, the second one fills the cache and is slower, and later ones are warm. A cold run costs nothing on disk.
+
+A filled cache takes about 50 to 75 MB and 2,700 files for each suite, however small the suite is: most of it is what Psalm reads of `vendor/` and of PHP itself. Any edit in the project outside of `fixtures/` leaves the caches of all suites behind, and the second run after it fills new ones. A run that uses a cache removes the older ones of its suites once nothing has used them for 10 minutes, so edits in quick succession add up until then. Each git worktree has caches of its own. Those of a suite that nobody ran for 30 days go too, and you can delete the directory at any time.
+
+Pass `--no-cache` when filling costs more than it saves:
+
+- With many small suites. The 13 suites of psalm-plugin-phpunit take 2.9 s cold, 5.6 s to fill and 2.7 s warm, see [Speed](#speed).
+- While you edit the plugin or `support/` before almost every run.
+- In CI, unless the job restores the directory. It is cold there anyway, which is best for most plugins.
 
 A suite also runs cold when psalm/tester cannot know what it depends on: a link that leads nowhere, a plugin file or an autoloader outside of the project, a `classmap` with a wildcard outside of it, more than 20,000 files or 256 MB outside of `vendor/`. `-v` says why. A suite whose `psalm.xml` sets `cacheDirectory` always runs cold, and so does every suite when neither `XDG_CACHE_HOME` nor `HOME` is set.
 

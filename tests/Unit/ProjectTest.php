@@ -194,17 +194,18 @@ final class ProjectTest extends TestCase
         $suite = \dirname((string) $this->cacheDirectory($root));
         self::write($root . '/cache/gone', ['world/a' => '']);
 
-        foreach (['one', 'two', 'three'] as $i => $world) {
+        foreach (['recent', 'one', 'two'] as $i => $world) {
             self::write($suite, [$world . '/a' => '']);
-            touch($suite . '/' . $world, time() - 1_000 - $i);
+            touch($suite . '/' . $world, time() - 1_000 * $i);
         }
 
         touch($root . '/cache/gone', time() - 31 * 24 * 3_600);
         self::assertNotNull($this->cacheDirectory($root));
 
-        self::assertDirectoryExists($suite . '/one');
+        // another run may still use it
+        self::assertDirectoryExists($suite . '/recent');
+        self::assertDirectoryDoesNotExist($suite . '/one');
         self::assertDirectoryDoesNotExist($suite . '/two');
-        self::assertDirectoryDoesNotExist($suite . '/three');
         self::assertDirectoryDoesNotExist($root . '/cache/gone');
     }
 

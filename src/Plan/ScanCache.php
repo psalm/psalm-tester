@@ -24,8 +24,8 @@ use Symfony\Component\Filesystem\Path;
  */
 final class ScanCache
 {
-    /** Directories kept per suite, of 50 MB and more each: the last worlds */
-    private const KEPT = 2;
+    /** Directories kept per suite, of 50 MB and more each: the last world */
+    private const KEPT = 1;
 
     /** An older directory that no run can still be using */
     private const IDLE_SECONDS = 600;
