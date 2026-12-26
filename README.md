@@ -206,10 +206,12 @@ Writes a workflow for GitHub Actions, see [Continuous integration](#continuous-i
 
 ### Shell completion
 
-Add this to the configuration of your shell (`bash`, `zsh` or `fish`), or load it for one session:
+For `bash`, `zsh` and `fish`. Add the line to the configuration of your shell, with the absolute path of a project that has psalm/tester:
 
 ```shell
-eval "$(vendor/bin/psalm-tester completion bash)"
+eval "$(/path/to/project/vendor/bin/psalm-tester completion bash)" # ~/.bashrc
+eval "$(/path/to/project/vendor/bin/psalm-tester completion zsh)"  # ~/.zshrc, after compinit
+/path/to/project/vendor/bin/psalm-tester completion fish | source  # ~/.config/fish/config.fish
 ```
 
 ## Output

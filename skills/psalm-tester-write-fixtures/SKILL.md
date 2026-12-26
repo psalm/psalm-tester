@@ -55,8 +55,8 @@ vendor/bin/psalm-tester bless --local tests/psalm/default/fixtures/Count/NeverNe
 
 | Exit code | Do |
 |---|---|
-| 0 | Done, if the run had no path. |
-| 2 | Read `details` of the files with the verdict `fail`: `expected` and `actual`, or `missing_issue` and `unexpected_issue`. Decide whether the code or the expectation is wrong. |
+| 0 | Done, if the run had no path and no `--filter`. |
+| 2 | Read `problems` of the suite: an error in another file, or the type coverage. Then read `details` of the files with the verdict `fail`: `expected` and `actual`, or `missing_issue` and `unexpected_issue`. Decide whether the code or the expectation is wrong. |
 | 255 | Something was not checked. Read `problems` of the suite first, then `details`. Common causes: an `assertType()` in unreachable code, two fixtures that declare the same class, a file outside `<projectFiles>`, a crash, the plugin not loaded, only skipped fixtures. |
 | 1 | The command is wrong: stderr says why. |
 

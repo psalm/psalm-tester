@@ -32,7 +32,7 @@ An expectation comes from the old test, and Psalm only confirms it. `bless` writ
 | Declarations that every test repeats | Keep them in each fixture, or put them into `support/` when they are large |
 | A test with several files | `support/`, or a directory of fixtures. A class that Psalm must find by autoloading stays outside `<projectFiles>`, with an `autoloader` in `psalm.xml` |
 | An expected issue | `// error: Type "part of the message"` on its line |
-| "No issues" | Nothing. Any error without a comment fails |
+| "No issues" | Nothing. Any error without a comment fails. A suite needs at least one fixture with an expectation, or it is unchecked (255): add one that fails without the plugin |
 | `@psalm-check-type-exact $x = T` | `assertType('T', $x);` after the statement that sets `$x` |
 | `@psalm-trace` and an expected `Trace` issue | `assertType()` |
 | `@psalm-suppress` | Unchanged |
@@ -148,7 +148,7 @@ Do this while the old suite still exists. Use `--no-cache` for all runs, and res
     | Another type in an `assertType()` | 2 |
     | Another text in an `// error:` comment | 2 |
     | An `// error:` comment on a line without an error | 2 |
-    | An `// error:` comment removed | 2 |
+    | An `// error:` comment removed | 2, or 255 if it was the only expectation of the suite |
     | `// eror:` instead of `// error:` | 2 |
     | `exit;` before an `assertType()` | 255 |
     | A second fixture with the namespace and class of the first | 255 |
