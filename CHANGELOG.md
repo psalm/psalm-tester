@@ -8,6 +8,17 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Ste
 
 - Psalm 6.23 and later is supported, beside Psalm 7.54 and later. See [what is different on Psalm 6](README.md#psalm-6).
 
+### Changed
+
+- One scan cache is kept per suite, not two, which halves the disk space.
+- `// psalm-tester requires ...` without the colon, or with a space before it, fails. It was read as a part of the description, so the fixture ran everywhere.
+
+### Fixed
+
+- A fixture that nobody selected can no longer block a scoped run with a `requires` directive that has no answer.
+- JUnit: a fixture with a malformed directive in a run that Psalm did not finish is an `<error>`, not a `<failure>`.
+- Control characters in a fixture or in the output of Psalm are shown as text, in the report and in the diff of `bless`. They could hide a part of it in a terminal.
+
 ## 0.1.0 (2026-12-26)
 
 The first release of `psalm/tester`, which replaces `alies-dev/psalm-tester`. It needs PHP 8.2 and Psalm 7.54 or later.
