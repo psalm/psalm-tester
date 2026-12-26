@@ -9,6 +9,7 @@ use PHPUnit\Framework\TestCase;
 use Psalm\Tester\Plan\Planner;
 use Psalm\Tester\Plan\RunPlan;
 use Psalm\Tester\Requirement\FixedProbe;
+use Psalm\Tester\Requirement\RequirementProbe;
 use Psalm\Tester\Suite\Selection;
 use Psalm\Tester\Suite\Snapshot;
 use Psalm\Tester\Suite\Suite;
@@ -58,6 +59,30 @@ final class PlannerTest extends TestCase
         yield 'a scope that needs no answer' => [['A' => "<?php\n" . self::EXPECTS, 'B' => self::NEEDS_X], [], ['A'], ['A'], [], null, null];
     }
 
+    /**
+     * Such as an autoloader that throws when it is asked for a class of the fixture left out.
+     */
+    public function testAQuestionOfAFixtureLeftOutDoesNotBlockTheSelected(): void
+    {
+        $probe = new class implements RequirementProbe {
+            #[\Override]
+            public function answer(array $requirements): array
+            {
+                return isset($requirements['class Broken '])
+                    ? throw new \RuntimeException('no answer')
+                    : array_map(static fn(): ?string => null, $requirements);
+            }
+        };
+        $broken = "<?php\n// psalm-tester: requires class Broken\n" . self::EXPECTS;
+
+        $plan = self::plan(['A' => self::NEEDS_Y, 'B' => $broken], $probe, ['A']);
+        self::assertSame([['/s/fixtures/A'], null], [$plan->fixtures, $plan->obstacle]);
+        // it may be skipped here, so it is no control
+        self::assertNull($plan->control);
+
+        self::assertSame('no answer', self::plan(['A' => self::NEEDS_Y, 'B' => $broken], $probe, null)->obstacle);
+    }
+
     public function testAScopeLeavesTheOthersOut(): void
     {
         $plan = self::plan(['A' => '<?php', 'B' => '<?php'], [], ['A']);
@@ -101,10 +126,10 @@ final class PlannerTest extends TestCase
 
     /**
      * @param array<string, string> $fixtures
-     * @param array<string, ?string> $answers
+     * @param array<string, ?string>|RequirementProbe $answers
      * @param ?list<string> $scope
      */
-    private static function plan(array $fixtures, array $answers, ?array $scope): RunPlan
+    private static function plan(array $fixtures, array|RequirementProbe $answers, ?array $scope): RunPlan
     {
         $path = static fn(string $name): string => '/s/fixtures/' . $name;
         $suite = new Suite('/s', new SuiteConfig('/s/psalm.xml', ''), array_map($path, array_keys($fixtures)), []);
@@ -113,7 +138,7 @@ final class PlannerTest extends TestCase
         return (new Planner(1, true))->plan(
             [$selection],
             [new Snapshot(array_combine($suite->fixtures, $fixtures), '')],
-            new FixedProbe($answers),
+            \is_array($answers) ? new FixedProbe($answers) : $answers,
         )[0];
     }
 }
