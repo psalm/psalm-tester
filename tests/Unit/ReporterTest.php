@@ -193,7 +193,7 @@ final class ReporterTest extends TestCase
                 '<?php  ' => [new Finding('assert_type', Verdict::Fail, 'expected "a<b>"', 3, 2), new Finding('malformed_marker', Verdict::Fail, "bad \x01\xFF byte", 4, 2)],
                 '<?php   ' => [new Finding('assert_type', Verdict::Fail, 'x', 3), new Finding('assert_type_not_analysed', Verdict::Unchecked, 'y', 4)],
             ]),
-            self::suite('b', ['<?php' => [new Finding('nothing_proved', Verdict::Unchecked, 'The run proved nothing')]], [new Finding('no_evidence', Verdict::Unchecked, 'Psalm crashed')]),
+            self::suite('b', ['<?php' => [new Finding('nothing_proved', Verdict::Unchecked, 'The run proved nothing')], '<?php ' => [new Finding('nothing_proved', Verdict::Unchecked, 'The run proved nothing'), new Finding('malformed_directive', Verdict::Fail, 'z', 2)]], [new Finding('no_evidence', Verdict::Unchecked, 'Psalm crashed')]),
         ]);
 
         self::assertSame(<<<XML
@@ -213,12 +213,15 @@ final class ReporterTest extends TestCase
             a/fixtures/3.php:4: y</error>
                 </testcase>
               </testsuite>
-              <testsuite name="b" tests="2" failures="0" errors="2" skipped="0" time="0.310">
+              <testsuite name="b" tests="3" failures="0" errors="3" skipped="0" time="0.310">
                 <testcase name="b" classname="b" file="b">
                   <error message="b: Psalm crashed" type="unchecked">b: Psalm crashed</error>
                 </testcase>
                 <testcase name="b/fixtures/0.php" classname="b" file="b/fixtures/0.php">
                   <error message="b/fixtures/0.php: The run proved nothing" type="unchecked">b/fixtures/0.php: The run proved nothing</error>
+                </testcase>
+                <testcase name="b/fixtures/1.php" classname="b" file="b/fixtures/1.php">
+                  <error message="b/fixtures/1.php:2: z" type="unchecked">b/fixtures/1.php:2: z</error>
                 </testcase>
               </testsuite>
             </testsuites>
