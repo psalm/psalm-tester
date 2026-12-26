@@ -50,7 +50,8 @@
         "shipmonk/composer-dependency-analyser": "^1.8"
     },
     "suggest": {
-        "ext-pcntl": "Worker threads inside a suite, and cleanup when a run is interrupted"
+        "ext-pcntl": "Worker threads inside a suite, and cleanup when a run is interrupted",
+        "llm/skills": "Copies the agent skills of this package into the project"
     },
     "autoload": {
         "psr-4": {
@@ -75,6 +76,9 @@
         "branch-alias": {
             "dev-main": "0.1.x-dev"
         }
+        },
+        "skills": {
+            "source": "skills"
     },
     "scripts": {
         "cs": "php-cs-fixer fix --dry-run --diff --verbose",

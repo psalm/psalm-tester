@@ -2,7 +2,7 @@
 
 Tests what Psalm reports, for authors of Psalm plugins, stubs and configs. A test is a plain PHP file: expected errors are `// error:` comments, expected types are `Psalm\Testing\assertType()` calls. Psalm itself checks them with [`psalm --test`](https://psalm.dev/docs/running_psalm/command_line_usage/#testing-what-psalm-reports). psalm/tester finds the suites, runs them beside each other, skips fixtures whose requirements do not hold, fills in expectations, and reports. A run never passes on something that was not checked.
 
-[Migrating an existing test suite](docs/migrating.md) · [Upgrading from alies-dev/psalm-tester](UPGRADING.md) · [JSON report](docs/json-report.md) · [Agent skills](skills) · [Changelog](CHANGELOG.md)
+[Migrating an existing test suite](docs/migrating.md) · [Upgrading from alies-dev/psalm-tester](UPGRADING.md) · [JSON report](docs/json-report.md) · [AI agents](#using-with-ai-agents) · [Changelog](CHANGELOG.md)
 
 ## Install
 
@@ -197,9 +197,11 @@ It writes nothing and exits with 1 when a `?` cannot be filled, when something i
 
 A `?` that is not filled in fails, in `run` and in `psalm --test`.
 
-### `init`
+### `init [--skills]`
 
 Writes the first suite, see [Quick start](#quick-start). It writes nothing when `tests/psalm/default/` exists.
+
+`--skills` also adds the [agent skills](#using-with-ai-agents), and works in a project that has the suite too. It leaves entries that exist alone, and copies the skills where it cannot link them.
 
 ### Shell completion
 
@@ -332,6 +334,29 @@ Fastest of several runs with Psalm 7.53 on a 16 core M4 that was also doing othe
 - By default a run uses one job per core, but no more than one per GB of free memory. Lower `--jobs` if the machine swaps.
 - While you work on one fixture, pass its path.
 
-## Agents
+## Using with AI agents
 
-The package ships skills for coding agents: [writing fixtures](skills/psalm-tester-write-fixtures/SKILL.md) and [migrating a test suite](skills/psalm-tester-migrate/SKILL.md). Copy or link them into the skills directory of your agent. [llms.txt](llms.txt) is an index of the documentation.
+The package ships two [agent skills](https://agentskills.io): [psalm-tester-write-fixtures](skills/psalm-tester-write-fixtures/SKILL.md) and [psalm-tester-migrate](skills/psalm-tester-migrate/SKILL.md). Agents do not look into `vendor/`, so add them to your project, in one of these ways:
+
+- Link them into `.agents/skills/` (Codex, Cursor, Amp and others) and `.claude/skills/` (Claude Code):
+
+    ```shell
+    vendor/bin/psalm-tester init --skills
+    ```
+
+    By hand:
+
+    ```shell
+    mkdir -p .agents/skills .claude/skills
+    ln -s ../../vendor/psalm/tester/skills/psalm-tester-write-fixtures .agents/skills/psalm-tester-write-fixtures
+    ln -s ../../vendor/psalm/tester/skills/psalm-tester-write-fixtures .claude/skills/psalm-tester-write-fixtures
+    ```
+
+- Let [`llm/skills`](https://github.com/roxblnfk/skills) copy them, and update the copies when Composer updates the package:
+
+    ```shell
+    composer require --dev llm/skills
+    composer skills:init --quick --target=.agents/skills --alias=.claude/skills
+    ```
+
+[llms.txt](llms.txt) is an index of the documentation.

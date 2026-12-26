@@ -8,7 +8,9 @@ use Psalm\Tester\Project;
 use Symfony\Component\Console\Attribute\AsCommand;
 use Symfony\Component\Console\Command\Command;
 use Symfony\Component\Console\Input\InputInterface;
+use Symfony\Component\Console\Input\InputOption;
 use Symfony\Component\Console\Output\OutputInterface;
+use Symfony\Component\Filesystem\Exception\IOException;
 use Symfony\Component\Filesystem\Filesystem;
 
 /**
@@ -20,6 +22,8 @@ final class InitCommand extends Command
     private const SUITE = 'tests/psalm/default';
     private const IGNORED = '.psalm-tester-*.xml';
     private const SCRIPT = 'test:psalm';
+    private const SKILLS = __DIR__ . '/../../skills';
+    private const AGENTS = ['.agents/skills', '.claude/skills'];
 
     private const FIXTURE = <<<'PHP'
         <?php // An example: replace it with what your plugin changes
@@ -46,12 +50,13 @@ final class InitCommand extends Command
     #[\Override]
     protected function configure(): void
     {
-        $this->setHelp(<<<'TXT'
+        $this->addOption('skills', null, InputOption::VALUE_NONE, 'Also link the agent skills of this package into .agents/skills/ and .claude/skills/')->setHelp(<<<'TXT'
             Writes a first suite, tests/psalm/default/, with a psalm.xml for the plugin that composer.json names in
             extra.psalm.pluginClass (else for the files in stubs/) and one example fixture. Adds .psalm-tester-*.xml to
             .gitignore and a script test:psalm to composer.json, and prints the step for CI.
 
-            It never changes a suite: when tests/psalm/default/ exists, it writes nothing.
+            It never changes a suite: when tests/psalm/default/ exists, it writes nothing. With <info>--skills</info> it then still
+            adds the skills. It leaves a skill that exists alone.
             TXT);
     }
 
@@ -65,8 +70,19 @@ final class InitCommand extends Command
             throw new Refusal('There is no composer.json here.');
         }
 
-        if (\file_exists($this->directory . '/' . self::SUITE)) {
+        $hasSkills = $input->getOption('skills') === true;
+        $hasSuite = \file_exists($this->directory . '/' . self::SUITE);
+
+        if ($hasSuite && !$hasSkills) {
             throw new Refusal(self::SUITE . '/ exists: init writes nothing.');
+        }
+
+        if ($hasSkills) {
+            $this->addSkills($output);
+        }
+
+        if ($hasSuite) {
+            return 0;
         }
 
         $this->write($output, self::SUITE . '/psalm.xml', $this->config(new Project($this->directory)));
@@ -92,6 +108,42 @@ final class InitCommand extends Command
         $vendor = \str_starts_with($vendor, $this->directory . '/') ? $up . \substr($vendor, \strlen($this->directory) + 1) : $vendor;
         $class = $project->pluginClass();
         $stubs = $class === null ? $this->stubs() : [];
+    /**
+     * Agents do not look into vendor/.
+     */
+    private function addSkills(OutputInterface $output): void
+    {
+        $filesystem = new Filesystem();
+        $installed = (new Project($this->directory))->vendorDirectory() . '/psalm/tester/skills';
+        $isInstalled = \is_dir($installed);
+        $directories = \glob(($isInstalled ? $installed : self::SKILLS) . '/*', \GLOB_ONLYDIR);
+
+        foreach (self::AGENTS as $agent) {
+            foreach ($directories === false ? [] : $directories as $skill) {
+                $name = $agent . '/' . \basename($skill);
+                $link = $this->directory . '/' . $name;
+
+                if (\file_exists($link) || \is_link($link)) {
+                    $output->writeln('Exists ' . $name);
+
+                    continue;
+                }
+
+                try {
+                    // relative, so that it holds in every clone, which a link out of the project does not
+                    $isInstalled
+                        ? $filesystem->symlink(\rtrim($filesystem->makePathRelative($skill, \dirname($link)), '/'), $link)
+                        : $filesystem->mirror($skill, $link);
+                } catch (IOException) {
+                    // Windows, for example
+                    $filesystem->mirror($skill, $link);
+                }
+
+                $output->writeln('Wrote ' . $name);
+            }
+        }
+    }
+
         $escape = static fn(string $text): string => \htmlspecialchars($text, \ENT_XML1 | \ENT_QUOTES);
         $subject = '';
 

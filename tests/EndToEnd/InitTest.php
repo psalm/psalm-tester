@@ -97,6 +97,37 @@ final class InitTest extends TestCase
         self::assertSame($json, \file_get_contents($root . '/composer.json'));
     }
 
+    public function testSkills(): void
+    {
+        $root = $this->directory();
+        self::write($root, [
+            'composer.json' => self::STUBS,
+            'tests/psalm/default/psalm.xml' => 'mine',
+            'vendor/psalm/tester/skills/one/SKILL.md' => 'new',
+            'vendor/psalm/tester/skills/two/SKILL.md' => 'two',
+            '.claude/skills/one/SKILL.md' => 'mine',
+        ]);
+
+        [$exitCode, $output, $error] = $this->command(['init', '--skills'], $root);
+
+        self::assertSame([0, ''], [$exitCode, $error]);
+        self::assertSame("Wrote .agents/skills/one\nWrote .agents/skills/two\nExists .claude/skills/one\nWrote .claude/skills/two\n", $output);
+        self::assertSame('../../vendor/psalm/tester/skills/two', \readlink($root . '/.claude/skills/two'));
+        self::assertSame('new', \file_get_contents($root . '/.agents/skills/one/SKILL.md'));
+        self::assertSame('mine', \file_get_contents($root . '/.claude/skills/one/SKILL.md'));
+    }
+
+    public function testSkillsOfATesterOutsideTheProjectAreCopied(): void
+    {
+        $root = $this->directory();
+        self::write($root, ['composer.json' => self::STUBS]);
+
+        self::assertSame(0, $this->command(['init', '--skills'], $root)[0]);
+        self::assertFileExists($root . '/tests/psalm/default/psalm.xml');
+        self::assertFalse(\is_link($root . '/.agents/skills/psalm-tester-migrate'));
+        self::assertFileExists($root . '/.agents/skills/psalm-tester-migrate/SKILL.md');
+    }
+
     public function testWithoutAPackage(): void
     {
         self::assertSame(1, $this->command(['init'], $root = $this->directory())[0]);
