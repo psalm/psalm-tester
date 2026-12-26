@@ -294,10 +294,16 @@ final class Verifier
         }
 
         if ($issue->type === Issue::UNCHECKED) {
-            // the end of the file is missing, or one call. Psalm 6 gives the start of a file as 1, where no call can be
+            // the end of the file is missing, one call, or on Psalm 6 the code after an error. Its start is 1 there, where no call can be
             $isFile = $issue->from <= 1;
 
-            return new Finding($isFile ? 'not_analysed' : 'assert_type_not_analysed', Verdict::Unchecked, $issue->message, $isFile ? null : $issue->line, $isFile ? null : $issue->column);
+            $kind = match (true) {
+                $isFile => 'not_analysed',
+                str_contains($issue->message, 'assertType()') => 'assert_type_not_analysed',
+                default => 'code_not_analysed',
+            };
+
+            return new Finding($kind, Verdict::Unchecked, $issue->message, $isFile ? null : $issue->line, $isFile ? null : $issue->column);
         }
 
         if ($issue->type === Issue::MISMATCHED_TYPE) {

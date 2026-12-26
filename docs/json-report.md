@@ -116,6 +116,7 @@ A problem in the source of such a file has one of the kinds that `details` uses 
 | `placeholder_assert_type` | `verdict` (`placeholder`), `expected`, `actual` |
 | `assert_type_conflict`: one call, analysed with different types | `actual`, a list |
 | `assert_type_not_analysed` | |
+| `code_not_analysed`: Psalm 6 skipped the code after an error | |
 | `assert_type_in_string` | |
 | `missing_issue` | `type`, `text` (or `null`), `expected_line`: the line that has to have the error, while `line` is the line of the comment |
 | `unexpected_issue`, `unexpected_info` | `type`, `issue_message` |

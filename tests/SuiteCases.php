@@ -48,11 +48,7 @@ final class SuiteCases
         ], 0);
 
         // the example suite has a marker for an error that is no taint
-        yield 'a marker that Psalm 6 cannot see' => new SuiteCase(
-            ['psalm.xml' => self::config('', 'runTaintAnalysis="true"')],
-            0,
-            onPsalm6: [2, ['fail fixtures/Forbidden.php: missing_issue@5, missing_issue@7']],
-        );
+        yield 'a marker for another error in a taint analysis' => new SuiteCase(['psalm.xml' => self::config('', 'runTaintAnalysis="true"')], 0);
 
         yield 'a marker in another project file' => new SuiteCase([
             'psalm.xml' => self::config('<file name="Extra.php"/>'),
@@ -75,6 +71,20 @@ final class SuiteCases
         yield 'a missing error' => new SuiteCase(['fixtures/A.php' => "<?php\n\$_ = example_answer(); // error: ExampleForbiddenCall\n"], 2, ['fail fixtures/A.php: missing_issue@2']);
 
         yield 'an extra error' => new SuiteCase(['fixtures/A.php' => "<?php\n\$_ = example_forbidden();\n"], 2, ['fail fixtures/A.php: unexpected_issue@2']);
+
+        yield 'an extra error in a taint analysis' => new SuiteCase(
+            ['psalm.xml' => self::config('', 'runTaintAnalysis="true"'), 'fixtures/A.php' => "<?php\n\$_ = example_forbidden();\n"],
+            2,
+            ['fail fixtures/A.php: unexpected_issue@2'],
+        );
+
+        // Psalm 6 stops at such an error, Psalm 7 goes on
+        yield 'an extra error after an expected one' => new SuiteCase(
+            ['fixtures/A.php' => "<?php\n\$a = null;\n\$a->b(); // error: NullReference\n\$_ = example_forbidden();\n"],
+            2,
+            ['fail fixtures/A.php: unexpected_issue@4'],
+            onPsalm6: [255, ['unchecked fixtures/A.php: code_not_analysed@4']],
+        );
 
         yield 'a second error of a line' => new SuiteCase(
             ['fixtures/A.php' => "<?php\n\$_ = example_forbidden() + example_forbidden(); // error: ExampleForbiddenCall\n"],

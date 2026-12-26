@@ -41,15 +41,16 @@ final readonly class Capabilities
         $source = $package['install_path'] ?? \dirname($real);
         $version = $package['pretty_version'] ?? self::askVersion($real);
 
-        // it takes paths since 6.23 and 7.54, and its receipt names them and the files of the plugins
-        if (!str_contains((string) @file_get_contents($source . '/src/Psalm/Internal/Testing/TestRun.php'), "'selection'")) {
-            throw new \InvalidArgumentException(\sprintf('%s is Psalm %s, which psalm-tester cannot read: it needs Psalm 6.23 or later, or 7.54 or later.', $binary, $version));
+        $major = self::major([$package['version'] ?? $version, ...$package['aliases'] ?? [], ...self::branchAlias($source, $version)]);
+        $testRun = (string) @file_get_contents($source . '/src/Psalm/Internal/Testing/TestRun.php');
+
+        // it takes paths since 6.23 and 7.54, and tells which code it skipped after an error since 6.23.1
+        if (!str_contains($testRun, "'selection'") || ($major === 6 && !str_contains($testRun, 'Witness::SKIPPED'))) {
+            throw new \InvalidArgumentException(\sprintf('%s is Psalm %s, which psalm-tester cannot read: it needs Psalm 6.23.1 or later, or 7.54 or later.', $binary, $version));
         }
 
-        $major = self::major([$package['version'] ?? $version, ...$package['aliases'] ?? [], ...self::branchAlias($source, $version)]);
-
         if ($major === null) {
-            throw new \InvalidArgumentException(\sprintf('%s is Psalm %s, which may be Psalm 6 or 7: pass --psalm=PATH with Psalm 6.23 or later, or 7.54 or later, or with a branch that has such an alias.', $binary, $version));
+            throw new \InvalidArgumentException(\sprintf('%s is Psalm %s, which may be Psalm 6 or 7: pass --psalm=PATH with Psalm 6.23.1 or later, or 7.54 or later, or with a branch that has such an alias.', $binary, $version));
         }
 
         return new self($binary, $version, (string) realpath($source), \function_exists('pcntl_fork'), $major === 6);

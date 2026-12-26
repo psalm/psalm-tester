@@ -49,10 +49,10 @@ jobs:
         psalm: ['^7.54']
         dependencies: [highest]
         include:
-          - {php: 8.2, psalm: '^6.23', dependencies: highest}
-          - {php: 8.5, psalm: '^6.23', dependencies: highest}
+          - {php: 8.2, psalm: '^6.23.1', dependencies: highest}
+          - {php: 8.5, psalm: '^6.23.1', dependencies: highest}
           # on PHP 8.4 and later the workers of Psalm crash with the oldest amphp packages
-          - {php: 8.2, psalm: '^6.23', dependencies: lowest}
+          - {php: 8.2, psalm: '^6.23.1', dependencies: lowest}
           - {php: 8.2, psalm: '^7.54', dependencies: lowest}
           - {php: 8.3, psalm: '^7.54', dependencies: lowest}
     steps:
@@ -92,7 +92,7 @@ jobs:
             ref: 6e5ca7dd019e502f24824c138cb54fc8f485d2e2
             suites: b99012fbb962f5c371ef1558f09366b6efa8ae09
             version: 0.22.99
-            psalm: 6.23.0
+            psalm: 6.23.1
             composer: composer.json
     steps:
       - uses: actions/checkout@v6

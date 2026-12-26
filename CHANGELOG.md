@@ -6,7 +6,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Ste
 
 ### Added
 
-- Psalm 6.23 and later is supported, beside Psalm 7.54 and later. See [what is different on Psalm 6](README.md#psalm-6).
+- Psalm 6.23.1 and later is supported, beside Psalm 7.54 and later. 6.23.0 is not, since its `psalm --test` hid errors. See [what is different on Psalm 6](README.md#psalm-6).
 
 ### Changed
 
