@@ -163,14 +163,21 @@ final class ReporterTest extends TestCase
     public function testControlCharactersAreShown(): void
     {
         $result = new RunResult('/p', '7.54.0', [self::suite('a', [
-            "<?php // \e[8m\u{9b}8m é\tx\r" => [new Finding('unexpected_issue', Verdict::Fail, "A: \e[1A\x7f\0", 1, 7)],
+            "<?php // \e[8m\u{9b}8m \x9b8m é\u{45b}\tx\r" => [new Finding('unexpected_issue', Verdict::Fail, "A: \e[1A\x7f\0", 1, 7)],
         ], [new Finding('no_evidence', Verdict::Unchecked, "Psalm crashed\n\e[2K\rOK")])]);
         $text = (new TextReporter())->render($result);
 
         self::assertSame(0, preg_match('/(?![\n\t])\p{Cc}/u', $text));
-        self::assertStringContainsString("    1 | <?php // \\x1B[8m\\u{9B}8m é\tx\n", $text);
+        self::assertStringContainsString("    1 | <?php // \\x1B[8m\\u{9B}8m \\x9B8m é\u{45b}\tx\n", $text);
         self::assertStringContainsString('A: \x1B[1A\x7F\x00', $text);
         self::assertStringContainsString("Psalm crashed\n  \\x1B[2K\\x0DOK\n", $text);
+    }
+
+    public function testTheMarkIsUnderItsColumnAfterControlCharacters(): void
+    {
+        $result = new RunResult('/p', '7.54.0', [self::suite('a', ["<?php /* \e */ f();" => [new Finding('unexpected_issue', Verdict::Fail, 'A: b', 1, 15)]])]);
+
+        self::assertStringContainsString("    1 | <?php /* \\x1B */ f();\n      |                  ^ A: b\n", (new TextReporter())->render($result));
     }
 
     public function testGithub(): void

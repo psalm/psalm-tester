@@ -58,7 +58,10 @@ final readonly class TextReporter implements Reporter
     public static function printable(string $text): string
     {
         return (string) preg_replace_callback(
-            '/[\x00-\x08\x0B-\x1F\x7F]|\xC2([\x80-\x9F])/',
+            '/[\x00-\x08\x0B-\x1F\x7F]|\xC2([\x80-\x9F])'
+                // the bytes 80 to 9F are control characters too where they are no part of a UTF-8 character
+                . '|(?:[\xC2-\xDF]|\xE0[\xA0-\xBF]|[\xE1-\xEF][\x80-\xBF]|\xF0[\x90-\xBF][\x80-\xBF]|[\xF1-\xF4][\x80-\xBF]{2})[\x80-\xBF](*SKIP)(*FAIL)'
+                . '|[\x80-\x9F]/',
             static fn(array $match): string => \sprintf(isset($match[1]) ? '\u{%X}' : '\x%02X', \ord($match[1] ?? $match[0])),
             $text,
         );
@@ -160,7 +163,7 @@ final readonly class TextReporter implements Reporter
         $source = rtrim($source, "\r");
         $gutter = str_repeat(' ', \strlen((string) $line) + 4);
         // tabs stay tabs, so that the mark is under its column
-        $before = (string) preg_replace('/[^\t]/u', ' ', substr($source, 0, max(0, ($column ?? 1) - 1)));
+        $before = (string) preg_replace('/[^\t]/u', ' ', self::printable(substr($source, 0, max(0, ($column ?? 1) - 1))));
 
         return \sprintf(
             "  %s:%d%s\n    %d | %s\n%s | %s%s%s\n",
