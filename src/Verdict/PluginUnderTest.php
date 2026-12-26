@@ -30,10 +30,16 @@ final readonly class PluginUnderTest
      * @param ?string $class null for the one composer.json names
      * @param list<string> $autoloadFiles those Psalm loads
      * @return ?self null for a package that is no plugin: stubs or a config
+     * @throws \InvalidArgumentException
      */
     public static function of(Project $project, ?string $class, array $autoloadFiles): ?self
     {
+        $isNamed = $class !== null;
         $class = ltrim($class ?? $project->pluginClass() ?? '', '\\');
+
+        if ($isNamed && $class === '') {
+            throw new \InvalidArgumentException('The plugin under test needs the name of a class.');
+        }
 
         if ($class === '' && $project->type() !== 'psalm-plugin') {
             return null;

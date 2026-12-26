@@ -35,6 +35,8 @@ final class RunTest extends TestCase
     #[TestWith([['run', 'tests/Suites'], 'is not inside a suite'])]
     #[TestWith([['run', '--filter=Nothing', 'tests/Suites/example'], 'No fixture has a path or title that matches Nothing.'])]
     #[TestWith([['run', '--filter=(', 'tests/Suites/example'], 'is not a valid regular expression'])]
+    #[TestWith([['run', '--plugin=', 'tests/Suites/example'], 'The plugin under test needs the name of a class.'])]
+    #[TestWith([['run', '--plugin=\\', 'tests/Suites/example'], 'The plugin under test needs the name of a class.'])]
     #[TestWith([['bless'], 'Not enough arguments (missing: "fixture").'])]
     #[TestWith([['bless', 'tests/Suites/example/psalm.xml'], 'is not a fixture'])]
     #[TestWith([['bless', 'tests/Suites/example/fixtures'], 'is not a fixture'])]
@@ -503,6 +505,7 @@ final class RunTest extends TestCase
         self::assertStringNotContainsString('"ext-posix": "*"', (string) file_get_contents(self::ROOT . '/composer.json'));
         $suite = $this->suite(['fixtures/A.php' => "<?php\n\$_ = example_forbidden();\n"]);
         $process = proc_open(
+            [PHP_BINARY, '-d', 'disable_functions=' . $functions, self::ROOT . '/bin/psalm-tester', 'run', '--format=text', '--jobs=4', '--no-cache', '--plugin=' . self::PLUGIN, $suite, $this->suite()],
             [['file', '/dev/null', 'r'], ['file', $output = $this->directory() . '/out', 'w'], ['file', '/dev/null', 'w']],
             $pipes,
             self::ROOT,
@@ -522,6 +525,7 @@ final class RunTest extends TestCase
     private function psalmTester(array $arguments, array $environment = [], ?string $directory = null): array
     {
         if ($directory === null && $arguments !== [] && $arguments[0] === 'run') {
+            $arguments[] = '--plugin=' . self::PLUGIN;
         }
 
         $files = [$this->directory() . '/out', $this->directory() . '/err'];
