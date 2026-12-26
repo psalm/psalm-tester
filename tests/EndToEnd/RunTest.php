@@ -419,7 +419,7 @@ final class RunTest extends TestCase
     public function testTheFullOutputOfACrashIsOnlyForThisUser(): void
     {
         $directory = $this->directory();
-        self::write($directory, ['src/Psalm/Internal/Testing/TestRun.php' => "'selection'", 'psalm' => "#!/usr/bin/env php\n<?php echo str_repeat(\"line\\n\", 30); exit(9);"]);
+        self::write($directory, ['src/Psalm/Internal/Testing/TestRun.php' => "'selection'", 'psalm' => "#!/usr/bin/env php\n<?php if (in_array('--version', \$argv)) { exit('Psalm 7.54.0'); } echo str_repeat(\"line\\n\", 30); exit(9);"]);
 
         [, $output] = $this->psalmTester(['run', '--no-cache', '--psalm=' . $directory . '/psalm', $this->suite()], ['TMPDIR' => $directory]);
 
