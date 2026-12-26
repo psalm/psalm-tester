@@ -10,10 +10,16 @@ namespace Psalm\Tester;
 final class Files
 {
     /**
-     * Removes a directory as far as it can: what it leaves behind is only disk space.
+     * Removes a directory, or a link and not what it leads to, as far as it can: what is left is only disk space.
      */
     public static function remove(string $directory): void
     {
+        if (is_link($directory)) {
+            @unlink($directory);
+
+            return;
+        }
+
         if (!is_dir($directory)) {
             return;
         }
