@@ -1,0 +1,236 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Psalm\Tester\Tests\Unit;
+
+use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\TestCase;
+use Psalm\Tester\Plan\RunPlan;
+use Psalm\Tester\Report\JsonReporter;
+use Psalm\Tester\Report\TextReporter;
+use Psalm\Tester\RunResult;
+use Psalm\Tester\Suite\FixtureHead;
+use Psalm\Tester\Suite\Selection;
+use Psalm\Tester\Suite\Snapshot;
+use Psalm\Tester\Suite\Suite;
+use Psalm\Tester\Suite\SuiteConfig;
+use Psalm\Tester\Verdict\FileResult;
+use Psalm\Tester\Verdict\Finding;
+use Psalm\Tester\Verdict\SuiteResult;
+use Psalm\Tester\Verdict\Verdict;
+
+final class ReporterTest extends TestCase
+{
+    /**
+     * @param list<SuiteResult> $suites
+     */
+    #[DataProvider('provideResults')]
+    public function testText(array $suites, string $expected, bool $isVerbose = false): void
+    {
+        $text = (new TextReporter($isVerbose))->render(new RunResult('/p', '7.53.0', $suites));
+
+        self::assertSame($expected, (string) \preg_replace('/^psalm-tester \S+,/', 'psalm-tester,', $text));
+    }
+
+    /**
+     * @return iterable<string, array{0: list<SuiteResult>, 1: string, 2?: bool}>
+     */
+    public static function provideResults(): iterable
+    {
+        $wrong = new Finding('assert_type', Verdict::Fail, 'expected string, Psalm inferred int', 3, 2);
+
+        yield 'a wrong type' => [
+            [
+                self::suite('a', ["<?php\n\n\tassertType('string', \$cents);\n" => [$wrong], '<?php' => []]),
+                ...\array_map(static fn(string $name): SuiteResult => self::suite($name, ['<?php' => []]), ['b', 'c', 'd', 'e']),
+            ],
+            <<<TXT
+                psalm-tester, Psalm 7.53.0, 5 suites, 6 fixtures
+
+                FAIL  a/fixtures/0.php
+                      What it is about
+                  a/fixtures/0.php:3:2
+                    3 | \tassertType('string', \$cents);
+                      | \t^ expected string, Psalm inferred int
+
+                a  1 passed, 1 failed  0.3 s
+                (4 more suites passed)
+
+                FAILED: 5 passed, 1 failed. Exit code 2.
+
+                TXT,
+        ];
+
+        $code = "<?php\n\nf(); // error: A \"not defined\"\n";
+
+        yield 'another message is one mistake' => [
+            [self::suite('a', [$code => [
+                new Finding('unexpected_issue', Verdict::Fail, 'unexpected A: x is unknown', 3, 1, ['type' => 'A', 'issue_message' => 'x is unknown']),
+                new Finding('unexpected_issue', Verdict::Fail, 'unexpected B: y', 3, 1, ['type' => 'B', 'issue_message' => 'y']),
+                new Finding('missing_issue', Verdict::Fail, 'no A', 3, 6, ['type' => 'A', 'text' => 'not defined', 'expected_line' => 3]),
+            ]])],
+            <<<'TXT'
+                psalm-tester, Psalm 7.53.0, 1 suite, 1 fixture
+
+                FAIL  a/fixtures/0.php
+                      What it is about
+                  a/fixtures/0.php:3:1
+                    3 | f(); // error: A "not defined"
+                      | ^ unexpected B: y
+                  a/fixtures/0.php:3:6
+                    3 | f(); // error: A "not defined"
+                      |      ^ the message differs: expected a part "not defined", Psalm reported "x is unknown"
+
+                a  0 passed, 1 failed  0.3 s
+
+                FAILED: 0 passed, 1 failed. Exit code 2.
+
+                TXT,
+        ];
+
+        yield 'a run that proved nothing says so once' => [
+            [self::suite(
+                'a',
+                ['<?php' => [new Finding('nothing_proved', Verdict::Unchecked, 'nothing')], '<?php ' => [new Finding('nothing_proved', Verdict::Unchecked, 'nothing')]],
+                [new Finding('no_evidence', Verdict::Unchecked, "Psalm crashed\nwith a trace")],
+            )],
+            <<<'TXT'
+                psalm-tester, Psalm 7.53.0, 1 suite, 2 fixtures
+
+                UNCHECKED  a
+                  Psalm crashed
+                  with a trace
+
+                a  0 passed, 2 unchecked  0.3 s
+
+                NOT CHECKED: 0 passed, 2 unchecked. Exit code 255: what was not checked is not known to pass.
+
+                TXT,
+        ];
+
+        $outside = static fn(string $file, int $line): Finding => new Finding('issue_outside', Verdict::Fail, 'A: b', $line, 1, ['file' => $file, 'type' => 'A']);
+
+        yield 'errors outside the suite are grouped' => [
+            [self::suite('a', ['<?php' => []], [$outside('/p/src/A.php', 1), $outside('/p/vendor/x/y/A.php', 2), $outside('/p/vendor/x/y/B.php', 3)])],
+            <<<'TXT'
+                psalm-tester, Psalm 7.53.0, 1 suite, 1 fixture
+
+                FAIL  a
+                  Errors outside the files of the suite:
+                  vendor/x/y/A.php:2: A: b (and 1 more of this type in vendor/x/y)
+                  src/A.php:1: A: b
+
+                a  1 passed  0.3 s
+
+                FAILED: 1 passed. Exit code 2.
+
+                TXT,
+        ];
+
+        yield 'a scoped run with a skip and an info' => [
+            [self::suite(
+                'a',
+                ['<?php' => [new Finding('unexpected_info', null, 'info: A: b', 1, 1)], '<?php ' => [new Finding('skipped', Verdict::Skipped, 'requires x', 2)], '<?php  ' => []],
+                notChecked: ['2 issues'],
+                scope: ['0', '1'],
+            )],
+            <<<'TXT'
+                psalm-tester, Psalm 7.53.0, scoped: 2 of 3 fixtures of a
+
+                a  1 passed, 1 skipped  0.3 s
+                  1 skipped: requires x
+                  not checked in a scoped run: 2 issues
+
+                OK (scoped): 1 passed, 1 skipped. 1 fixture was not analysed: run `vendor/bin/psalm-tester run a` before pushing.
+                Exit code 0.
+
+                TXT,
+        ];
+    }
+
+    public function testVerboseShowsInfosAndPasses(): void
+    {
+        $result = new RunResult('/p', '7.53.0', [self::suite('a', ['<?php f();' => [new Finding('unexpected_info', null, 'info: A: b', 1, 7)], '<?php' => []])]);
+        $text = (new TextReporter(true))->render($result);
+
+        self::assertStringContainsString("PASS  a/fixtures/0.php\n", $text);
+        self::assertStringContainsString("    1 | <?php f();\n      |       ^ info: A: b\n", $text);
+        self::assertStringContainsString("PASS  a/fixtures/1.php\n", $text);
+    }
+
+    /** The parts a program reads, whose change needs a new version of the report. */
+    public function testJson(): void
+    {
+        $result = new RunResult('/p', '7.53.0', [self::suite('a', [
+            '<?php' => [new Finding('assert_type', Verdict::Fail, 'expected int, Psalm inferred 1', 3, 2, ['verdict' => 'different', 'expected' => 'int', 'actual' => '1'])],
+        ], [new Finding('issue_outside', Verdict::Fail, 'A: b', 7, 1, ['file' => '/p/src/A.php', 'type' => 'A'])])]);
+
+        self::assertSame([
+            'version' => 1,
+            'exit' => 2,
+            'suites' => [[
+                'suite' => 'a',
+                'psalm' => '7.53.0@1',
+                'producer' => 'native',
+                'verdict' => 'fail',
+                'exit' => 2,
+                'scope' => null,
+                'problems' => [['verdict' => 'fail', 'kind' => 'issue_outside', 'file' => 'src/A.php', 'line' => 7, 'message' => 'A: b']],
+                'not_checked' => [],
+                'issues' => [],
+                'notes' => [],
+                'files' => [[
+                    'file' => 'a/fixtures/0.php',
+                    'kind' => 'fixture',
+                    'title' => 'What it is about',
+                    'description' => '',
+                    'verdict' => 'fail',
+                    'displayed' => true,
+                    'reasons' => ['a/fixtures/0.php:3: expected int, Psalm inferred 1'],
+                    'notes' => [],
+                    'details' => [[
+                        'file' => 'a/fixtures/0.php',
+                        'kind' => 'assert_type',
+                        'line' => 3,
+                        'column' => 2,
+                        'message' => 'expected int, Psalm inferred 1',
+                        'verdict' => 'different',
+                        'expected' => 'int',
+                        'actual' => '1',
+                    ]],
+                ]],
+            ]],
+        ], \json_decode((new JsonReporter())->render($result), true));
+    }
+
+    /**
+     * @param non-empty-array<string, list<Finding>> $fixtures contents => findings; named by their number
+     * @param list<Finding> $problems
+     * @param list<string> $notChecked
+     * @param ?list<string> $scope
+     */
+    private static function suite(string $name, array $fixtures, array $problems = [], array $notChecked = [], ?array $scope = null): SuiteResult
+    {
+        $directory = '/p/' . $name;
+        $paths = \array_map(static fn(int $i): string => $directory . '/fixtures/' . $i . '.php', \range(0, \count($fixtures) - 1));
+        $suite = new Suite($directory, new SuiteConfig($directory . '/psalm.xml', ''), $paths, []);
+        $selection = $scope === null ? Selection::whole($suite) : Selection::scoped($suite, \array_map(static fn(string $i): string => $directory . '/fixtures/' . $i . '.php', $scope));
+        $skipped = [];
+        $files = [];
+
+        foreach (\array_values($fixtures) as $i => $findings) {
+            if (\in_array($paths[$i], $selection->fixtures, true)) {
+                $files[] = new FileResult($paths[$i], false, new FixtureHead('What it is about'), $findings);
+            }
+
+            if (($findings[0]->kind ?? '') === 'skipped') {
+                $skipped[$paths[$i]] = ['reason' => $findings[0]->message, 'line' => 2];
+            }
+        }
+
+        $plan = new RunPlan($selection, new Snapshot(\array_combine($paths, \array_keys($fixtures)), ''), [], $selection->fixtures, $skipped, \array_fill_keys(\array_diff($paths, $selection->fixtures), true));
+
+        return new SuiteResult($plan, '7.53.0@1', 'native', $files, $problems, $notChecked, seconds: 0.31);
+    }
+}

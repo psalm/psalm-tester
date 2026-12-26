@@ -1,0 +1,123 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Psalm\Tester;
+
+use Psalm\Tester\Plan\Capabilities;
+use Psalm\Tester\Plan\Planner;
+use Psalm\Tester\Plan\RunPlan;
+use Psalm\Tester\Plan\ScanCache;
+use Psalm\Tester\Produce\Evidence;
+use Psalm\Tester\Produce\NativeProducer;
+use Psalm\Tester\Produce\Producer;
+use Psalm\Tester\Produce\PsalmProcesses;
+use Psalm\Tester\Produce\Scheduler;
+use Psalm\Tester\Requirement\ComposerRuntimeProbe;
+use Psalm\Tester\Requirement\RequirementProbe;
+use Psalm\Tester\Suite\FixtureHead;
+use Psalm\Tester\Suite\Selection;
+use Psalm\Tester\Suite\Snapshot;
+use Psalm\Tester\Suite\SuiteLocator;
+use Psalm\Tester\Verdict\PluginUnderTest;
+use Psalm\Tester\Verdict\SuiteResult;
+use Psalm\Tester\Verdict\Verifier;
+
+/**
+ * The whole run as a library: the CLI is a thin layer over it, and an adapter for a test framework can be one too.
+ *
+ * @api
+ * @psalm-import-type Problem from FixtureHead
+ */
+final readonly class Tester
+{
+    private string $root;
+
+    /**
+     * @param string $root the project directory, where Psalm runs
+     * @param ?RequirementProbe $probe null to ask the project's Composer installation
+     * @param ?Producer $producer null for `psalm --test`
+     */
+    public function __construct(
+        string $root,
+        private ?RequirementProbe $probe = null,
+        private ?Producer $producer = null,
+    ) {
+        $real = \realpath($root);
+        $this->root = $real === false ? $root : $real;
+    }
+
+    /**
+     * @param list<string> $paths suite directories, their psalm.xml, fixtures or directories inside fixtures/; none for every tests/psalm/<suite>/psalm.xml
+     * @param bool $wholeSuite analyse the whole suite of each path and only narrow what is displayed
+     * @return non-empty-list<Selection>
+     * @throws \InvalidArgumentException when a path selects nothing
+     */
+    public function select(array $paths = [], bool $wholeSuite = false): array
+    {
+        return (new SuiteLocator($this->root))->locate($paths, $wholeSuite);
+    }
+
+    /**
+     * @param ?callable(SuiteResult): void $onSuite called for each suite when its run ends, in that order
+     * @throws \InvalidArgumentException when the installed Psalm cannot run suites
+     * @throws \RuntimeException when a file of a suite cannot be read
+     */
+    public function run(RunRequest $request, ?callable $onSuite = null): RunResult
+    {
+        $project = new Project($this->root);
+        $psalm = Capabilities::of($request->psalm ?? $project->vendorDirectory() . '/bin/psalm');
+        $plugin = PluginUnderTest::of($project, $request->plugin);
+        $slots = $request->slots ?? Machine::slots();
+        $processes = new PsalmProcesses();
+        $producer = $this->producer ?? new NativeProducer($psalm, $this->root, $processes);
+        $plans = (new Planner($slots, $psalm->canFork, $request->threads))->plan(
+            $request->selections,
+            \array_map(static fn(Selection $selection): Snapshot => Snapshot::take($selection->suite), $request->selections),
+            $this->probe ?? new ComposerRuntimeProbe($psalm->installation?->vendor, $this->root),
+        );
+        $cache = null;
+
+        if ($request->useCache && $this->producer === null) {
+            $cache = new ScanCache($project, $psalm, ScanCache::defaultBase());
+            $plans = \array_map(static fn(RunPlan $plan): RunPlan => $plan->withCacheDirectory($plan->obstacle === null ? $cache->directory($plan) : null), $plans);
+        }
+
+        $task = static function (RunPlan $plan) use ($producer, $plugin, $onSuite): SuiteResult {
+            $evidence = $plan->obstacle === null ? $producer->produce($plan) : Evidence::missing($plan->obstacle);
+            $result = Verifier::verify(
+                $plan,
+                $evidence,
+                $producer->name(),
+                $plan->snapshot->drift($plan->selection),
+                $plugin,
+                self::problemsOutside($plan, $evidence),
+            );
+            $onSuite === null || $onSuite($result);
+
+            return $result;
+        };
+        /** @var non-empty-list<SuiteResult> $suites one per plan */
+        $suites = $processes->guard(static fn(): array => (new Scheduler($slots))->run($plans, $task), static fn() => $cache?->close());
+
+        return new RunResult($this->root, $psalm->version, $suites);
+    }
+
+    /**
+     * The problems in the source of project files that Psalm analysed beside the suite's: their markers count too.
+     *
+     * @return array<string, list<Problem>>
+     */
+    private static function problemsOutside(RunPlan $plan, Evidence $evidence): array
+    {
+        $problems = [];
+
+        foreach ($evidence->receipt->analyzed ?? [] as $file) {
+            if (!isset($plan->snapshot->contents[$file])) {
+                $problems[$file] = FixtureHead::parse((string) @\file_get_contents($file))->problems;
+            }
+        }
+
+        return \array_filter($problems);
+    }
+}
