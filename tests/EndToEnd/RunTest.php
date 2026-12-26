@@ -145,6 +145,20 @@ final class RunTest extends TestCase
         self::assertSame($expectedExitCode, $exitCode);
     }
 
+    /**
+     * Psalm takes the plugin from the vendor directory of the environment, where a working copy is only a package.
+     */
+    public function testAPluginFromTheVendorDirectoryOfTheEnvironmentIsUnchecked(): void
+    {
+        $root = $this->pluginProject('src');
+        $other = $this->pluginProject('vendor/acme');
+
+        [$exitCode, $output] = $this->psalmTester(['run', '--no-cache', '--psalm=vendor/bin/psalm'], ['COMPOSER_VENDOR_DIR' => $other . '/vendor'], $root);
+
+        self::assertStringContainsString("The plugin under test, Acme\\Plugin, was loaded from $other/vendor/acme/Plugin.php, which is not the code of this project.", $output);
+        self::assertSame(255, $exitCode);
+    }
+
     public function testAPluginThatIsNotLoadedIsUnchecked(): void
     {
         $root = $this->pluginProject('src');

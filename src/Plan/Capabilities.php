@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Psalm\Tester\Plan;
 
 use Psalm\Tester\Installation;
+use Psalm\Tester\Project;
 
 /**
  * What the Psalm that analyses can do.
@@ -14,12 +15,14 @@ final readonly class Capabilities
     /**
      * @param string $binary
      * @param string $version as Composer or Psalm gives it
+     * @param string $source the directory of the package
      * @param bool $canFork Psalm can analyse with worker processes here
      * @param ?Installation $installation the Composer vendor directory Psalm is in
      */
     public function __construct(
         public string $binary,
         public string $version,
+        public string $source,
         public bool $canFork,
         public ?Installation $installation = null,
     ) {}
@@ -43,7 +46,7 @@ final readonly class Capabilities
             throw new \InvalidArgumentException(\sprintf('%s is Psalm %s, which has no --test: psalm-tester needs Psalm 7.51 or later.', $binary, $version));
         }
 
-        return new self($binary, $version, \function_exists('pcntl_fork'), $installation);
+        return new self($binary, $version, (string) \realpath($source), \function_exists('pcntl_fork'), $installation);
     }
 
     /**
@@ -58,6 +61,29 @@ final readonly class Capabilities
         return \preg_match('~^(?:#![^\n]*php|<\?php)~', $head) === 1
             ? [\PHP_BINARY, $this->binary, ...$arguments]
             : [$this->binary, ...$arguments];
+    }
+
+    /**
+     * The autoloaders this Psalm loads in a project, in its order (CliUtils::requireAutoloaders()): the one of the
+     * project, then its own.
+     *
+     * @return list<string>
+     */
+    public function autoloadFiles(Project $project): array
+    {
+        $files = [];
+
+        foreach ([$project->root => $project->vendorDirectory(), $this->source => $this->source . '/vendor'] as $root => $vendor) {
+            foreach ([$vendor . '/autoload.php', \dirname($root, 2) . '/autoload.php'] as $file) {
+                if (\is_file($file)) {
+                    $files[$file] = true;
+
+                    break;
+                }
+            }
+        }
+
+        return \array_keys($files);
     }
 
     private static function askVersion(string $binary): string

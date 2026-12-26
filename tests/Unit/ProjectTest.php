@@ -4,7 +4,11 @@ declare(strict_types=1);
 
 namespace Psalm\Tester\Tests\Unit;
 
+use Amp\NullCancellation;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
+use Psalm\Tester\Files;
+use Psalm\Tester\Requirement\ComposerRuntimeProbe;
 use Psalm\Tester\Plan\Capabilities;
 use Psalm\Tester\Plan\RunPlan;
 use Psalm\Tester\Plan\ScanCache;
@@ -22,20 +26,54 @@ final class ProjectTest extends TestCase
 {
     use RunsSuites;
 
-    public function testThePluginOfTheProject(): void
-    {
-        $root = $this->project();
+    /** VENDOR: where Acme\\ lies, from the vendor directory */
+    private const AUTOLOAD = '<?php require_once \'' . __DIR__ . '/../../vendor/composer/ClassLoader.php\'; $loader = new Composer\Autoload\ClassLoader(); $loader->addPsr4("Acme\\\\", __DIR__ . "VENDOR"); $loader->addPsr4("Lib\\\\", __DIR__ . "/lib"); $loader->register(); return $loader;';
 
-        self::assertEquals(new PluginUnderTest('Acme\Plugin', $root . '/src/Plugin.php', true), PluginUnderTest::of(new Project($root)));
-        self::assertEquals(new PluginUnderTest('Lib\Plugin', $root . '/vendor/lib/Plugin.php', false), PluginUnderTest::of(new Project($root), '\Lib\Plugin'));
-        self::assertEquals(new PluginUnderTest('Acme\Missing', null, false), PluginUnderTest::of(new Project($root), 'Acme\Missing'));
+    /**
+     * @param array<string, string> $files
+     */
+    #[DataProvider('providePlugins')]
+    public function testThePluginOfTheProject(array $files, ?string $class, string $environment, ?string $expected): void
+    {
+        $root = $this->project($files);
+        \putenv($environment === '' ? 'COMPOSER_VENDOR_DIR' : 'COMPOSER_VENDOR_DIR=' . $root . '/' . $environment);
+
+        try {
+            $project = new Project($root);
+            $autoloadFiles = Capabilities::of($root . '/vendor/bin/psalm')->autoloadFiles($project);
+            $plugin = PluginUnderTest::of($project, $class, $autoloadFiles, new ComposerRuntimeProbe($autoloadFiles, $root, new NullCancellation()));
+        } finally {
+            \putenv('COMPOSER_VENDOR_DIR');
+        }
+
+        self::assertSame($expected, $plugin === null ? null : \sprintf('%s %s %s%s', $plugin->class, Files::relative((string) $plugin->file, $root), $plugin->isInProject ? 'own' : 'foreign', $plugin->failure === null ? '' : ' failed'));
     }
 
-    public function testAPackageOfStubsHasNoPluginUnderTest(): void
+    /**
+     * @return iterable<string, array{array<string, string>, ?string, string, ?string}>
+     */
+    public static function providePlugins(): iterable
     {
-        $root = $this->project(['composer.json' => '{"autoload": {"psr-4": {"Acme\\\\": "src"}}}']);
+        $autoload = static fn(string $directory): string => \str_replace('VENDOR', $directory, self::AUTOLOAD);
 
-        self::assertNull(PluginUnderTest::of(new Project($root)));
+        yield 'the working copy' => [[], null, '', 'Acme\Plugin src/Plugin.php own'];
+        yield 'a package' => [[], '\Lib\Plugin', '', 'Lib\Plugin vendor/lib/Plugin.php foreign'];
+        yield 'none' => [[], 'Acme\Missing', '', 'Acme\Missing  foreign'];
+        yield 'stubs or a config' => [['composer.json' => '{"autoload": {"psr-4": {"Acme\\\\": "src"}}}'], null, '', null];
+        yield 'a plugin that does not say its class' => [['composer.json' => '{"type": "psalm-plugin"}'], null, '', '  foreign'];
+        yield 'the vendor directory of the environment' => [
+            ['other/autoload.php' => $autoload('/copy'), 'other/copy/Plugin.php' => '<?php namespace Acme; class Plugin {}'],
+            null,
+            'other',
+            'Acme\Plugin other/copy/Plugin.php foreign',
+        ];
+        yield 'another copy in the project' => [
+            ['other/autoload.php' => $autoload('/../copy'), 'copy/Plugin.php' => '<?php namespace Acme; class Plugin {}'],
+            null,
+            'other',
+            'Acme\Plugin copy/Plugin.php foreign',
+        ];
+        yield 'an autoloader that fails' => [['vendor/autoload.php' => '<?php throw new Exception();'], null, '', 'Acme\Plugin  foreign failed'];
     }
 
     public function testWhatPsalmCanDo(): void
@@ -149,16 +187,15 @@ final class ProjectTest extends TestCase
         self::write($root, [
             'composer.json' => '{"autoload": {"psr-4": {"Acme\\\\": "src/"}, "files": ["helpers.php"]}, "extra": {"psalm": {"pluginClass": "Acme\\\\Plugin"}}}',
             'helpers.php' => '<?php',
-            'src/Plugin.php' => '<?php',
+            'src/Plugin.php' => '<?php namespace Acme; class Plugin {}',
             'stubs/a.phpstub' => '<?php',
             'tests/psalm/a/psalm.xml' => '<psalm autoloader="../boot/autoload.php"/>',
             'tests/psalm/a/fixtures/A.php' => '<?php',
             'tests/psalm/boot/autoload.php' => '<?php require __DIR__ . "/beside.php";',
             'tests/psalm/boot/beside.php' => '<?php',
-            'vendor/autoload.php' => '<?php',
+            'vendor/autoload.php' => \str_replace('VENDOR', '/../src', self::AUTOLOAD),
             'vendor/bin/psalm' => "#!/usr/bin/env php\n<?php",
-            'vendor/lib/Plugin.php' => '<?php',
-            'vendor/composer/autoload_psr4.php' => '<?php return ["Acme\\\\" => [__DIR__ . "/../../src"], "Lib\\\\" => [__DIR__ . "/../lib"]];',
+            'vendor/lib/Plugin.php' => '<?php namespace Lib; class Plugin {}',
             'vendor/composer/installed.php' => '<?php return ["versions" => ["vimeo/psalm" => ["pretty_version" => "7.51.0", "install_path" => __DIR__ . "/../vimeo/psalm"]]];',
             'vendor/vimeo/psalm/src/Psalm/Internal/Testing/TestRun.php' => '<?php',
             ...$files,

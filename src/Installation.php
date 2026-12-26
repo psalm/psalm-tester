@@ -4,8 +4,6 @@ declare(strict_types=1);
 
 namespace Psalm\Tester;
 
-use Composer\Autoload\ClassLoader;
-
 /**
  * A Composer vendor directory, read as data: the tester does not load the classes of the project it tests.
  *
@@ -61,37 +59,6 @@ final readonly class Installation
         }
 
         return $found;
-    }
-
-    /**
-     * The real path of the file the autoloader maps $class to.
-     */
-    public function fileOf(string $class): ?string
-    {
-        $loader = new ClassLoader();
-        $composer = $this->vendor . '/composer/';
-
-        /** @var array<string, list<string>|string> $paths */
-        $paths = self::load($composer . 'autoload_psr4.php');
-
-        foreach ($paths as $prefix => $directories) {
-            $loader->setPsr4($prefix, $directories);
-        }
-
-        /** @var array<string, list<string>|string> $paths */
-        $paths = self::load($composer . 'autoload_namespaces.php');
-
-        foreach ($paths as $prefix => $directories) {
-            $loader->set($prefix, $directories);
-        }
-
-        /** @var array<string, string> $classMap */
-        $classMap = self::load($composer . 'autoload_classmap.php');
-        $loader->addClassMap($classMap);
-        $file = $loader->findFile(\ltrim($class, '\\'));
-        $real = $file === false ? false : \realpath($file);
-
-        return $real === false ? null : $real;
     }
 
     private static function load(string $file): array

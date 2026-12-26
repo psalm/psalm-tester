@@ -81,7 +81,6 @@ trait RunsSuites
             'vendor/autoload.php' => \sprintf('<?php $loader = require %s; $loader->addPsr4("Acme\\\\", %s); return $loader;', \var_export($vendor . '/autoload.php', true), \var_export($root . '/' . $directory, true)),
             'vendor/bin/psalm' => \sprintf('<?php require %s;', \var_export($vendor . '/vimeo/psalm/psalm', true)),
             'vendor/composer/installed.php' => \sprintf('<?php return require %s;', \var_export($vendor . '/composer/installed.php', true)),
-            'vendor/composer/autoload_psr4.php' => \sprintf('<?php return ["Acme\\\\" => %s];', \var_export($root . '/' . $directory, true)),
         ]);
 
         return $root;

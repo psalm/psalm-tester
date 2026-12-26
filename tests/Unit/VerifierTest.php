@@ -192,6 +192,8 @@ final class VerifierTest extends TestCase
         yield 'loaded, in another case' => [new PluginUnderTest('acme\plugin', '/p/src/Plugin.php', true), null];
         yield 'not loaded' => [new PluginUnderTest('Acme\Other', '/p/src/Other.php', true), 'was not loaded'];
         yield 'loaded from vendor/' => [new PluginUnderTest('Acme\Plugin', '/p/vendor/acme/Plugin.php', false), 'was loaded from /p/vendor/acme/Plugin.php'];
+        yield 'without a name' => [new PluginUnderTest('', null, false), 'no extra.psalm.pluginClass'];
+        yield 'nobody knows from where' => [new PluginUnderTest('Acme\Plugin', null, false, 'with autoload.php'), 'could not be found out with autoload.php'];
         yield 'not in the autoloader' => [new PluginUnderTest('Acme\Plugin', null, false), 'does not find'];
     }
 

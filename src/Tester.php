@@ -24,6 +24,9 @@ use Psalm\Tester\Verdict\PluginUnderTest;
 use Psalm\Tester\Verdict\SuiteResult;
 use Psalm\Tester\Verdict\Verifier;
 
+use function Amp\async;
+use function Amp\Future\awaitAll;
+
 /**
  * The whole run as a library: the CLI is a thin layer over it, and an adapter for a test framework can be one too.
  *
@@ -79,13 +82,16 @@ final readonly class Tester
     {
         $project = new Project($this->root);
         $psalm = Capabilities::of($request->psalm ?? $project->vendorDirectory() . '/bin/psalm');
-        $plugin = PluginUnderTest::of($project, $request->plugin);
         $slots = $request->slots ?? Machine::slots();
         $producer = $this->producer ?? new NativeProducer($psalm, $this->root, $cancellation->getCancellation());
+        $autoloadFiles = $psalm->autoloadFiles($project);
+        $probe = new ComposerRuntimeProbe($autoloadFiles, $this->root, $cancellation->getCancellation());
+        // beside the first Psalm, which takes longer
+        $plugin = async(static fn(): ?PluginUnderTest => PluginUnderTest::of($project, $request->plugin, $autoloadFiles, $probe))->ignore();
         $plans = (new Planner($slots, $psalm->canFork, $request->threads))->plan(
             $request->selections,
             \array_map(static fn(Selection $selection): Snapshot => Snapshot::take($selection->suite), $request->selections),
-            $this->probe ?? new ComposerRuntimeProbe($psalm->installation?->vendor, $this->root, $cancellation->getCancellation()),
+            $this->probe ?? $probe,
         );
         $cache = null;
 
@@ -101,7 +107,7 @@ final readonly class Tester
                 $evidence,
                 $producer->name(),
                 $plan->snapshot->drift($plan->selection),
-                $plugin,
+                $evidence->receipt === null ? null : $plugin->await(),
                 self::problemsOutside($plan, $evidence),
             );
             $onSuite === null || $onSuite($result);
@@ -113,6 +119,7 @@ final readonly class Tester
             /** @var non-empty-list<SuiteResult> $suites one per plan */
             $suites = (new Scheduler($slots, $cancellation))->run($plans, $task);
         } finally {
+            awaitAll([$plugin]);
             $cache?->close();
         }
 

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Psalm\Tester;
 
+use Composer\Autoload\ClassLoader;
 use Psalm\Tester\Suite\Suite;
 
 /**
@@ -37,13 +38,56 @@ final readonly class Project
         return \is_string($class) ? \ltrim($class, '\\') : null;
     }
 
+    /**
+     * What Composer calls the kind of the package, such as `library` or `psalm-plugin`.
+     */
+    public function type(): ?string
+    {
+        /** @var mixed $type */
+        $type = $this->composer['type'] ?? null;
+
+        return \is_string($type) ? $type : null;
+    }
+
+    /**
+     * Where Psalm looks for the packages of the project (CliUtils::getVendorDir()).
+     */
     public function vendorDirectory(): string
     {
-        /** @var mixed $directory */
-        $directory = $this->section('config')['vendor-dir'] ?? null;
-        $directory = \is_string($directory) ? $directory : 'vendor';
+        $directory = Machine::variable('COMPOSER_VENDOR_DIR');
+
+        if ($directory === null) {
+            $file = $this->root . '/' . \basename(\trim(Machine::variable('COMPOSER') ?? 'composer.json'));
+            /** @var mixed $composer */
+            $composer = \json_decode((string) @\file_get_contents($file), true);
+            /** @var mixed $directory */
+            $directory = \is_array($composer) && \is_array($composer['config'] ?? null) ? $composer['config']['vendor-dir'] ?? null : null;
+            $directory = \is_string($directory) ? $directory : 'vendor';
+        }
 
         return \str_starts_with($directory, '/') ? $directory : $this->root . '/' . $directory;
+    }
+
+    /**
+     * The real path of the file that composer.json maps a class to with its prefixes. A classmap names no classes.
+     */
+    public function fileOf(string $class): ?string
+    {
+        $loader = new ClassLoader();
+
+        foreach (['autoload', 'autoload-dev'] as $section) {
+            foreach (['psr-4' => $loader->addPsr4(...), 'psr-0' => $loader->add(...)] as $kind => $add) {
+                /** @var mixed $paths */
+                foreach ($this->section($section, $kind) as $prefix => $paths) {
+                    $add((string) $prefix, \array_map(fn(string $path): string => $this->root . '/' . $path, \array_values(\array_filter((array) $paths, 'is_string'))));
+                }
+            }
+        }
+
+        $file = $loader->findFile($class);
+        $real = $file === false ? false : \realpath($file);
+
+        return $real === false ? null : $real;
     }
 
     /**
