@@ -1,0 +1,267 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Psalm\Tester\Plan;
+
+use Psalm\Tester\Suite\SuiteConfig;
+
+/**
+ * The suite's psalm.xml for one run: without the files the run leaves out. It is written beside the file psalm.xml resolves to, since Psalm reads relative paths from there. XIncludes are
+ * expanded, since the changed section can come from an included file. Nothing is added before the original content;
+ * locate() maps a line of the copy to where it was written.
+ */
+final readonly class ConfigCopy
+{
+    private const XML = 'http://www.w3.org/XML/1998/namespace';
+
+    /**
+     * @param string $path of the copy, as Psalm reports it
+     * @param string $source the real path of the suite's psalm.xml
+     * @param list<array{int, string, int}> $lines per element of the copy, in document order: its line, then the file and line it was written at
+     */
+    private function __construct(
+        public string $path,
+        public string $source,
+        private array $lines,
+    ) {}
+
+    /**
+     * Where a copy of $config goes: a new name beside the file it resolves to.
+     */
+    public static function pathBeside(string $config): string
+    {
+        $source = \realpath($config);
+
+        return \dirname($source === false ? $config : $source) . '/.psalm-tester-' . \bin2hex(\random_bytes(6)) . '.xml';
+    }
+
+    /**
+     * @param string $path from pathBeside()
+     * @throws \RuntimeException why there is no copy
+     */
+    public static function write(RunPlan $plan, string $path): self
+    {
+        $config = $plan->suite->config->path;
+        $source = \realpath($config);
+
+        if ($source === false) {
+            throw new \RuntimeException($config . ' does not load.');
+        }
+
+        // The copy keeps the xml:base attributes the files have; the expansion that tells which file an element comes
+        // from adds its own, so it is a second document.
+        try {
+            $document = SuiteConfig::expand($source);
+            $located = SuiteConfig::expand($source, true);
+        } catch (\RuntimeException $e) {
+            throw new \RuntimeException(\sprintf('%s %s.', $config, $e->getMessage()), previous: $e);
+        }
+
+        $origins = self::origins($document, $located, $source);
+
+        if ($plan->isScoped()) {
+            self::narrow($document, $plan);
+        } elseif ($plan->skipped !== []) {
+            self::ignore($document, \array_keys($plan->skipped));
+        }
+
+        $xml = $document->saveXML();
+
+        if ($xml === false) {
+            throw new \RuntimeException(\sprintf('Failed to copy %s.', $config));
+        }
+
+        // DOMDocument writes a declaration the original may not have
+        if (!\str_starts_with(\ltrim((string) \file_get_contents($source), "\u{FEFF}"), '<?xml')) {
+            $xml = \substr($xml, (int) \strpos($xml, "\n") + 1);
+        }
+
+        if (@\file_put_contents($path, $xml) !== \strlen($xml)) {
+            throw new \RuntimeException(\sprintf('Failed to write %s, a copy of %s for this run.', $path, $config));
+        }
+
+        return new self((string) \realpath($path), $source, self::lines($document, $path, $origins));
+    }
+
+    /**
+     * What Psalm printed about the copy as a text about psalm.xml, or the included file the line comes from.
+     */
+    public function relocateText(string $text): string
+    {
+        if (!\str_contains($text, $this->path)) {
+            return $text;
+        }
+
+        $text = (string) \preg_replace_callback('/Error on line (\d+)/', function (array $match): string {
+            [$file, $line] = $this->locate($this->path, (int) $match[1]);
+
+            return 'Error on line ' . $line . ($file === $this->source ? '' : ' of ' . $file);
+        }, $text);
+
+        return \str_replace($this->path, $this->source, $text);
+    }
+
+    /**
+     * Where a position Psalm reported was written: one in the copy maps to the last element that starts on or before
+     * that line.
+     *
+     * @return array{string, int} file and line
+     */
+    public function locate(string $file, int $line): array
+    {
+        if ($file !== $this->path) {
+            return [$file, $line];
+        }
+
+        $at = [$this->source, $line];
+
+        foreach ($this->lines as [$copyLine, $origin, $originLine]) {
+            if ($copyLine > $line) {
+                break;
+            }
+
+            $at = [$origin, $originLine + $line - $copyLine];
+        }
+
+        return $at;
+    }
+
+    /**
+     * @return array<int, array{\DOMElement, string, int}> by object id: the element (so that the id stays its own), its file and line
+     */
+    private static function origins(\DOMDocument $document, \DOMDocument $located, string $source): array
+    {
+        $origins = [];
+        /** @var array<int, array{\DOMElement, string}> $files the file of each element of $located, by object id */
+        $files = [];
+        $elements = $document->getElementsByTagName('*');
+
+        foreach ($located->getElementsByTagName('*') as $index => $node) {
+            $element = $elements->item($index);
+
+            if ($element === null) {
+                continue;
+            }
+
+            $parent = $node->parentNode;
+            // an xml:base only the expansion has starts an included file
+            $file = $node->hasAttributeNS(self::XML, 'base') && $node->getAttributeNS(self::XML, 'base') !== $element->getAttributeNS(self::XML, 'base')
+                ? self::file($node->baseURI ?? '', $source)
+                : ($parent instanceof \DOMElement ? $files[\spl_object_id($parent)][1] ?? $source : $source);
+            $files[\spl_object_id($node)] = [$node, $file];
+            $origins[\spl_object_id($element)] = [$element, $file, $node->getLineNo()];
+        }
+
+        return $origins;
+    }
+
+    /**
+     * @param string $path of the document as it is written
+     * @param array<int, array{\DOMElement, string, int}> $origins
+     * @return list<array{int, string, int}>
+     */
+    private static function lines(\DOMDocument $document, string $path, array $origins): array
+    {
+        $copy = new \DOMDocument();
+        $copy->load($path);
+        $copied = $copy->getElementsByTagName('*');
+        $lines = [];
+
+        foreach ($document->getElementsByTagName('*') as $index => $element) {
+            $origin = $origins[\spl_object_id($element)] ?? null;
+            $line = $copied->item($index)?->getLineNo();
+
+            if ($origin !== null && $line !== null) {
+                $lines[] = [$line, $origin[1], $origin[2]];
+            }
+        }
+
+        return $lines;
+    }
+
+    /**
+     * Makes the selected fixtures and support/ the project, keeping what the config ignores.
+     */
+    private static function narrow(\DOMDocument $document, RunPlan $plan): void
+    {
+        $project = self::section($document, 'projectFiles');
+
+        foreach (\iterator_to_array($project->childNodes) as $child) {
+            if ($child instanceof \DOMElement && ($child->localName === 'directory' || $child->localName === 'file')) {
+                $project->removeChild($child);
+            }
+        }
+
+        foreach ($plan->fixtures as $fixture) {
+            self::append($document, $project, 'file', ['name' => $fixture]);
+        }
+
+        if ($plan->suite->support !== []) {
+            self::append($document, $project, 'directory', ['name' => $plan->suite->directory . '/support']);
+        }
+    }
+
+    /**
+     * @param list<string> $files
+     */
+    private static function ignore(\DOMDocument $document, array $files): void
+    {
+        $project = self::section($document, 'projectFiles');
+        $ignore = self::firstChild($project, 'ignoreFiles') ?? self::append($document, $project, 'ignoreFiles', []);
+
+        foreach ($files as $file) {
+            self::append($document, $ignore, 'file', ['name' => $file]);
+        }
+    }
+
+    /**
+     * The section of that name Psalm reads, which is the first, or a new one.
+     */
+    private static function section(\DOMDocument $document, string $name): \DOMElement
+    {
+        $root = $document->documentElement ?? throw new \LogicException('a loaded document has a root');
+
+        return self::firstChild($root, $name) ?? self::append($document, $root, $name, []);
+    }
+
+    private static function firstChild(\DOMElement $parent, string $name): ?\DOMElement
+    {
+        foreach ($parent->childNodes as $child) {
+            if ($child instanceof \DOMElement && $child->localName === $name) {
+                return $child;
+            }
+        }
+
+        return null;
+    }
+
+    /**
+     * @param array<string, string> $attributes
+     */
+    private static function append(\DOMDocument $document, \DOMElement $parent, string $name, array $attributes): \DOMElement
+    {
+        $namespace = $parent->namespaceURI;
+        $element = $namespace === null ? $document->createElement($name) : $document->createElementNS($namespace, $name);
+
+        foreach ($attributes as $attribute => $value) {
+            $element->setAttribute($attribute, $value);
+        }
+
+        $parent->appendChild($element);
+
+        return $element;
+    }
+
+    private static function file(string $uri, string $source): string
+    {
+        if ($uri === '') {
+            return $source;
+        }
+
+        $path = \str_starts_with($uri, 'file://') ? \rawurldecode(\substr($uri, 7)) : $uri;
+        $real = \realpath($path);
+
+        return $real === false ? $path : $real;
+    }
+}
