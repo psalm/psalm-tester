@@ -95,7 +95,7 @@ final class RunTest extends TestCase
      */
     #[TestWith(['<plugin filename="../../../hooks/Hook.php"/>', ['hooks/inc/rules.php', "<?php return 'x';"]], 'a file that a plugin file requires')]
     #[TestWith(['<pluginClass class="Acme\Hook"/>', ['resources/rules.json', '"x"']], 'data that a plugin class reads')]
-    #[TestWith(['', ['data/a.phpstub', "<?php final class Target {}"]], 'a directory of stubs')]
+    #[TestWith(['<pluginClass class="Acme\StubHook"/>', ['data/a.phpstub', '<?php // nothing']], 'a directory of stubs that a plugin class reads too')]
     public function testAnEditOfWhatAPluginReadsIsSeenThroughAWarmCache(string $plugin, array $edit): void
     {
         $root = $this->pluginProject('src');
@@ -119,12 +119,13 @@ final class RunTest extends TestCase
             'hooks/inc/rules.php' => "<?php return 'Target';",
             'src/Hook.php' => "<?php\nnamespace Acme;\n" . \str_replace('RULES', "json_decode((string) file_get_contents(__DIR__ . '/../resources/rules.json'))", $hook),
             'resources/rules.json' => '"Target"',
-            'data/a.phpstub' => '<?php /** @deprecated */ final class Target {}',
-            'tests/psalm/example/support/Target.php' => $plugin === '' ? '<?php' : '<?php final class Target {}',
+            'src/StubHook.php' => "<?php\nnamespace Acme;\n" . \str_replace(['class Hook', 'RULES'], ['class StubHook', "substr((string) file_get_contents(__DIR__ . '/../data/a.phpstub'), 9)"], $hook),
+            'data/a.phpstub' => '<?php // Target',
+            'tests/psalm/example/support/Target.php' => '<?php final class Target {}',
             'tests/psalm/example/fixtures/Answer.php' => "<?php\nnew Target(); // error: DeprecatedClass\n",
             'tests/psalm/example/psalm.xml' => \str_replace(
                 ['</plugins>', 'errorLevel="1"'],
-                [$plugin . '</plugins>' . ($plugin === '' ? '<stubs><directory name="../../../data"/></stubs>' : ''), 'errorLevel="1" loadLibraryPlugins="false"'],
+                [$plugin . '</plugins><stubs><directory name="../../../data"/></stubs>', 'errorLevel="1" loadLibraryPlugins="false"'],
                 (string) \file_get_contents($root . '/tests/psalm/example/psalm.xml'),
             ),
         ]);
