@@ -148,7 +148,7 @@ declare(strict_types=1);
 |---|---|
 | `requires vendor/package [constraint]` | the package is installed, in a version that satisfies the Composer constraint |
 | `requires php <constraint>` | the PHP that runs Psalm satisfies it. The PHP version Psalm analyses for is `phpVersion` in `psalm.xml` |
-| `requires ext-name [constraint]` | the extension is loaded |
+| `requires ext-name [constraint]` | the extension is loaded, in a version that satisfies the constraint. As in Composer, a version that is no number, such as that of `ext-mysqlnd`, is 0 |
 | `requires class Name`, also `interface`, `trait`, `enum` | the autoloader of the project finds it |
 
 A directive is a `//` or `#` line before the first statement (`declare(strict_types=1);` may come first). All directives of a fixture have to hold. A directive that is malformed, comes later or is in `support/` fails. A skipped fixture still fails for a `?` and, when the whole suite runs, for a malformed `// error:` comment. A run in which every fixture of a suite, or every selected one, is skipped is unchecked.

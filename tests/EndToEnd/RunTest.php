@@ -409,6 +409,23 @@ final class RunTest extends TestCase
         self::assertDirectoryDoesNotExist($temporary . '/psalm-tester');
     }
 
+    /**
+     * Its version is a text such as `mysqlnd 8.4.1`.
+     */
+    #[RequiresPhpExtension('mysqlnd')]
+    public function testAnExtensionWithoutAPlainVersion(): void
+    {
+        $suite = $this->suite([
+            'fixtures/A.php' => "<?php\n// psalm-tester: requires ext-mysqlnd *\n",
+            'fixtures/B.php' => "<?php\n// psalm-tester: requires ext-mysqlnd ^7\n",
+        ]);
+
+        [$exitCode, $output] = $this->psalmTester(['run', '--no-cache', $suite]);
+
+        self::assertSame(0, $exitCode, $output);
+        self::assertStringContainsString('4 passed, 1 skipped', $output);
+    }
+
     #[RequiresPhpExtension('pcntl')]
     #[TestWith([SIGINT, 1])]
     #[TestWith([SIGTERM, 1])]

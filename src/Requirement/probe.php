@@ -27,12 +27,12 @@ use Composer\Semver\VersionParser;
         require_once $file;
     }
 
-    // as Composer reads the version of a platform package: 8.2.7-1+deb12u1 is 8.2.7
+    // as Composer reads the version of a platform package: 8.2.7-1+deb12u1 is 8.2.7, and `mysqlnd 8.2.7` is 0
     $satisfies = static function (string $version, string $constraint): bool {
         try {
             (new VersionParser())->normalize($version);
         } catch (UnexpectedValueException) {
-            $version = (string) preg_replace('#^([^~+-]+).*$#', '$1', $version);
+            $version = preg_match('/^\d+\.\d+\.\d+(?:\.\d+)?/', $version, $match) === 1 ? $match[0] : '0';
         }
 
         return Semver::satisfies($version, $constraint);
@@ -57,7 +57,7 @@ use Composer\Semver\VersionParser;
             $version = $loaded === null ? false : phpversion($loaded);
             $answers[] = match (true) {
                 $loaded === null => sprintf('requires %s, which is not loaded', $what),
-                $constraint !== null && ($version === false || !$satisfies($version, $constraint)) => sprintf('requires %s, loaded %s', $what, $version === false ? 'without a version' : $version),
+                $constraint !== null && !$satisfies((string) $version, $constraint) => sprintf('requires %s, loaded %s', $what, $version === false ? 'without a version' : $version),
                 default => null,
             };
         } elseif ($kind === 'package') {
