@@ -14,7 +14,7 @@ composer remove --dev alies-dev/psalm-tester
 
 | alies-dev/psalm-tester 0.4 | psalm/tester 0.1 |
 |---|---|
-| Psalm 6.10 or later, and 7 | Psalm `^7.51`. Psalm 6 is planned for 0.2: stay on 0.4 until then if you need it |
+| Psalm 6.10 or later, and 7 | Psalm `^7.54`. Psalm 6 is planned for 0.2: stay on 0.4 until then if you need it |
 | PHPUnit 11, 12 or 13 | No test framework |
 | `AliesDev\PsalmTester\` | `Psalm\Tester\` |
 | `vendor/bin/phpunit` | `vendor/bin/psalm-tester run` |
@@ -42,6 +42,6 @@ The layout, `requires` directives, `assertType()` and exit codes are the same. W
 
 - An `// error:` comment expects an error. One that matched an `info` now fails.
 - Comments and `assertType()` calls also count in project files outside `fixtures/` and `support/`.
-- There is no polyfill, so Psalm 6 and Psalm 7 before 7.51 do not work.
+- There is no polyfill, so Psalm 6 and Psalm 7 before 7.54 do not work.
 - `migrate` is gone. `--log-junit=FILE` and `--format=github` are new.
 - The package and the namespace have new names. The binary keeps its name.

@@ -4,7 +4,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Ste
 
 ## 0.1.0 (unreleased)
 
-The first release of `psalm/tester`, which replaces `alies-dev/psalm-tester`. It needs PHP 8.2 and Psalm 7.51 or later.
+The first release of `psalm/tester`, which replaces `alies-dev/psalm-tester`. It needs PHP 8.2 and Psalm 7.54 or later.
 
 ### Added
 

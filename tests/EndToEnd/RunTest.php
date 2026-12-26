@@ -249,7 +249,7 @@ final class RunTest extends TestCase
     public function testRequirementsAreAnsweredByTheProject(): void
     {
         $suite = $this->suite([
-            'fixtures/Holds.php' => "<?php\n// psalm-tester: requires php >=8.2\n// psalm-tester: requires ext-tokenizer\n// psalm-tester: requires vimeo/psalm >=7.51\n// psalm-tester: requires class Psalm\\Config\n// psalm-tester: requires interface Psalm\\Plugin\\PluginEntryPointInterface\n\$_ = example_forbidden(); // error: ExampleForbiddenCall\n",
+            'fixtures/Holds.php' => "<?php\n// psalm-tester: requires php >=8.2\n// psalm-tester: requires ext-tokenizer\n// psalm-tester: requires vimeo/psalm >=7.54\n// psalm-tester: requires class Psalm\\Config\n// psalm-tester: requires interface Psalm\\Plugin\\PluginEntryPointInterface\n\$_ = example_forbidden(); // error: ExampleForbiddenCall\n",
             'fixtures/Php.php' => "<?php\n// psalm-tester: requires php <8.2\n",
             'fixtures/Extension.php' => "<?php\n// psalm-tester: requires ext-nothing ^1\n",
             'fixtures/Package.php' => "<?php\n// psalm-tester: requires vimeo/psalm <6\n",
@@ -416,7 +416,7 @@ final class RunTest extends TestCase
     {
         $directory = $this->directory();
         self::write($directory, ['crash-mine.txt' => 'mine']);
-        self::write($directory . '/psalm', ['src/Psalm/Internal/Testing/TestRun.php' => '', 'psalm' => "#!/usr/bin/env php\n<?php if (in_array('--version', \$argv)) { exit('Psalm 7.53.0'); } echo 'See $directory/crash-mine.txt'; exit(9);"]);
+        self::write($directory . '/psalm', ['src/Psalm/Internal/Testing/TestRun.php' => "'plugin_files'", 'psalm' => "#!/usr/bin/env php\n<?php if (in_array('--version', \$argv)) { exit('Psalm 7.54.0'); } echo 'See $directory/crash-mine.txt'; exit(9);"]);
 
         [$exitCode, $output] = $this->psalmTester(['run', '--no-cache', '--psalm=' . $directory . '/psalm/psalm', $this->suite()]);
 

@@ -48,7 +48,7 @@ jobs:
         php: [8.2, 8.3, 8.4, 8.5]
         dependencies: [highest]
         include:
-          # Psalm 7.51.0; on PHP 8.4 and later the workers of Psalm crash with the oldest amphp packages
+          # on PHP 8.4 and later the workers of Psalm crash with the oldest amphp packages
           - php: 8.2
             dependencies: lowest
           - php: 8.3
@@ -59,6 +59,9 @@ jobs:
         with:
           php-version: ${{ matrix.php }}
           coverage: none
+      # the first commit with all that the tester reads, until 7.54 is released; the other jobs take master
+      - if: matrix.dependencies == 'lowest'
+        run: composer require --no-update --no-interaction 'vimeo/psalm:dev-master#be5d2ee281f73500b72d97fca5e6f3c6f914d28c'
       - uses: ramsey/composer-install@v3
         with:
           dependency-versions: ${{ matrix.dependencies }}
@@ -94,7 +97,7 @@ jobs:
           php-version: 8.5
           coverage: none
       - uses: ramsey/composer-install@v3
-      - run: tests/oracle/prepare.sh var/source var/corpus ${{ matrix.version }} 7.53.0
+      - run: tests/oracle/prepare.sh var/source var/corpus ${{ matrix.version }} 'dev-master#be5d2ee281f73500b72d97fca5e6f3c6f914d28c'
       - run: php tests/oracle/oracle.php var/corpus
         env:
           COMPOSER: ${{ matrix.composer }}

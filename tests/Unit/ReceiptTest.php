@@ -15,7 +15,7 @@ final class ReceiptTest extends TestCase
     private const ISSUE = ['severity' => 'error', 'line_from' => 2, 'type' => 'A', 'message' => 'b', 'file_path' => '/a.php', 'from' => 6, 'to' => 9, 'column_from' => 1];
     private const RECEIPT = [
         'version' => 1,
-        'psalm' => '7.53.0',
+        'psalm' => '7.54.0',
         'exit_code' => 0,
         'plugins' => ['P'],
         'analyzed' => ['/a.php'],

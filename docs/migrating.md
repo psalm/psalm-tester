@@ -13,7 +13,7 @@ There is no `migrate` command. Read [the README](../README.md) first: it defines
 ## Order of work
 
 1. **Baseline.** Run the old suite on the lowest and the highest dependencies. Keep the list of tests with their results, their number, and the time. For each test, keep the issues Psalm printed (type, line, message): the lines of the comments come from there.
-2. **Require** `vimeo/psalm: ^7.51` and `psalm/tester`. If this raises the Psalm version, run the old suite again before converting anything.
+2. **Require** `vimeo/psalm: ^7.54` and `psalm/tester`. If this raises the Psalm version, run the old suite again before converting anything.
 3. **Group** the old tests by Psalm config. One distinct config is one suite, `tests/psalm/<name>/`. Do not merge configs that change what is reported.
 4. **Convert** one test into one fixture by the rules below, and keep a map from each old test to its fixture.
 5. **Run** `vendor/bin/psalm-tester run` until it passes. When a fixture does not match, look for the cause. Change an expectation only when the old test proves the new value, or when you list it as a difference.
@@ -58,7 +58,7 @@ The config of a suite:
 | "I have the following code in `File.php`" | A test with several files, see above |
 | "I have the following classmap" | An `autoloader` in `psalm.xml` |
 | "I have the `x/y` package satisfying `^1.0`" | `// psalm-tester: requires x/y ^1.0` |
-| "I have Psalm newer than `7.52`" | `// psalm-tester: requires vimeo/psalm >7.52` |
+| "I have Psalm newer than `7.55`" | `// psalm-tester: requires vimeo/psalm >7.55` |
 | "I run Psalm" | Nothing |
 | "I run Psalm with dead code detection" | A suite with `findUnusedCode="true"` |
 | "I run Psalm with taint analysis" | A suite with `runTaintAnalysis="true"` |
@@ -109,7 +109,7 @@ Keep these in the old framework or in PHPUnit, and list them. Never drop one sil
 
 - Fixes by Psalter (`--alter`), and any output of Psalm that is not an issue.
 - A `ParseError`. Psalm does not let a comment expect it.
-- An error on a line that no comment can address, see [docblock lines](#pitfalls).
+- An error on a line that no comment can address, such as one inside a string of several lines.
 - A test for another version of Psalm than the ones you support.
 
 ## Pitfalls
@@ -119,9 +119,7 @@ Keep these in the old framework or in PHPUnit, and list them. Never drop one sil
 3. **Class names in strings.** A new namespace changes more than `namespace` and `use`: also strings such as `'alias:NS\User'`, docblocks, and messages in comments. Search the fixtures for the old namespace.
 4. **"No errors" can prove nothing.** A scenario such as "alias mocks are recognized, I see no errors" can pass without the plugin. Add an `assertType()` that fails without it. The protocol finds these fixtures.
 5. **Info issues.** A comment expects errors only. If the old framework matched an `info`, raise it in the suite: `<PluginIssue name="AcmeForbiddenCall" errorLevel="error"/>` in `<issueHandlers>`. If that would disturb other fixtures, use another suite.
-6. **Docblock lines.** An error can be on a line inside a docblock.
-    - Up to Psalm 7.53, only a comment behind the closing `*/` can expect it, on that same line. Use a docblock of one line, or put the tag last: `* @param Missing $value */ // error: UndefinedDocblockClass`.
-    - Later versions also accept a comment alone above the docblock, for all of its lines ([vimeo/psalm#18592](https://github.com/vimeo/psalm/pull/18592)). Do not rely on it while your lowest Psalm version is older.
+6. **Docblock lines.** An error can be on a line inside a docblock. A comment alone on the line above the docblock expects it, wherever in the docblock it is. A comment inside the docblock is no expectation.
 7. **Unused code.** `assertType()` uses its argument. A variable or parameter that has to stay unused cannot be asserted: keep `@psalm-check-type-exact` there.
 8. **Errors in `vendor/`.** A trait or parent class from a package can make Psalm report errors in that package. They fail the suite as "Errors outside the files of the suite". Keep the `<ignoreFiles>` of the old config.
 9. **Skipped everywhere.** A fixture that is skipped in every CI job tests nothing, and no single run can tell you. Check that each one runs in at least one job.

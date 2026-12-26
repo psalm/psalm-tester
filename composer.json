@@ -40,7 +40,7 @@
         "revolt/event-loop": "^1.0.1",
         "symfony/console": "^6.4 || ^7.0 || ^8.0",
         "symfony/filesystem": "^6.4 || ^7.0 || ^8.0",
-        "vimeo/psalm": "^7.51"
+        "vimeo/psalm": "^7.54"
     },
     "require-dev": {
         "ergebnis/composer-normalize": "^2.50",
@@ -55,6 +55,8 @@
         "ext-posix": "Needed to run suites on Linux and macOS",
         "llm/skills": "Copies the agent skills of this package into the project"
     },
+    "minimum-stability": "dev",
+    "prefer-stable": true,
     "autoload": {
         "psr-4": {
             "Psalm\\Tester\\": "src/"

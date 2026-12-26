@@ -165,7 +165,7 @@ final class VerifierTest extends TestCase
     #[DataProvider('provideControls')]
     public function testThePositiveControl(array $raw, array $final, int $exitCode, ?string $control, bool $expected): void
     {
-        $receipt = new Receipt('7.53.0', $exitCode, [], [self::A, self::B], [], $raw, null);
+        $receipt = new Receipt('7.54.0', $exitCode, [], [self::A, self::B], [], $raw, null);
         $result = self::verify(self::plan(scope: $control === null ? null : [self::A], control: $control), Evidence::of($receipt, $final, $exitCode));
 
         self::assertSame($expected, !\in_array('no_control', \array_column($result->problems, 'kind'), true));
@@ -266,7 +266,7 @@ final class VerifierTest extends TestCase
         // an expectation that is met
         $calls += [self::A => [900 => [['line' => 30, 'expected' => '1', 'actual' => '1', 'mismatch' => null, 'suggested_type' => '1']]]];
 
-        return new Receipt('7.53.0', $exitCode, ['Acme\Plugin'], $analyzed, $calls, $issues, $policy);
+        return new Receipt('7.54.0', $exitCode, ['Acme\Plugin'], $analyzed, $calls, $issues, $policy);
     }
 
     private static function issue(string $type, string $file = self::A, int $from = 9, bool $isError = true, string $message = 'message'): Issue

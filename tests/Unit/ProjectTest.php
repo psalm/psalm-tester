@@ -121,13 +121,13 @@ final class ProjectTest extends TestCase
         $binary = $root . '/vendor/bin/psalm';
         $capabilities = Capabilities::of($binary);
 
-        self::assertSame(['7.51.0', $root . '/vendor/vimeo/psalm'], [$capabilities->version, $capabilities->source]);
+        self::assertSame(['7.54.0', $root . '/vendor/vimeo/psalm'], [$capabilities->version, $capabilities->source]);
         self::assertSame([\PHP_BINARY, $binary, '--test'], $capabilities->command(['--test']));
 
-        // as in Psalm 7.50 and 6
-        \unlink($root . '/vendor/vimeo/psalm/src/Psalm/Internal/Testing/TestRun.php');
+        // as in Psalm 7.53
+        self::write($root, ['vendor/vimeo/psalm/src/Psalm/Internal/Testing/TestRun.php' => '<?php']);
         $this->expectException(\InvalidArgumentException::class);
-        $this->expectExceptionMessage('which has no --test: psalm-tester needs Psalm 7.51 or later');
+        $this->expectExceptionMessage('which psalm-tester cannot read: it needs Psalm 7.54 or later');
 
         Capabilities::of($binary);
     }
@@ -160,7 +160,7 @@ final class ProjectTest extends TestCase
             'resources/rules.json' => '[]',
             'tests/psalm/a/support/New.php' => '<?php',
             'tests/psalm/a/fixtures/data.json' => '[]',
-            'vendor/composer/installed.php' => '<?php return ["versions" => ["new/package" => [], "vimeo/psalm" => ["pretty_version" => "7.51.0", "install_path" => __DIR__ . "/../vimeo/psalm"]]];',
+            'vendor/composer/installed.php' => '<?php return ["versions" => ["new/package" => [], "vimeo/psalm" => ["pretty_version" => "7.54.0", "install_path" => __DIR__ . "/../vimeo/psalm"]]];',
             'tests/psalm/a/psalm.xml' => '<psalm autoloader="../boot/autoload.php" errorLevel="2"/>',
             'tests/psalm/boot/autoload.php' => '<?php // new',
             'tests/psalm/boot/beside.php' => '<?php // new',
@@ -227,7 +227,7 @@ final class ProjectTest extends TestCase
 
     public function testACommitOfTheProjectIsNoNewWorld(): void
     {
-        $installed = static fn(string $root, string $psalm): array => ['vendor/composer/installed.php' => '<?php return ["versions" => ["acme/plugin" => ["reference" => "' . $root . '", "install_path" => __DIR__ . "/../.."], "vimeo/psalm" => ["pretty_version" => "7.51.0", "reference" => "' . $psalm . '", "install_path" => __DIR__ . "/../vimeo/psalm"]]];'];
+        $installed = static fn(string $root, string $psalm): array => ['vendor/composer/installed.php' => '<?php return ["versions" => ["acme/plugin" => ["reference" => "' . $root . '", "install_path" => __DIR__ . "/../.."], "vimeo/psalm" => ["pretty_version" => "7.54.0", "reference" => "' . $psalm . '", "install_path" => __DIR__ . "/../vimeo/psalm"]]];'];
         $root = $this->project($installed('one', 'a'));
 
         self::assertNull($this->cacheDirectory($root));
@@ -310,8 +310,8 @@ final class ProjectTest extends TestCase
             'vendor/autoload.php' => \str_replace('VENDOR', '/../src', self::AUTOLOAD),
             'vendor/bin/psalm' => "#!/usr/bin/env php\n<?php",
             'vendor/lib/Plugin.php' => '<?php namespace Lib; class Plugin {}',
-            'vendor/composer/installed.php' => '<?php return ["versions" => ["vimeo/psalm" => ["pretty_version" => "7.51.0", "install_path" => __DIR__ . "/../vimeo/psalm"]]];',
-            'vendor/vimeo/psalm/src/Psalm/Internal/Testing/TestRun.php' => '<?php',
+            'vendor/composer/installed.php' => '<?php return ["versions" => ["vimeo/psalm" => ["pretty_version" => "7.54.0", "install_path" => __DIR__ . "/../vimeo/psalm"]]];',
+            'vendor/vimeo/psalm/src/Psalm/Internal/Testing/TestRun.php' => "<?php 'plugin_files'",
             ...$files,
         ]);
 

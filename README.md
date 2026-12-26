@@ -12,7 +12,7 @@ composer require --dev psalm/tester
 
 | | 0.1 |
 |---|---|
-| Psalm | `^7.51`, the first version with `--test` |
+| Psalm | `^7.54`, the first version whose `--test` tells which file each plugin came from |
 | PHP | `^8.2` |
 | Systems | Linux and macOS, with `ext-posix`: the package installs without it, as on Windows, but runs no suite there. `ext-pcntl` is optional: without it there are no worker threads, and after Ctrl+C the Psalm processes go on to their end and temporary files stay |
 
@@ -59,7 +59,7 @@ Psalm 6 is planned for 0.2, through a backport of `psalm --test` to Psalm 6.
     ```
 
     ```text
-    psalm-tester 0.1.0, Psalm 7.53.0, 1 suite, 2 fixtures
+    psalm-tester 0.1.0, Psalm 7.54.0, 1 suite, 2 fixtures
 
     tests/psalm/default  2 passed  0.7 s
 
@@ -225,7 +225,7 @@ Everything that is not a pass, then a line per suite.
 A wrong type:
 
 ```text
-psalm-tester 0.1.0, Psalm 7.53.0, 1 suite, 2 fixtures
+psalm-tester 0.1.0, Psalm 7.54.0, 1 suite, 2 fixtures
 
 FAIL  tests/psalm/default/fixtures/Count.php
       acme_count() never returns a negative number
@@ -267,7 +267,7 @@ NOT CHECKED: 2 passed, 1 unchecked. Exit code 255: what was not checked is not k
 A scoped run:
 
 ```text
-psalm-tester 0.1.0, Psalm 7.53.0, scoped: 1 of 2 fixtures of tests/psalm/default
+psalm-tester 0.1.0, Psalm 7.54.0, scoped: 1 of 2 fixtures of tests/psalm/default
 
 tests/psalm/default  1 passed  0.7 s
 
@@ -350,7 +350,7 @@ jobs:
 
 Under GitHub Actions `run` annotates the pull request. For other services, `--log-junit=FILE` writes a report that most of them can show.
 
-On PHP 8.4 and later, the oldest dependencies of Psalm 7.51 crash its worker processes. Test the lowest versions on PHP 8.2 or 8.3.
+On PHP 8.4 and later, the oldest dependencies of Psalm crash its worker processes. Test the lowest versions on PHP 8.2 or 8.3.
 
 ## Cache
 

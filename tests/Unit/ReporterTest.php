@@ -31,7 +31,7 @@ final class ReporterTest extends TestCase
     #[DataProvider('provideResults')]
     public function testText(array $suites, string $expected, bool $isVerbose = false): void
     {
-        $text = (new TextReporter($isVerbose))->render(new RunResult('/p', '7.53.0', $suites));
+        $text = (new TextReporter($isVerbose))->render(new RunResult('/p', '7.54.0', $suites));
 
         self::assertSame($expected, (string) \preg_replace('/^psalm-tester \S+,/', 'psalm-tester,', $text));
     }
@@ -49,7 +49,7 @@ final class ReporterTest extends TestCase
                 ...\array_map(static fn(string $name): SuiteResult => self::suite($name, ['<?php' => []]), ['b', 'c', 'd', 'e']),
             ],
             <<<TXT
-                psalm-tester, Psalm 7.53.0, 5 suites, 6 fixtures
+                psalm-tester, Psalm 7.54.0, 5 suites, 6 fixtures
 
                 FAIL  a/fixtures/0.php
                       What it is about
@@ -74,7 +74,7 @@ final class ReporterTest extends TestCase
                 new Finding('missing_issue', Verdict::Fail, 'no A', 3, 6, ['type' => 'A', 'text' => 'not defined', 'expected_line' => 3]),
             ]])],
             <<<'TXT'
-                psalm-tester, Psalm 7.53.0, 1 suite, 1 fixture
+                psalm-tester, Psalm 7.54.0, 1 suite, 1 fixture
 
                 FAIL  a/fixtures/0.php
                       What it is about
@@ -99,7 +99,7 @@ final class ReporterTest extends TestCase
                 [new Finding('no_evidence', Verdict::Unchecked, "Psalm crashed\nwith a trace")],
             )],
             <<<'TXT'
-                psalm-tester, Psalm 7.53.0, 1 suite, 2 fixtures
+                psalm-tester, Psalm 7.54.0, 1 suite, 2 fixtures
 
                 UNCHECKED  a
                   Psalm crashed
@@ -117,7 +117,7 @@ final class ReporterTest extends TestCase
         yield 'errors outside the suite are grouped' => [
             [self::suite('a', ['<?php' => []], [$outside('/p/src/A.php', 1), $outside('/p/vendor/x/y/A.php', 2), $outside('/p/vendor/x/y/B.php', 3)])],
             <<<'TXT'
-                psalm-tester, Psalm 7.53.0, 1 suite, 1 fixture
+                psalm-tester, Psalm 7.54.0, 1 suite, 1 fixture
 
                 FAIL  a
                   Errors outside the files of the suite:
@@ -139,7 +139,7 @@ final class ReporterTest extends TestCase
                 scope: ['0', '1'],
             )],
             <<<'TXT'
-                psalm-tester, Psalm 7.53.0, scoped: 2 of 3 fixtures of a
+                psalm-tester, Psalm 7.54.0, scoped: 2 of 3 fixtures of a
 
                 a  1 passed, 1 skipped  0.3 s
                   1 skipped: requires x
@@ -154,7 +154,7 @@ final class ReporterTest extends TestCase
 
     public function testVerboseShowsInfosAndPasses(): void
     {
-        $result = new RunResult('/p', '7.53.0', [self::suite('a', ['<?php f();' => [new Finding('unexpected_info', null, 'info: A: b', 1, 7)], '<?php' => []])]);
+        $result = new RunResult('/p', '7.54.0', [self::suite('a', ['<?php f();' => [new Finding('unexpected_info', null, 'info: A: b', 1, 7)], '<?php' => []])]);
         $text = (new TextReporter(true))->render($result);
 
         self::assertStringContainsString("PASS  a/fixtures/0.php\n", $text);
@@ -164,7 +164,7 @@ final class ReporterTest extends TestCase
 
     public function testGithub(): void
     {
-        $result = new RunResult('/p', '7.53.0', [self::suite('a', [
+        $result = new RunResult('/p', '7.54.0', [self::suite('a', [
             "<?php\n::error::from a fixture" => [
                 new Finding('unexpected_issue', Verdict::Fail, "100% wrong:\r\nsee, there", 2, 7),
                 new Finding('unexpected_info', null, 'an info', 2, 7),
@@ -188,7 +188,7 @@ final class ReporterTest extends TestCase
 
     public function testJunit(): void
     {
-        $result = new RunResult('/p', '7.53.0', [
+        $result = new RunResult('/p', '7.54.0', [
             self::suite('a', [
                 '<?php' => [],
                 '<?php ' => [new Finding('skipped', Verdict::Skipped, 'requires x', 2)],
@@ -231,7 +231,7 @@ final class ReporterTest extends TestCase
     /** The parts a program reads, whose change needs a new version of the report. */
     public function testJson(): void
     {
-        $result = new RunResult('/p', '7.53.0', [self::suite('a', [
+        $result = new RunResult('/p', '7.54.0', [self::suite('a', [
             '<?php' => [new Finding('assert_type', Verdict::Fail, 'expected int, Psalm inferred 1', 3, 2, ['verdict' => 'different', 'expected' => 'int', 'actual' => '1'])],
         ], [new Finding('issue_outside', Verdict::Fail, 'A: b', 7, 1, ['file' => '/p/src/A.php', 'type' => 'A'])])]);
 
@@ -240,7 +240,7 @@ final class ReporterTest extends TestCase
             'exit' => 2,
             'suites' => [[
                 'suite' => 'a',
-                'psalm' => '7.53.0@1',
+                'psalm' => '7.54.0@1',
                 'producer' => 'native',
                 'verdict' => 'fail',
                 'exit' => 2,
@@ -300,6 +300,6 @@ final class ReporterTest extends TestCase
 
         $plan = new RunPlan($selection, new Snapshot(\array_combine($paths, \array_keys($fixtures)), ''), [], $selection->fixtures, $skipped, \array_fill_keys(\array_diff($paths, $selection->fixtures), true));
 
-        return new SuiteResult($plan, new Receipt('7.53.0@1', 0, [], [], [], [], null), 'native', $files, $problems, $notChecked, seconds: 0.31);
+        return new SuiteResult($plan, new Receipt('7.54.0@1', 0, [], [], [], [], null), 'native', $files, $problems, $notChecked, seconds: 0.31);
     }
 }

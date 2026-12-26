@@ -13,7 +13,7 @@ There is no report when the command ends with a usage error (exit code 1) or can
     "suites": [
         {
             "suite": "tests/psalm/default",
-            "psalm": "7.53.0@8a37f4d68a3b2cc32d908da091b6000a968485ec",
+            "psalm": "7.54.0@be5d2ee281f73500b72d97fca5e6f3c6f914d28c",
             "producer": "native",
             "verdict": "fail",
             "exit": 2,
