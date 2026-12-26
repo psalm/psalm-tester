@@ -41,6 +41,21 @@ final class Files
         @rmdir($directory);
     }
 
+    /**
+     * What glob($directory . '/*') finds, in a directory of any name.
+     *
+     * @return list<string>
+     */
+    public static function in(string $directory): array
+    {
+        $names = is_dir($directory) ? @scandir($directory) : false;
+
+        return array_map(
+            static fn(string $name): string => $directory . '/' . $name,
+            array_values(array_filter($names === false ? [] : $names, static fn(string $name): bool => $name[0] !== '.')),
+        );
+    }
+
     public static function relative(string $path, string $root): string
     {
         return str_starts_with($path, $root . '/') ? substr($path, \strlen($root) + 1) : $path;

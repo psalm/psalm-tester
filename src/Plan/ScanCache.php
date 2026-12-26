@@ -152,20 +152,20 @@ final class ScanCache
 
             $suite = \dirname($directory);
 
-            foreach (\array_slice(self::ages(glob($suite . '/*', GLOB_ONLYDIR)), self::KEPT) as $old => $age) {
+            foreach (\array_slice(self::ages(array_filter(Files::in($suite), 'is_dir')), self::KEPT) as $old => $age) {
                 if ($age > self::IDLE_SECONDS) {
                     Files::remove($old);
                 }
             }
 
-            foreach (self::ages(glob($suite . '/*' . self::SEEN)) as $mark => $age) {
+            foreach (self::ages(array_filter(Files::in($suite), static fn(string $path): bool => str_ends_with($path, self::SEEN))) as $mark => $age) {
                 if ($age > self::FORGOTTEN_SECONDS) {
                     @unlink($mark);
                 }
             }
         }
 
-        foreach ($this->used === [] ? [] : self::ages(glob($this->base . '/*', GLOB_ONLYDIR)) as $suite => $age) {
+        foreach ($this->used === [] ? [] : self::ages(Files::in($this->base)) as $suite => $age) {
             if ($age > self::FORGOTTEN_SECONDS) {
                 Files::remove($suite);
             }
@@ -185,14 +185,14 @@ final class ScanCache
     }
 
     /**
-     * @param false|list<string> $paths
+     * @param array<string> $paths
      * @return array<string, int> the seconds since the last use of each path, the last used first
      */
-    private static function ages(array|false $paths): array
+    private static function ages(array $paths): array
     {
         $ages = [];
 
-        foreach ($paths === false ? [] : $paths as $path) {
+        foreach ($paths as $path) {
             $ages[$path] = time() - (int) @filemtime($path);
         }
 

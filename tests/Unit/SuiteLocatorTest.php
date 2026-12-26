@@ -107,6 +107,14 @@ final class SuiteLocatorTest extends TestCase
         self::assertSame([$root . '/tests/psalm/a', [$root . '/tests/psalm/a/fixtures/One.php']], [$selection->suite->directory, $selection->fixtures]);
     }
 
+    public function testAProjectInADirectoryWithAPattern(): void
+    {
+        $root = $this->directory() . '/project [1]';
+        self::write($root, ['tests/psalm/a/psalm.xml' => '<psalm/>', 'tests/psalm/a/fixtures/A.php' => '']);
+
+        self::assertCount(1, (new SuiteLocator($root))->locate([]));
+    }
+
     public function testALinkedConfigIsAnError(): void
     {
         $root = $this->project();

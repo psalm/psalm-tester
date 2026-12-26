@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Psalm\Tester\Cli;
 
+use Psalm\Tester\Files;
 use Psalm\Tester\Project;
 use Symfony\Component\Console\Attribute\AsCommand;
 use Symfony\Component\Console\Command\Command;
@@ -115,10 +116,10 @@ final class InitCommand extends Command
         $filesystem = new Filesystem();
         $installed = (new Project($this->directory))->vendorDirectory() . '/psalm/tester/skills';
         $isInstalled = is_dir($installed);
-        $directories = glob(($isInstalled ? $installed : self::SKILLS) . '/*', GLOB_ONLYDIR);
+        $directories = array_filter(Files::in($isInstalled ? $installed : self::SKILLS), 'is_dir');
 
         foreach (self::AGENTS as $agent) {
-            foreach ($directories === false ? [] : $directories as $skill) {
+            foreach ($directories as $skill) {
                 $name = $agent . '/' . basename($skill);
                 $link = $this->directory . '/' . $name;
 

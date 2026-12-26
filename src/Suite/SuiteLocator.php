@@ -141,9 +141,7 @@ final readonly class SuiteLocator
      */
     private function defaultSuites(): array
     {
-        $configs = glob($this->root . '/tests/psalm/*/psalm.xml');
-
-        return $configs === false ? [] : $configs;
+        return array_values(array_filter(Files::in($this->root . '/tests/psalm'), static fn(string $directory): bool => is_file($directory . '/psalm.xml')));
     }
 
     /**

@@ -141,9 +141,9 @@ final class ProjectTest extends TestCase
     #[TestWith(['<psalm><fileExtensions><extension name=".x" scanner="../../../../boot.php"/></fileExtensions></psalm>', 'has Psalm run ../../../../boot.php'])]
     #[TestWith(['<psalm><stubs><file name="missing.phpstub"/></stubs></psalm>', 'names missing.phpstub, which is not there'])]
     #[TestWith(['<psalm/>', 'resources/data leads nowhere', ['resources/data' => '/nonexistent']])]
-    public function testARunThatDependsOnTheUnknownIsCold(string $config, string $why, array $links = []): void
+    public function testARunThatDependsOnTheUnknownIsCold(string $config, string $why, array $links = [], string $composer = '{}'): void
     {
-        $root = $this->project(['tests/psalm/a/psalm.xml' => $config, '../boot.php' => '<?php', 'resources/a' => '']);
+        $root = $this->project(['composer.json' => $composer, 'tests/psalm/a/psalm.xml' => $config, '../boot.php' => '<?php', 'resources/a' => '']);
 
         foreach ($links as $link => $target) {
             symlink($target, $root . '/' . $link);
@@ -164,6 +164,27 @@ final class ProjectTest extends TestCase
         self::write($root, ['../elsewhere/rules.json' => '2']);
 
         self::assertNull($this->cacheDirectory($root));
+    }
+
+    public function testOldCachesGo(): void
+    {
+        $root = $this->project([], 'project [1]');
+        $this->cacheDirectory($root);
+        $suite = \dirname((string) $this->cacheDirectory($root));
+        self::write($root . '/cache/gone', ['world/a' => '']);
+
+        foreach (['one', 'two', 'three'] as $i => $world) {
+            self::write($suite, [$world . '/a' => '']);
+            touch($suite . '/' . $world, time() - 1_000 - $i);
+        }
+
+        touch($root . '/cache/gone', time() - 31 * 24 * 3_600);
+        self::assertNotNull($this->cacheDirectory($root));
+
+        self::assertDirectoryExists($suite . '/one');
+        self::assertDirectoryDoesNotExist($suite . '/two');
+        self::assertDirectoryDoesNotExist($suite . '/three');
+        self::assertDirectoryDoesNotExist($root . '/cache/gone');
     }
 
     public function testACommitOfTheProjectIsNoNewWorld(): void
@@ -234,9 +255,9 @@ final class ProjectTest extends TestCase
     /**
      * @param array<string, string> $files
      */
-    private function project(array $files = []): string
+    private function project(array $files = [], string $name = 'project'): string
     {
-        $root = $this->directory() . '/project';
+        $root = $this->directory() . '/' . $name;
         self::write($root, [
             'composer.json' => '{"autoload": {"psr-4": {"Acme\\\": "src/"}, "classmap": ["../outside"], "files": ["helpers.php"]}, "extra": {"psalm": {"pluginClass": "Acme\\\Plugin"}}}',
             '../outside/Class.php' => '<?php',
