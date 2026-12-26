@@ -70,9 +70,19 @@ final class FixtureHeadTest extends TestCase
         yield 'after a statement' => ["f();\n// psalm-tester: requires a/b"];
         yield 'in a declare block' => ["declare(ticks=1) {\n// psalm-tester: requires a/b\n}"];
         yield 'in a block comment' => ['/* psalm-tester: requires a/b */'];
+        yield 'no colon' => ['// psalm-tester requires a/b'];
+        yield 'a space before the colon' => ['# psalm-tester : requires a/b'];
         yield 'an unknown word' => ['// psalm-tester: needs a/b'];
         yield 'php without a constraint' => ['// psalm-tester: requires php'];
         yield 'no constraint of Composer' => ['// psalm-tester: requires a/b ~~1'];
+    }
+
+    public function testAWordAboutTheTesterIsNoDirective(): void
+    {
+        $head = FixtureHead::parse("<?php\n// psalm-tester runs this, and\n// psalm-tester-old did not\n");
+
+        self::assertSame([], $head->problems);
+        self::assertSame("psalm-tester runs this, and\npsalm-tester-old did not", $head->description);
     }
 
     public function testMarkers(): void
