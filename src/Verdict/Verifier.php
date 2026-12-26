@@ -319,7 +319,7 @@ final class Verifier
             if ($expected === '?') {
                 $kind = 'placeholder_assert_type';
                 $verdict = 'placeholder';
-                $message = '`?` is a placeholder, Psalm inferred ' . ($suggested ?? (string) $actual);
+                $message = '`?` is a placeholder for `psalm-tester bless`: Psalm inferred ' . ($suggested ?? (string) $actual);
             } elseif ($expected !== null && $actual !== null && \str_starts_with($issue->message, 'Expected ')) {
                 $verdict = 'different';
                 $message = 'expected ' . $expected . ', Psalm inferred ' . $actual;
@@ -345,7 +345,7 @@ final class Verifier
 
         foreach ($head->placeholders as $placeholder) {
             if ($placeholder['offset'] >= $issue->from && $placeholder['offset'] <= $issue->to) {
-                return new Finding('placeholder_marker', Verdict::Fail, '`?` is a placeholder: write the issue type Psalm has to report', $issue->line, $issue->column);
+                return new Finding('placeholder_marker', Verdict::Fail, '`?` is a placeholder for `psalm-tester bless`: the comment has to name the issue type', $issue->line, $issue->column);
             }
         }
 

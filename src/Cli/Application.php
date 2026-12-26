@@ -14,7 +14,7 @@ use Symfony\Component\Console\Output\ConsoleOutputInterface;
 use Symfony\Component\Console\Output\OutputInterface;
 
 /**
- * Exit codes: 0 every fixture passes, 2 a mismatch, 255 something was not checked, 1 a usage error.
+ * Exit codes: 0 every fixture passes, 2 a mismatch, 255 something was not checked, 1 a usage error or a refusal.
  */
 final class Application extends ConsoleApplication
 {
@@ -27,6 +27,7 @@ final class Application extends ConsoleApplication
         parent::__construct('psalm-tester', InstalledVersions::getPrettyVersion('psalm/tester') ?? 'dev');
         $this->addCommands([
             new RunCommand($directory, $program),
+            new BlessCommand($directory, $program),
         ]);
         // not the list of commands, which would end a CI step without a command with 0
         $this->setDefaultCommand('run');
@@ -44,8 +45,8 @@ final class Application extends ConsoleApplication
             $error = $output instanceof ConsoleOutputInterface ? $output->getErrorOutput() : $output;
             $error->writeln('<error>' . OutputFormatter::escape($e->getMessage()) . '</error>');
 
-            // anything but a wrong path means that something was not checked
-            return $e instanceof \InvalidArgumentException ? 1 : 255;
+            // anything but a wrong path or a refusal means that something was not checked
+            return $e instanceof \InvalidArgumentException || $e instanceof Refusal ? 1 : 255;
         }
     }
 }

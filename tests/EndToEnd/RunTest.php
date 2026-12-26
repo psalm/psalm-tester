@@ -34,6 +34,9 @@ final class RunTest extends TestCase
     #[TestWith([['run', '--format=xml', 'tests/Suites/example'], '--format takes text, json, github, not xml.'])]
     #[TestWith([['run', '--psalm=nowhere', 'tests/Suites/example'], 'Psalm not found at'])]
     #[TestWith([['run', 'tests/Suites'], 'is not inside a suite'])]
+    #[TestWith([['bless'], 'Not enough arguments (missing: "fixture").'])]
+    #[TestWith([['bless', 'tests/Suites/example/psalm.xml'], 'is not a fixture'])]
+    #[TestWith([['bless', 'tests/Suites/example/fixtures'], 'is not a fixture'])]
     public function testAUsageErrorIsExitCode1(array $arguments, string $message): void
     {
         [$exitCode, $output, $error] = $this->command($arguments);

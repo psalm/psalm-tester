@@ -7,6 +7,7 @@ namespace Psalm\Tester\Tests;
 use PHPUnit\Framework\Attributes\After;
 use PHPUnit\Framework\Attributes\Before;
 use Psalm\Tester\Cli\Application;
+use Psalm\Tester\Cli\BlessCommand;
 use Symfony\Component\Console\Tester\ApplicationTester;
 
 /**
@@ -20,7 +21,7 @@ trait RunsCommands
     #[Before]
     protected function leaveCi(): void
     {
-        foreach (['GITHUB_ACTIONS'] as $variable) {
+        foreach (['CI', ...BlessCommand::CI_SERVICES] as $variable) {
             $this->variables[$variable] = \getenv($variable);
             \putenv($variable);
         }
@@ -51,7 +52,7 @@ trait RunsCommands
                 [$option, $value] = \explode('=', $argument, 2) + [1 => null];
                 $input[$option] = $value;
             } else {
-                $input['path'][] = $argument;
+                $input[$command === 'bless' ? 'fixture' : 'path'][] = $argument;
             }
         }
 

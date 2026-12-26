@@ -13,7 +13,7 @@ use Psalm\Tester\Requirement\Requirement;
  * description, and `// psalm-tester: requires ...` lines there are the requirements; `declare(...);` may come first.
  *
  * @psalm-type Problem = array{kind: non-empty-string, line: int, message: string}
- * @psalm-type Placeholder = array{line: int, offset: int, length: int}
+ * @psalm-type Placeholder = array{line: int, offset: int, length: int, call: ?int}
  */
 final readonly class FixtureHead
 {
@@ -26,7 +26,7 @@ final readonly class FixtureHead
      * @param list<Requirement> $requirements
      * @param bool $hasExpectation it has an `error:` comment or names assertType
      * @param list<array{line: int, type: string}> $wholeSuiteMarkers markers of kinds WHOLE_SUITE_ISSUE lists, at the line of their comment
-     * @param list<Placeholder> $placeholders the `?` of an `error: ?` comment, the `'?'` of an assertType() call
+     * @param list<Placeholder> $placeholders the `?` of an `error: ?` comment, at the line of code it is about (0: none), and the `'?'` of an assertType() call, with the offset of the call
      * @param list<Problem> $problems what is wrong with the source, whether it is analysed or not
      */
     public function __construct(
@@ -49,6 +49,8 @@ final readonly class FixtureHead
         $placeholders = [];
         $problems = [];
         $openTagLine = null;
+        /** @var list<Placeholder> $pending those in comments above the next line of code */
+        $pending = [];
         // the directives' window: closed by the first statement but `declare(...);`
         $isOpen = true;
         $isDeclare = false;
@@ -92,7 +94,14 @@ final readonly class FixtureHead
                     }
 
                     if (\trim($match[2]) === '?') {
-                        $placeholders[] = ['line' => $token->line, 'offset' => $token->pos + (int) \strrpos($token->text, '?'), 'length' => 1];
+                        $isAlone = \trim((string) \strrchr("\n" . \substr($contents, 0, $token->pos), "\n")) === '';
+                        $placeholder = ['line' => $isAlone ? 0 : $token->line, 'offset' => $token->pos + (int) \strrpos($token->text, '?'), 'length' => 1, 'call' => null];
+
+                        if ($isAlone) {
+                            $pending[] = $placeholder;
+                        } else {
+                            $placeholders[] = $placeholder;
+                        }
                     }
                 } elseif (MarkerLint::isNearMiss($token->text)) {
                     $problems[] = [
@@ -107,6 +116,14 @@ final readonly class FixtureHead
                 }
 
                 continue;
+            }
+
+            if ($token->id !== \T_INLINE_HTML) {
+                foreach ($pending as $placeholder) {
+                    $placeholders[] = ['line' => $token->line] + $placeholder;
+                }
+
+                $pending = [];
             }
 
             if ($isDeclare) {
@@ -150,11 +167,11 @@ final readonly class FixtureHead
                 $alias = self::next($tokens, $next);
                 $names[\strtolower($tokens[$alias ?? $next]->text)] = true;
             } elseif ($next !== null && $tokens[$next]->text === '(' && ($placeholder = self::placeholder($tokens, $next)) !== null) {
-                $placeholders[] = ['line' => $token->line, 'offset' => $placeholder->pos, 'length' => \strlen($placeholder->text)];
+                $placeholders[] = ['line' => $token->line, 'offset' => $placeholder->pos, 'length' => \strlen($placeholder->text), 'call' => $token->pos];
             }
         }
 
-        return new self($title, \implode("\n", $description), $requirements, $hasExpectation, $wholeSuiteMarkers, $placeholders, $problems);
+        return new self($title, \implode("\n", $description), $requirements, $hasExpectation, $wholeSuiteMarkers, [...$placeholders, ...$pending], $problems);
     }
 
     /**

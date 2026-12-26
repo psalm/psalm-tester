@@ -109,15 +109,20 @@ final class FixtureHeadTest extends TestCase
             same(value: ['?'], expected: "?");
             same('int', '?');
             f('?'); // error: A "?"
+            // error: ?
+            /** @var int $a */
+
+            $a = 1;
             PHP;
         $placeholders = FixtureHead::parse($contents)->placeholders;
 
         self::assertSame(
-            [[3, "'?'"], [3, '?'], [4, '"?"']],
+            [[3, "'?'"], [3, '?'], [4, '"?"'], [10, '?']],
             \array_map(static fn(array $placeholder): array => [$placeholder['line'], \substr($contents, $placeholder['offset'], $placeholder['length'])], $placeholders),
         );
         self::assertSame((int) \strpos($contents, "'?'"), $placeholders[0]['offset']);
         self::assertSame((int) \strpos($contents, '"?"'), $placeholders[2]['offset']);
+        self::assertSame([\strpos($contents, "same('?'"), null, \strpos($contents, 'same(value'), null], \array_column($placeholders, 'call'));
     }
 
     #[DataProvider('provideStrings')]
