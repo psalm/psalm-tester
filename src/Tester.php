@@ -123,7 +123,13 @@ final readonly class Tester
             $cache?->close();
         }
 
-        return new RunResult($this->root, $psalm->version, $suites);
+        $notes = [];
+
+        if ($request->threads !== null && $request->threads > $slots) {
+            $notes[] = \sprintf('Each suite gets at most %d of the %d threads: that is how many jobs may run at once.', $slots, $request->threads);
+        }
+
+        return new RunResult($this->root, $psalm->version, $suites, $notes);
     }
 
     /**

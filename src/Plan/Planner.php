@@ -24,7 +24,7 @@ final readonly class Planner
 
     /**
      * @param positive-int $slots how many Psalm processes and worker threads run at once
-     * @param ?positive-int $threads per suite, null to share the slots
+     * @param ?positive-int $threads per suite, at most $slots; null to share the slots
      */
     public function __construct(
         private int $slots,
@@ -71,7 +71,7 @@ final readonly class Planner
         }
 
         if ($this->threads !== null) {
-            return \array_fill(0, \count($sizes), $this->threads);
+            return \array_fill(0, \count($sizes), \min($this->threads, $this->slots));
         }
 
         for ($spare = $this->slots - \count($sizes); $spare > 0; --$spare) {

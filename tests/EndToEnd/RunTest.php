@@ -72,6 +72,14 @@ final class RunTest extends TestCase
         self::assertCount(3, (array) \glob($cache['XDG_CACHE_HOME'] . '/psalm-tester/*/*', \GLOB_ONLYDIR));
     }
 
+    public function testMoreThreadsThanJobs(): void
+    {
+        [$exitCode, $output] = $this->psalmTester(['run', '--no-cache', '-v', '--jobs=1', '--threads=8', $this->suite()]);
+
+        self::assertSame(0, $exitCode);
+        self::assertStringContainsString("\n\nEach suite gets at most 1 of the 8 threads: that is how many jobs may run at once.\n\n", $output);
+    }
+
     public function testWhatALinkedDirectoryHoldsIsUnchecked(): void
     {
         $suite = $this->suite();

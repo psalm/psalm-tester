@@ -44,7 +44,7 @@ final class RunCommand extends Command
             ->addArgument('path', InputArgument::IS_ARRAY, 'Suite directories, fixtures or directories inside fixtures/ (default: every suite in tests/psalm/)')
             ->addOption('whole-suite', null, InputOption::VALUE_NONE, 'Analyse the whole suite of each path and only show the given fixtures')
             ->addOption('jobs', null, InputOption::VALUE_REQUIRED, 'How many Psalm processes and worker threads run at once (default: what the cores and the free memory allow)')
-            ->addOption('threads', null, InputOption::VALUE_REQUIRED, 'Worker threads per suite (default: the free jobs, for large suites)')
+            ->addOption('threads', null, InputOption::VALUE_REQUIRED, 'Worker threads per suite, at most as many as jobs (default: the free jobs, for large suites)')
             ->addOption('no-cache', null, InputOption::VALUE_NONE, 'Run cold: do not keep Psalm\'s scan cache between runs')
             ->addOption('format', null, InputOption::VALUE_REQUIRED, 'text, json or github (default: github under GitHub Actions, else text)', null, self::FORMATS)
             ->addOption('log-junit', null, InputOption::VALUE_REQUIRED, 'Also write a JUnit XML report to this file')

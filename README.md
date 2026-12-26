@@ -168,7 +168,7 @@ A path is a suite directory, its `psalm.xml`, a fixture, or a directory inside `
 |---|---|
 | `--whole-suite` | Analyse the whole suite of each path and only show the given fixtures |
 | `--jobs=N` | How many Psalm processes and worker threads run at once. Default: what the cores and the free memory allow |
-| `--threads=N` | Worker threads per suite. Default: the free jobs, for large suites |
+| `--threads=N` | Worker threads per suite, never more than `--jobs`. Default: the free jobs, for large suites |
 | `--no-cache` | Run [cold](#cache) |
 | `--format=FORMAT` | `text`, [`json`](docs/json-report.md) or `github` (the text and an annotation per mistake). Default: `github` in GitHub Actions, else `text` |
 | `--log-junit=FILE` | Also write a JUnit XML report, with one test case per fixture |

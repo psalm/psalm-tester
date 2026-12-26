@@ -17,11 +17,13 @@ final readonly class RunResult
      * @param string $root the project directory, real path
      * @param string $psalm the version of the installed Psalm
      * @param non-empty-list<SuiteResult> $suites
+     * @param list<string> $notes how the run went, nothing that touches a verdict
      */
     public function __construct(
         public string $root,
         public string $psalm,
         public array $suites,
+        public array $notes = [],
     ) {}
 
     public function verdict(): Verdict

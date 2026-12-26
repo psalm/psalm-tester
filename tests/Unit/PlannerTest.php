@@ -88,12 +88,13 @@ final class PlannerTest extends TestCase
      */
     public static function provideThreads(): iterable
     {
+        yield 'more than the slots' => [2, [500, 1], [2, 2], 8];
         yield 'no spare slot' => [2, [500, 500, 10], [1, 1, 1]];
         yield 'small suites take one' => [16, [40, 95, 0], [1, 1, 1]];
         yield 'the large suite takes what is spare' => [6, [344, 46, 9], [4, 1, 1]];
         yield 'two large suites share' => [16, [562, 499, 26, 7, 5], [7, 6, 1, 1, 1]];
         yield 'at most eight' => [64, [5000], [8]];
-        yield 'as asked' => [2, [500, 10], [4, 4], 4];
+        yield 'as asked' => [6, [500, 10], [4, 4], 4];
         yield 'Psalm cannot fork' => [16, [500, 10], [1, 1], 4, false];
     }
 

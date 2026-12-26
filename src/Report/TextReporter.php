@@ -37,6 +37,10 @@ final readonly class TextReporter implements Reporter
     {
         $out = self::header($result) . "\n\n";
 
+        if ($this->isVerbose && $result->notes !== []) {
+            $out .= \implode("\n", $result->notes) . "\n\n";
+        }
+
         foreach ($result->suites as $suite) {
             $out .= $this->problems($suite, $result->root);
 
