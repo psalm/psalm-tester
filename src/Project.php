@@ -1,0 +1,139 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Psalm\Tester;
+
+use Psalm\Tester\Suite\Suite;
+
+/**
+ * The package under test: the directory with the composer.json that Psalm runs in.
+ */
+final readonly class Project
+{
+    private array $composer;
+
+    /**
+     * @param string $root real path
+     */
+    public function __construct(public string $root)
+    {
+        // the file itself: COMPOSER may name another one for the plugin's own use
+        /** @var mixed $composer */
+        $composer = \json_decode((string) @\file_get_contents($root . '/composer.json'), true);
+        $this->composer = \is_array($composer) ? $composer : [];
+    }
+
+    /**
+     * The Psalm plugin this package is: extra.psalm.pluginClass
+     */
+    public function pluginClass(): ?string
+    {
+        /** @var mixed $class */
+        $class = $this->section('extra', 'psalm')['pluginClass'] ?? null;
+
+        return \is_string($class) ? \ltrim($class, '\\') : null;
+    }
+
+    public function vendorDirectory(): string
+    {
+        /** @var mixed $directory */
+        $directory = $this->section('config')['vendor-dir'] ?? null;
+        $directory = \is_string($directory) ? $directory : 'vendor';
+
+        return \str_starts_with($directory, '/') ? $directory : $this->root . '/' . $directory;
+    }
+
+    /**
+     * The code and the stubs of the package itself: what its autoload sections name, stubs/ and stub/. The fixtures of
+     * its suites are left out, Psalm keys its cache on them.
+     *
+     * @return list<string> sorted
+     */
+    public function ownFiles(): array
+    {
+        $paths = [$this->root . '/composer.json', $this->root . '/stubs', $this->root . '/stub'];
+
+        foreach (['autoload', 'autoload-dev'] as $section) {
+            foreach (['psr-4', 'psr-0', 'classmap', 'files'] as $kind) {
+                /** @var mixed $path */
+                foreach (self::flatten($this->section($section, $kind)) as $path) {
+                    if (\is_string($path)) {
+                        $paths[] = $this->root . '/' . \trim($path, '/');
+                    }
+                }
+            }
+        }
+
+        $files = [];
+
+        foreach ($paths as $path) {
+            if (\is_file($path)) {
+                $files[$path] = true;
+            } elseif (\is_dir($path)) {
+                $files += self::filesIn(\rtrim($path, '/'));
+            }
+        }
+
+        \ksort($files, \SORT_STRING);
+
+        return \array_keys($files);
+    }
+
+    /**
+     * @return array<string, true>
+     */
+    private static function filesIn(string $directory): array
+    {
+        $filter = static function (mixed $file): bool {
+            \assert($file instanceof \SplFileInfo);
+            $name = $file->getFilename();
+
+            return !$file->isDir()
+                || ($name[0] !== '.' && $name !== 'vendor' && $name !== 'node_modules'
+                    && !(($name === 'fixtures' || $name === 'support') && Suite::isSuite($file->getPath())));
+        };
+        $files = [];
+        /** @var iterable<\SplFileInfo> $entries */
+        $entries = new \RecursiveIteratorIterator(new \RecursiveCallbackFilterIterator(
+            new \RecursiveDirectoryIterator($directory, \FilesystemIterator::SKIP_DOTS),
+            $filter,
+        ));
+
+        foreach ($entries as $file) {
+            // a copy of a psalm.xml that a run beside this one wrote
+            if ($file->isFile() && !\str_starts_with($file->getFilename(), '.psalm-tester-')) {
+                $files[$file->getPathname()] = true;
+            }
+        }
+
+        return $files;
+    }
+
+    private static function flatten(array $values): array
+    {
+        $flat = [];
+        \array_walk_recursive($values, static function (mixed $value) use (&$flat): void {
+            /** @psalm-suppress MixedAssignment */
+            $flat[] = $value;
+        });
+
+        return $flat;
+    }
+
+    private function section(string ...$names): array
+    {
+        $section = $this->composer;
+
+        foreach ($names as $name) {
+            /** @var mixed $section */
+            $section = $section[$name] ?? null;
+
+            if (!\is_array($section)) {
+                return [];
+            }
+        }
+
+        return $section;
+    }
+}
