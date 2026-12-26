@@ -61,11 +61,14 @@ final class ProjectTest extends TestCase
     /**
      * The `requires` directives are about the packages that Psalm finds.
      */
-    #[TestWith(["<?php getenv('COMPOSER_VENDOR_DIR');", 'elsewhere/vendor'])]
-    #[TestWith(['<?php', 'project/vendor'])]
-    public function testOnlyPsalm7LooksForPackagesWhereTheEnvironmentSays(string $source, string $expected): void
+    #[TestWith(['"pretty_version" => "7.54.0", "version" => "7.54.0.0"', 'elsewhere/vendor'])]
+    #[TestWith(['"pretty_version" => "dev-master", "version" => "dev-master", "aliases" => ["7.x-dev"]', 'elsewhere/vendor'])]
+    #[TestWith(['"pretty_version" => "6.23.0", "version" => "6.23.0.0"', 'project/vendor'])]
+    #[TestWith(['"pretty_version" => "6.x-dev", "version" => "6.9999999.9999999.9999999-dev"', 'project/vendor'])]
+    #[TestWith(['"pretty_version" => "dev-fix", "version" => "dev-fix", "aliases" => ["6.x-dev"]', 'project/vendor'])]
+    public function testOnlyPsalm7LooksForPackagesWhereTheEnvironmentSays(string $package, string $expected): void
     {
-        $root = $this->project(['vendor/vimeo/psalm/src/Psalm/Internal/Composer.php' => $source, '../elsewhere/vendor/autoload.php' => '<?php']);
+        $root = $this->project([...self::installedPsalm($package), '../elsewhere/vendor/autoload.php' => '<?php']);
         putenv('COMPOSER_VENDOR_DIR=' . \dirname($root) . '/elsewhere/vendor');
 
         try {
@@ -78,19 +81,35 @@ final class ProjectTest extends TestCase
     }
 
     /**
+     * It would be a guess what such a Psalm does.
+     */
+    #[TestWith(['"pretty_version" => "dev-fix", "version" => "dev-fix", "aliases" => []', 'dev-fix'])]
+    // the alias that Composer gives to a default branch without one
+    #[TestWith(['"pretty_version" => "dev-7.x", "version" => "dev-7.x", "aliases" => ["9999999-dev"]', 'dev-7.x'])]
+    #[TestWith(['"pretty_version" => "1.0.0+no-version-set", "version" => "1.0.0.0"', '1.0.0+no-version-set'])]
+    public function testAPsalmOfAnUnknownMajorVersionIsRefused(string $package, string $version): void
+    {
+        $root = $this->project(self::installedPsalm($package));
+
+        $this->expectException(\InvalidArgumentException::class);
+        $this->expectExceptionMessage('is Psalm ' . $version . ', which may be Psalm 6 or 7: pass --psalm=PATH with Psalm 6.23 or later, or 7.54 or later');
+
+        Capabilities::of($root . '/vendor/bin/psalm');
+    }
+
+    /**
      * Psalm 6 puts each root before the vendor directory of composer.json, also when that is absolute.
      */
-    #[TestWith(["<?php getenv('COMPOSER_VENDOR_DIR');", ['tools/vendor/autoload.php']])]
-    #[TestWith(['<?php', ['app/vendor/autoload.php', 'tools/vendor/autoload.php']])]
-    public function testAnAbsoluteVendorDirectory(string $source, array $expected): void
+    #[TestWith(['7.54.0@86bca4c', ['tools/vendor/autoload.php']])]
+    #[TestWith(['6.23.0@b3ac004', ['app/vendor/autoload.php', 'tools/vendor/autoload.php']])]
+    public function testAnAbsoluteVendorDirectory(string $version, array $expected): void
     {
         $base = $this->directory();
         self::write($base, [
             'app/vendor/acme/pkg/composer.json' => '{"config": {"vendor-dir": "' . $base . '/tools/vendor"}}',
             'app/vendor/autoload.php' => '<?php',
             'tools/vendor/autoload.php' => '<?php',
-            'tools/vendor/vimeo/psalm/psalm' => "#!/usr/bin/env php\n<?php exit('Psalm 6.23.0');",
-            'tools/vendor/vimeo/psalm/src/Psalm/Internal/Composer.php' => $source,
+            'tools/vendor/vimeo/psalm/psalm' => "#!/usr/bin/env php\n<?php exit('Psalm {$version}');",
             'tools/vendor/vimeo/psalm/src/Psalm/Internal/Testing/TestRun.php' => "<?php 'selection'",
         ]);
 
@@ -298,6 +317,15 @@ final class ProjectTest extends TestCase
         $psalm = Capabilities::of($root . '/vendor/bin/psalm');
 
         return new ScanCache($project, $psalm, $psalm->autoloadFiles($project), $root . '/cache', [$root . '/junit.xml']);
+    }
+
+    /**
+     * @param string $package what Composer writes about it
+     * @return array<string, string>
+     */
+    private static function installedPsalm(string $package): array
+    {
+        return ['vendor/composer/installed.php' => '<?php return ["versions" => ["vimeo/psalm" => [' . $package . ', "install_path" => __DIR__ . "/../vimeo/psalm"]]];'];
     }
 
     private static function plan(string $root): RunPlan

@@ -23,7 +23,7 @@ final readonly class Capabilities
         public string $version,
         public string $source,
         public bool $canFork,
-        public bool $isPsalm6 = false,
+        public bool $isPsalm6,
     ) {}
 
     /**
@@ -46,7 +46,13 @@ final readonly class Capabilities
             throw new \InvalidArgumentException(\sprintf('%s is Psalm %s, which psalm-tester cannot read: it needs Psalm 6.23 or later, or 7.54 or later.', $binary, $version));
         }
 
-        return new self($binary, $version, (string) realpath($source), \function_exists('pcntl_fork'), !str_contains((string) @file_get_contents($source . '/src/Psalm/Internal/Composer.php'), 'COMPOSER_VENDOR_DIR'));
+        $major = self::major([$package['version'] ?? $version, ...$package['aliases'] ?? []]);
+
+        if ($major === null) {
+            throw new \InvalidArgumentException(\sprintf('%s is Psalm %s, which may be Psalm 6 or 7: pass --psalm=PATH with Psalm 6.23 or later, or 7.54 or later, or with a branch that has such an alias.', $binary, $version));
+        }
+
+        return new self($binary, $version, (string) realpath($source), \function_exists('pcntl_fork'), $major === 6);
     }
 
     /**
@@ -88,6 +94,21 @@ final readonly class Capabilities
         }
 
         return array_keys($files);
+    }
+
+    /**
+     * @param non-empty-list<string> $versions of a release or a branch such as 6.x-dev, or the name of another branch and its aliases
+     * @return ?int null when they do not tell, as `dev-fix` or the 1.0.0 that Composer gives a package without a version
+     */
+    private static function major(array $versions): ?int
+    {
+        foreach ($versions as $version) {
+            if (preg_match('/^(\d+)\./', $version, $match) === 1 && (int) $match[1] >= 6) {
+                return (int) $match[1];
+            }
+        }
+
+        return null;
     }
 
     private static function askVersion(string $binary): string
