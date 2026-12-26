@@ -20,7 +20,6 @@ final readonly class Planner
 {
     /** Below this many fixtures per thread, starting a worker costs more than it saves */
     private const FIXTURES_PER_THREAD = 48;
-
     private const MAX_THREADS = 8;
 
     /**
@@ -40,7 +39,7 @@ final readonly class Planner
      */
     public function plan(array $selections, array $snapshots, RequirementProbe $probe): array
     {
-        $heads = \array_map(static fn(Snapshot $snapshot): array => \array_map(FixtureHead::parse(...), $snapshot->contents), $snapshots);
+        $heads = array_map(static fn(Snapshot $snapshot): array => array_map(FixtureHead::parse(...), $snapshot->contents), $snapshots);
         [$answers, $problem] = self::answer($selections, $heads, $probe);
         $plans = [];
 
@@ -48,9 +47,9 @@ final readonly class Planner
             $plans[] = self::planOne($selection, $snapshots[$i], $heads[$i], $answers, $problem);
         }
 
-        $threads = $this->threads(\array_map(static fn(RunPlan $plan): int => $plan->obstacle === null ? \count($plan->fixtures) : 0, $plans));
+        $threads = $this->threads(array_map(static fn(RunPlan $plan): int => $plan->obstacle === null ? \count($plan->fixtures) : 0, $plans));
 
-        return \array_map(
+        return array_map(
             static fn(RunPlan $plan, int $count): RunPlan => new RunPlan($plan->selection, $plan->snapshot, $plan->heads, $plan->fixtures, $plan->skipped, $plan->unselected, $plan->control, $plan->obstacle, $count),
             $plans,
             $threads,
@@ -65,21 +64,21 @@ final readonly class Planner
      */
     public function threads(array $sizes): array
     {
-        $threads = \array_fill(0, \count($sizes), 1);
+        $threads = array_fill(0, \count($sizes), 1);
 
         if (!$this->canFork) {
             return $threads;
         }
 
         if ($this->threads !== null) {
-            return \array_fill(0, \count($sizes), \min($this->threads, $this->slots));
+            return array_fill(0, \count($sizes), min($this->threads, $this->slots));
         }
 
         for ($spare = $this->slots - \count($sizes); $spare > 0; --$spare) {
             $next = null;
 
             foreach ($sizes as $i => $size) {
-                if ($threads[$i] < \min(self::MAX_THREADS, \intdiv($size, self::FIXTURES_PER_THREAD))
+                if ($threads[$i] < min(self::MAX_THREADS, intdiv($size, self::FIXTURES_PER_THREAD))
                     && ($next === null || $size / $threads[$i] > $sizes[$next] / $threads[$next])
                 ) {
                     $next = $i;
@@ -118,7 +117,7 @@ final readonly class Planner
             }
         }
 
-        $unselected = \array_diff_key(\array_fill_keys($selection->suite->fixtures, true), \array_flip($selection->fixtures));
+        $unselected = array_diff_key(array_fill_keys($selection->suite->fixtures, true), array_flip($selection->fixtures));
 
         return new RunPlan(
             $selection,
@@ -127,7 +126,7 @@ final readonly class Planner
             $fixtures,
             $skipped,
             $unselected,
-            self::control(\array_keys($unselected), $snapshot, $heads, $answers, $problem),
+            self::control(array_keys($unselected), $snapshot, $heads, $answers, $problem),
             match (true) {
                 !$isAnswered => $problem,
                 $fixtures === [] && $skipped !== [] => $selection->scope === null

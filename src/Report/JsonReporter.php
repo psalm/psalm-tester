@@ -22,11 +22,11 @@ final readonly class JsonReporter implements Reporter
     #[\Override]
     public function render(RunResult $result): string
     {
-        return \json_encode([
+        return json_encode([
             'version' => self::VERSION,
             'exit' => $result->verdict()->exitCode(),
-            'suites' => \array_map(static fn(SuiteResult $suite): array => self::suite($suite, $result->root), $result->suites),
-        ], \JSON_PRETTY_PRINT | \JSON_UNESCAPED_SLASHES | \JSON_UNESCAPED_UNICODE | \JSON_THROW_ON_ERROR | \JSON_INVALID_UTF8_SUBSTITUTE) . "\n";
+            'suites' => array_map(static fn(SuiteResult $suite): array => self::suite($suite, $result->root), $result->suites),
+        ], JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR | JSON_INVALID_UTF8_SUBSTITUTE) . "\n";
     }
 
     private static function suite(SuiteResult $suite, string $root): array
@@ -45,14 +45,14 @@ final readonly class JsonReporter implements Reporter
                 'analysed' => \count($suite->plan->fixtures),
                 'total' => \count($suite->plan->suite->fixtures),
             ] : null,
-            'problems' => \array_map(static fn(Finding $problem): array => [
+            'problems' => array_map(static fn(Finding $problem): array => [
                 'verdict' => $problem->verdict?->value,
                 'kind' => $problem->kind,
                 'file' => $problem->text('file') === '' ? null : $relative($problem->text('file')),
                 'line' => $problem->line,
                 'message' => $relative($problem->message),
             ], $suite->problems),
-            'issues' => \array_map(static fn(ReportedIssue $reported): array => [
+            'issues' => array_map(static fn(ReportedIssue $reported): array => [
                 'file' => $relative($reported->issue->file),
                 'line' => $reported->issue->line,
                 'column' => $reported->issue->column,
@@ -61,11 +61,11 @@ final readonly class JsonReporter implements Reporter
                 'message' => $reported->issue->message,
                 'match' => $reported->match,
             ], $suite->issues),
-            'notes' => \array_map(
+            'notes' => array_map(
                 static fn(ReportedIssue $note): string => \sprintf('Info outside the suite\'s files: %s:%d: %s: %s', $relative($note->issue->file), $note->issue->line, $note->issue->type, $note->issue->message),
-                \array_values(\array_filter($suite->issues, $isInfoOutside)),
+                array_values(array_filter($suite->issues, $isInfoOutside)),
             ),
-            'files' => \array_map(static fn(FileResult $file): array => self::file($file, $relative($file->file), $suite->displays($file)), $suite->files),
+            'files' => array_map(static fn(FileResult $file): array => self::file($file, $relative($file->file), $suite->displays($file)), $suite->files),
         ];
     }
 
@@ -80,9 +80,9 @@ final readonly class JsonReporter implements Reporter
             'description' => $file->head->description,
             'verdict' => $file->verdict->value,
             'displayed' => $isDisplayed,
-            'reasons' => \array_map($line, \array_values(\array_filter($file->findings, static fn(Finding $finding): bool => $finding->verdict !== null))),
-            'notes' => \array_map($line, \array_values(\array_filter($file->findings, static fn(Finding $finding): bool => $finding->verdict === null))),
-            'details' => \array_map(static fn(Finding $finding): array => [
+            'reasons' => array_map($line, array_values(array_filter($file->findings, static fn(Finding $finding): bool => $finding->verdict !== null))),
+            'notes' => array_map($line, array_values(array_filter($file->findings, static fn(Finding $finding): bool => $finding->verdict === null))),
+            'details' => array_map(static fn(Finding $finding): array => [
                 'file' => $path,
                 'kind' => $finding->kind,
                 'line' => $finding->line,

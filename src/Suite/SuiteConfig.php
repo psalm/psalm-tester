@@ -11,6 +11,7 @@ namespace Psalm\Tester\Suite;
 final readonly class SuiteConfig
 {
     private const XINCLUDE = 'http://www.w3.org/2001/XInclude';
+
     // libxml's XML_PARSE_NOBASEFIX, which PHP does not name: no xml:base on included elements
     private const NO_BASE_FIX = 1 << 18;
 
@@ -35,7 +36,7 @@ final readonly class SuiteConfig
 
     public static function read(string $path): self
     {
-        $contents = (string) @\file_get_contents($path);
+        $contents = (string) @file_get_contents($path);
 
         try {
             $document = self::expand($path);
@@ -49,7 +50,7 @@ final readonly class SuiteConfig
         $stubs = [];
 
         foreach (self::children($root, 'fileExtensions', 'extension') as $extension) {
-            $extensions[] = \strtolower(\ltrim($extension->getAttribute('name'), '.'));
+            $extensions[] = strtolower(ltrim($extension->getAttribute('name'), '.'));
             $code[] = $extension->getAttribute('scanner');
             $code[] = $extension->getAttribute('checker');
         }
@@ -69,7 +70,7 @@ final readonly class SuiteConfig
             (string) $document->saveXML(),
             $extensions === [] ? ['php'] : $extensions,
             $root !== null && $root->hasAttribute('cacheDirectory'),
-            \array_values(\array_filter($code, static fn(string $file): bool => $file !== '')),
+            array_values(array_filter($code, static fn(string $file): bool => $file !== '')),
             $stubs,
             \in_array($root?->getAttribute('resolveFromConfigFile') ?? '', ['', 'true', '1'], true),
         );
@@ -94,28 +95,28 @@ final readonly class SuiteConfig
     public static function expand(string $path): \DOMDocument
     {
         $document = new \DOMDocument();
-        $internalErrors = \libxml_use_internal_errors(true);
-        \libxml_clear_errors();
+        $internalErrors = libxml_use_internal_errors(true);
+        libxml_clear_errors();
 
         try {
-            if (!$document->load($path, \LIBXML_NONET) || $document->documentElement === null) {
+            if (!$document->load($path, LIBXML_NONET) || $document->documentElement === null) {
                 throw new \RuntimeException('does not load');
             }
 
             if ($document->getElementsByTagNameNS(self::XINCLUDE, 'include')->length > 0) {
-                $document->xinclude(\LIBXML_NOWARNING | \LIBXML_NONET | self::NO_BASE_FIX);
+                $document->xinclude(LIBXML_NOWARNING | LIBXML_NONET | self::NO_BASE_FIX);
 
-                foreach (\libxml_get_errors() as $error) {
-                    if ($error->level >= \LIBXML_ERR_ERROR) {
-                        throw new \RuntimeException('has XIncludes that do not expand: ' . \trim($error->message));
+                foreach (libxml_get_errors() as $error) {
+                    if ($error->level >= LIBXML_ERR_ERROR) {
+                        throw new \RuntimeException('has XIncludes that do not expand: ' . trim($error->message));
                     }
                 }
             }
 
             return $document;
         } finally {
-            \libxml_clear_errors();
-            \libxml_use_internal_errors($internalErrors);
+            libxml_clear_errors();
+            libxml_use_internal_errors($internalErrors);
         }
     }
 

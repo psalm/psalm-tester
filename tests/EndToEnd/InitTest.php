@@ -12,7 +12,6 @@ final class InitTest extends TestCase
 {
     use RunsCommands;
     use RunsSuites;
-
     private const STUBS = '{
   "name": "acme/stubs",
   "require": {},
@@ -25,14 +24,14 @@ final class InitTest extends TestCase
     public function testTheFirstSuiteOfAPluginPasses(): void
     {
         $root = $this->pluginProject('src');
-        \rename($root . '/tests/psalm/example', $root . '/old');
+        rename($root . '/tests/psalm/example', $root . '/old');
 
         [$exitCode, $output, $error] = $this->command(['init'], $root);
 
         self::assertSame([0, ''], [$exitCode, $error]);
         self::assertStringContainsString("Wrote tests/psalm/default/psalm.xml\nWrote tests/psalm/default/fixtures/Example.php\nWrote .gitignore\n", $output);
         self::assertStringContainsString('  - run: vendor/bin/psalm-tester run', $output);
-        $config = (string) \file_get_contents($root . '/tests/psalm/default/psalm.xml');
+        $config = (string) file_get_contents($root . '/tests/psalm/default/psalm.xml');
         self::assertStringContainsString('loadLibraryPlugins="false"', $config);
         self::assertStringContainsString('<pluginClass class="Acme\Plugin"/>', $config);
 
@@ -57,11 +56,11 @@ final class InitTest extends TestCase
 
         self::assertSame(0, $exitCode);
         self::assertStringContainsString("Changed .gitignore\nChanged composer.json\n", $output);
-        self::assertSame("vendor\n.psalm-tester-*.xml\n", \file_get_contents($root . '/.gitignore'));
-        self::assertSame(\str_replace('"cs": "fix"', "\"cs\": \"fix\",\n    \"test:psalm\": \"psalm-tester run\"", self::STUBS), \file_get_contents($root . '/composer.json'));
+        self::assertSame("vendor\n.psalm-tester-*.xml\n", file_get_contents($root . '/.gitignore'));
+        self::assertSame(str_replace('"cs": "fix"', "\"cs\": \"fix\",\n    \"test:psalm\": \"psalm-tester run\"", self::STUBS), file_get_contents($root . '/composer.json'));
         self::assertStringContainsString(
             "    <stubs>\n        <file name=\"../../../stubs/a.php\"/>\n        <file name=\"../../../stubs/b/B.phpstub\"/>\n    </stubs>\n",
-            (string) \file_get_contents($root . '/tests/psalm/default/psalm.xml'),
+            (string) file_get_contents($root . '/tests/psalm/default/psalm.xml'),
         );
         self::write($root . '/tests/psalm/default', ['fixtures/Stub.php' => "<?php\nPsalm\\Testing\\assertType('int', stubbed());\n"]);
         self::write($root, ['vendor/autoload.php' => '<?php']);
@@ -80,7 +79,7 @@ final class InitTest extends TestCase
 
         self::assertStringContainsString('tests/psalm/default/ exists', $error);
         self::assertSame([1, ''], [$exitCode, $output]);
-        self::assertSame(['mine', self::STUBS], [\file_get_contents($root . '/tests/psalm/default/psalm.xml'), \file_get_contents($root . '/composer.json')]);
+        self::assertSame(['mine', self::STUBS], [file_get_contents($root . '/tests/psalm/default/psalm.xml'), file_get_contents($root . '/composer.json')]);
         self::assertFileDoesNotExist($root . '/.gitignore');
     }
 
@@ -94,7 +93,7 @@ final class InitTest extends TestCase
 
         self::assertSame(0, $exitCode);
         self::assertStringContainsString("yourself, init cannot keep the format of the file:\n  \"test:psalm\": \"psalm-tester run\"\n", $output);
-        self::assertSame($json, \file_get_contents($root . '/composer.json'));
+        self::assertSame($json, file_get_contents($root . '/composer.json'));
     }
 
     public function testSkills(): void
@@ -112,9 +111,9 @@ final class InitTest extends TestCase
 
         self::assertSame([0, ''], [$exitCode, $error]);
         self::assertSame("Wrote .agents/skills/one\nWrote .agents/skills/two\nExists .claude/skills/one\nWrote .claude/skills/two\n", $output);
-        self::assertSame('../../vendor/psalm/tester/skills/two', \readlink($root . '/.claude/skills/two'));
-        self::assertSame('new', \file_get_contents($root . '/.agents/skills/one/SKILL.md'));
-        self::assertSame('mine', \file_get_contents($root . '/.claude/skills/one/SKILL.md'));
+        self::assertSame('../../vendor/psalm/tester/skills/two', readlink($root . '/.claude/skills/two'));
+        self::assertSame('new', file_get_contents($root . '/.agents/skills/one/SKILL.md'));
+        self::assertSame('mine', file_get_contents($root . '/.claude/skills/one/SKILL.md'));
     }
 
     public function testSkillsOfATesterOutsideTheProjectAreCopied(): void
@@ -124,13 +123,13 @@ final class InitTest extends TestCase
 
         self::assertSame(0, $this->command(['init', '--skills'], $root)[0]);
         self::assertFileExists($root . '/tests/psalm/default/psalm.xml');
-        self::assertFalse(\is_link($root . '/.agents/skills/psalm-tester-migrate'));
+        self::assertFalse(is_link($root . '/.agents/skills/psalm-tester-migrate'));
         self::assertFileExists($root . '/.agents/skills/psalm-tester-migrate/SKILL.md');
     }
 
     public function testWithoutAPackage(): void
     {
         self::assertSame(1, $this->command(['init'], $root = $this->directory())[0]);
-        self::assertSame([], \glob($root . '/*'));
+        self::assertSame([], glob($root . '/*'));
     }
 }

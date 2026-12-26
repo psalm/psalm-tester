@@ -15,7 +15,6 @@ final class BlessTest extends TestCase
 {
     use RunsCommands;
     use RunsSuites;
-
     private const PLACEHOLDERS = <<<'PHP'
         <?php
 
@@ -35,7 +34,6 @@ final class BlessTest extends TestCase
         $_ = [example_forbidden(), example_forbidden()];
 
         PHP;
-
     private const FILLED = <<<'PHP'
         <?php
 
@@ -62,9 +60,9 @@ final class BlessTest extends TestCase
 
         [$exitCode, $output, $error] = $this->bless([$fixture]);
 
-        self::assertSame(self::FILLED, \file_get_contents($fixture), $output . $error);
+        self::assertSame(self::FILLED, file_get_contents($fixture), $output . $error);
         self::assertSame([0, ''], [$exitCode, $error]);
-        self::assertStringContainsString("--- $fixture\n+++ $fixture\n@@ -9 +9 @@\n-assertType('?', example_answer());\n+assertType('42', example_answer());\n", $output);
+        self::assertStringContainsString("--- {$fixture}\n+++ {$fixture}\n@@ -9 +9 @@\n-assertType('?', example_answer());\n+assertType('42', example_answer());\n", $output);
         self::assertStringContainsString("\nOK: 4 passed", $output);
 
         [$exitCode, $output] = $this->bless([$fixture]);
@@ -74,9 +72,28 @@ final class BlessTest extends TestCase
     }
 
     /**
+     * @param array<string, string> $environment
+     */
+    #[DataProvider('provideItRefusesUnderCiCases')]
+    public function testItRefusesUnderCi(array $environment, bool $isLocal, string $reason): void
+    {
+        $fixture = $this->suite(['fixtures/Bless.php' => self::PLACEHOLDERS]) . '/fixtures/Bless.php';
+
+        foreach ($environment as $variable => $value) {
+            putenv($variable . '=' . $value);
+        }
+
+        [$exitCode, $output, $error] = $this->bless($isLocal ? ['--local', $fixture] : [$fixture]);
+
+        self::assertStringContainsString($reason, $error);
+        self::assertSame([1, ''], [$exitCode, $output]);
+        self::assertSame(self::PLACEHOLDERS, file_get_contents($fixture));
+    }
+
+    /**
      * @return iterable<string, array{array<string, string>, bool, string}> with --local or not
      */
-    public static function provideCi(): iterable
+    public static function provideItRefusesUnderCiCases(): iterable
     {
         foreach (BlessCommand::CI_SERVICES as $variable) {
             yield $variable => [[$variable => 'true'], true, $variable . ' is set'];
@@ -87,32 +104,13 @@ final class BlessTest extends TestCase
         yield 'CI, set to nothing' => [['CI' => ''], false, 'pass --local'];
     }
 
-    /**
-     * @param array<string, string> $environment
-     */
-    #[DataProvider('provideCi')]
-    public function testItRefusesUnderCi(array $environment, bool $isLocal, string $reason): void
-    {
-        $fixture = $this->suite(['fixtures/Bless.php' => self::PLACEHOLDERS]) . '/fixtures/Bless.php';
-
-        foreach ($environment as $variable => $value) {
-            \putenv($variable . '=' . $value);
-        }
-
-        [$exitCode, $output, $error] = $this->bless($isLocal ? ['--local', $fixture] : [$fixture]);
-
-        self::assertStringContainsString($reason, $error);
-        self::assertSame([1, ''], [$exitCode, $output]);
-        self::assertSame(self::PLACEHOLDERS, \file_get_contents($fixture));
-    }
-
     public function testCiWithLocal(): void
     {
         $fixture = $this->suite(['fixtures/Bless.php' => self::PLACEHOLDERS]) . '/fixtures/Bless.php';
-        \putenv('CI=true');
+        putenv('CI=true');
 
         self::assertSame(0, $this->bless(['--local', $fixture])[0]);
-        self::assertSame(self::FILLED, \file_get_contents($fixture));
+        self::assertSame(self::FILLED, file_get_contents($fixture));
     }
 
     /**
@@ -126,7 +124,7 @@ final class BlessTest extends TestCase
     #[TestWith(["// psalm-tester: requires php <8\n", 'fixtures/Skipped.php is skipped: requires php <8', ['fixtures/Skipped.php' => "<?php\n// psalm-tester: requires php <8\nf(); // error: ?\n"]])]
     public function testItWritesNothingWithoutAProof(string $code, string $problem, array $others = []): void
     {
-        $contents = \str_contains($code, 'requires') ? self::PLACEHOLDERS : self::PLACEHOLDERS . $code;
+        $contents = str_contains($code, 'requires') ? self::PLACEHOLDERS : self::PLACEHOLDERS . $code;
         $suite = $this->suite(['fixtures/Bless.php' => $contents, ...$others]);
         $fixtures = [$suite . '/fixtures/Bless.php'];
 
@@ -139,8 +137,8 @@ final class BlessTest extends TestCase
         self::assertStringContainsString('bless wrote nothing', $error);
         self::assertStringContainsString($problem, $error);
         self::assertSame(1, $exitCode);
-        self::assertStringContainsString("assertType('?', example_answer())", (string) \file_get_contents($fixtures[0]));
-        self::assertStringContainsString('// error: ?', (string) \file_get_contents($fixtures[0]));
+        self::assertStringContainsString("assertType('?', example_answer())", (string) file_get_contents($fixtures[0]));
+        self::assertStringContainsString('// error: ?', (string) file_get_contents($fixtures[0]));
     }
 
     /**

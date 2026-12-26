@@ -78,7 +78,7 @@ final class RunCommand extends Command
             'text' => $text,
             'github' => new GithubReporter($text),
             'json' => new JsonReporter(),
-            default => throw new InvalidOptionException(\sprintf('--format takes %s, not %s.', \implode(', ', self::FORMATS), $format)),
+            default => throw new InvalidOptionException(\sprintf('--format takes %s, not %s.', implode(', ', self::FORMATS), $format)),
         };
         $tester = new Tester($this->directory);
         $junit = $options['log-junit'] === null ? null : Path::makeAbsolute($options['log-junit'], $this->directory);
@@ -126,7 +126,7 @@ final class RunCommand extends Command
             return null;
         }
 
-        $number = \preg_match('/^[1-9]\d{0,8}$/', $value) === 1 ? (int) $value : 0;
+        $number = preg_match('/^[1-9]\d{0,8}$/', $value) === 1 ? (int) $value : 0;
 
         if ($number < 1) {
             throw new InvalidOptionException(\sprintf('--%s takes a whole number from 1 up, not %s.', $option, $value));

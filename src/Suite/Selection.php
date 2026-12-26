@@ -37,7 +37,7 @@ final readonly class Selection
      */
     public static function scoped(Suite $suite, array $paths): self
     {
-        $fixtures = \array_values(\array_filter($suite->fixtures, static fn(string $fixture): bool => self::covers($suite, $paths, $fixture)));
+        $fixtures = array_values(array_filter($suite->fixtures, static fn(string $fixture): bool => self::covers($suite, $paths, $fixture)));
 
         return new self($suite, $fixtures, $fixtures === $suite->fixtures ? null : $paths, null);
     }
@@ -49,7 +49,7 @@ final readonly class Selection
     {
         $scope = $this->scope;
 
-        return $scope === null || !\str_starts_with($file, $this->suite->directory . '/fixtures/') || self::covers($this->suite, $scope, $file);
+        return $scope === null || !str_starts_with($file, $this->suite->directory . '/fixtures/') || self::covers($this->suite, $scope, $file);
     }
 
     public function displays(string $file): bool
@@ -64,9 +64,9 @@ final readonly class Selection
      */
     private static function covers(Suite $suite, array $paths, string $file): bool
     {
-        foreach ([$file, ...\array_keys($suite->linked, $file, true)] as $name) {
+        foreach ([$file, ...array_keys($suite->linked, $file, true)] as $name) {
             foreach ($paths as $path) {
-                if ($name === $path || \str_starts_with($name, $path . '/')) {
+                if ($name === $path || str_starts_with($name, $path . '/')) {
                     return true;
                 }
             }

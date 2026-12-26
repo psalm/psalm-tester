@@ -29,7 +29,7 @@ final class AssertTypeCalls
     public static function find(string $contents): array
     {
         // it has to be there, if only in an import
-        if (\stripos($contents, 'assertType') === false) {
+        if (stripos($contents, 'assertType') === false) {
             return [];
         }
 

@@ -13,7 +13,6 @@ use Psalm\Tester\Suite\Selection;
 use Psalm\Tester\Suite\Snapshot;
 use Psalm\Tester\Suite\Suite;
 use Psalm\Tester\Suite\SuiteConfig;
-
 use function Amp\delay;
 
 final class SchedulerTest extends TestCase
@@ -29,10 +28,10 @@ final class SchedulerTest extends TestCase
         $results = $scheduler->run($plans, static function (RunPlan $plan) use (&$started, &$used, &$most): int {
             $size = \count($plan->fixtures);
             $started[] = $size;
-            $used += \min(4, $plan->threads);
-            $most = \max($most, $used);
+            $used += min(4, $plan->threads);
+            $most = max($most, $used);
             delay(0.005 * $size);
-            $used -= \min(4, $plan->threads);
+            $used -= min(4, $plan->threads);
 
             return $size;
         });
@@ -81,7 +80,7 @@ final class SchedulerTest extends TestCase
      */
     private static function plan(int $size, int $threads = 1): RunPlan
     {
-        $fixtures = \array_map(static fn(int $i): string => '/s/fixtures/' . $i . '.php', \range(1, $size));
+        $fixtures = array_map(static fn(int $i): string => '/s/fixtures/' . $i . '.php', range(1, $size));
 
         return new RunPlan(Selection::whole(new Suite('/s', new SuiteConfig('/s/psalm.xml', ''), $fixtures, [])), new Snapshot([], ''), [], $fixtures, threads: $threads);
     }

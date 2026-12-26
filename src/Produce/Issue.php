@@ -44,7 +44,7 @@ final readonly class Issue
         if (($severity !== 'error' && $severity !== 'info') || !\is_string($type) || !\is_string($message) || !\is_string($file)
             || !\is_int($line) || !\is_int($column) || !\is_int($from) || !\is_int($to)
         ) {
-            throw new \UnexpectedValueException('an issue lacks a field, or has one of another kind: ' . \substr((string) \json_encode($row), 0, 500));
+            throw new \UnexpectedValueException('an issue lacks a field, or has one of another kind: ' . substr((string) json_encode($row), 0, 500));
         }
 
         return new self($severity === 'error', $type, $message, $file, $line, $column, $from, $to);
@@ -57,14 +57,14 @@ final readonly class Issue
     public static function listFromJson(string $json): array
     {
         /** @var mixed $rows */
-        $rows = \json_decode($json, true);
+        $rows = json_decode($json, true);
 
-        if (!\is_array($rows) || !\array_is_list($rows)) {
+        if (!\is_array($rows) || !array_is_list($rows)) {
             throw new \UnexpectedValueException('Psalm\'s report is not a list of issues.');
         }
 
         try {
-            return \array_map(self::fromReport(...), $rows);
+            return array_map(self::fromReport(...), $rows);
         } catch (\UnexpectedValueException $e) {
             throw new \UnexpectedValueException('Psalm\'s report cannot be read: ' . $e->getMessage(), previous: $e);
         }
@@ -83,6 +83,6 @@ final readonly class Issue
      */
     public function key(): string
     {
-        return \implode("\0", [$this->file, $this->from, $this->to, $this->line, $this->type, $this->message]);
+        return implode("\0", [$this->file, $this->from, $this->to, $this->line, $this->type, $this->message]);
     }
 }

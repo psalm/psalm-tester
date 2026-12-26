@@ -28,25 +28,25 @@ final class ReporterTest extends TestCase
     /**
      * @param list<SuiteResult> $suites
      */
-    #[DataProvider('provideResults')]
+    #[DataProvider('provideTextCases')]
     public function testText(array $suites, string $expected, bool $isVerbose = false): void
     {
         $text = (new TextReporter($isVerbose))->render(new RunResult('/p', '7.54.0', $suites));
 
-        self::assertSame($expected, (string) \preg_replace('/^psalm-tester \S+,/', 'psalm-tester,', $text));
+        self::assertSame($expected, (string) preg_replace('/^psalm-tester \S+,/', 'psalm-tester,', $text));
     }
 
     /**
      * @return iterable<string, array{0: list<SuiteResult>, 1: string, 2?: bool}>
      */
-    public static function provideResults(): iterable
+    public static function provideTextCases(): iterable
     {
         $wrong = new Finding('assert_type', Verdict::Fail, 'expected string, Psalm inferred int', 3, 2);
 
         yield 'a wrong type' => [
             [
                 self::suite('a', ["<?php\n\n\tassertType('string', \$cents);\n" => [$wrong], '<?php' => []]),
-                ...\array_map(static fn(string $name): SuiteResult => self::suite($name, ['<?php' => []]), ['b', 'c', 'd', 'e']),
+                ...array_map(static fn(string $name): SuiteResult => self::suite($name, ['<?php' => []]), ['b', 'c', 'd', 'e']),
             ],
             <<<TXT
                 psalm-tester, Psalm 7.54.0, 5 suites, 6 fixtures
@@ -173,10 +173,10 @@ final class ReporterTest extends TestCase
             new Finding('issue_outside', Verdict::Fail, 'A: b', 7, 1, ['file' => "/p/src/100%: A,1\r\n.php", 'type' => 'A']),
         ])]);
         $text = (new TextReporter())->render($result);
-        $token = \hash('xxh128', $text);
+        $token = hash('xxh128', $text);
 
         self::assertSame(
-            "::stop-commands::$token\n$text::$token::\n"
+            "::stop-commands::{$token}\n{$text}::{$token}::\n"
             . "::error file=a/psalm.xml::Psalm crashed%0A::error::from Psalm\n"
             . "::error file=src/100%25%3A A%2C1%0D%0A.php,line=7,col=1::A: b\n"
             . "::error file=a/fixtures/0.php,line=2,col=7::100%25 wrong:%0D%0Asee, there\n",
@@ -267,7 +267,7 @@ final class ReporterTest extends TestCase
                     ]],
                 ]],
             ]],
-        ], \json_decode((new JsonReporter())->render($result), true));
+        ], json_decode((new JsonReporter())->render($result), true));
     }
 
     /**
@@ -278,13 +278,13 @@ final class ReporterTest extends TestCase
     private static function suite(string $name, array $fixtures, array $problems = [], ?array $scope = null): SuiteResult
     {
         $directory = '/p/' . $name;
-        $paths = \array_map(static fn(int $i): string => $directory . '/fixtures/' . $i . '.php', \range(0, \count($fixtures) - 1));
+        $paths = array_map(static fn(int $i): string => $directory . '/fixtures/' . $i . '.php', range(0, \count($fixtures) - 1));
         $suite = new Suite($directory, new SuiteConfig($directory . '/psalm.xml', ''), $paths, []);
-        $selection = $scope === null ? Selection::whole($suite) : Selection::scoped($suite, \array_map(static fn(string $i): string => $directory . '/fixtures/' . $i . '.php', $scope));
+        $selection = $scope === null ? Selection::whole($suite) : Selection::scoped($suite, array_map(static fn(string $i): string => $directory . '/fixtures/' . $i . '.php', $scope));
         $skipped = [];
         $files = [];
 
-        foreach (\array_values($fixtures) as $i => $findings) {
+        foreach (array_values($fixtures) as $i => $findings) {
             if (\in_array($paths[$i], $selection->fixtures, true)) {
                 $files[] = new FileResult($paths[$i], false, new FixtureHead('What it is about'), $findings);
             }
@@ -294,7 +294,7 @@ final class ReporterTest extends TestCase
             }
         }
 
-        $plan = new RunPlan($selection, new Snapshot(\array_combine($paths, \array_keys($fixtures)), ''), [], $selection->fixtures, $skipped, \array_fill_keys(\array_diff($paths, $selection->fixtures), true));
+        $plan = new RunPlan($selection, new Snapshot(array_combine($paths, array_keys($fixtures)), ''), [], $selection->fixtures, $skipped, array_fill_keys(array_diff($paths, $selection->fixtures), true));
 
         return new SuiteResult($plan, new Receipt('7.54.0@1', 0, [], [], [], [], null), 'native', $files, $problems, seconds: 0.31);
     }

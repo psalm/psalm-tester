@@ -18,7 +18,6 @@ final class RunTest extends TestCase
 {
     use RunsCommands;
     use RunsSuites;
-
     private const CALLS = "<?php\nuse function Psalm\\Testing\\assertType;\n";
 
     /**
@@ -60,7 +59,7 @@ final class RunTest extends TestCase
 
         $wrong = ['fixtures/Many/5.php' => self::CALLS . "assertType('int', example_answer());\n\$_ = example_forbidden();\n"];
         $dead = ['fixtures/Many/7.php' => self::CALLS . "exit;\nassertType('42', example_answer());\n"];
-        $files['psalm.xml'] = \str_replace(self::PLUGIN, 'Acme\Plugin', SuiteCases::config());
+        $files['psalm.xml'] = str_replace(self::PLUGIN, 'Acme\Plugin', SuiteCases::config());
         $suites = [$this->suite($files, 'a'), $this->suite([...$files, ...$wrong], 'b'), $this->suite([...$files, ...$wrong, ...$dead], 'c')];
         $root = $this->pluginProject('src');
         $cache = ['XDG_CACHE_HOME' => $this->directory()];
@@ -68,13 +67,13 @@ final class RunTest extends TestCase
         $expected = $run('--no-cache', '--jobs=1');
 
         self::assertSame(255, $expected[0], $expected[2]);
-        self::assertSame([], \glob($cache['XDG_CACHE_HOME'] . '/*'));
+        self::assertSame([], glob($cache['XDG_CACHE_HOME'] . '/*'));
         self::assertSame($expected, $run('--jobs=4', '--threads=4'), 'cold, with workers');
         self::pretendToBeSlow($cache['XDG_CACHE_HOME']);
         self::assertSame($expected, $run('--jobs=4', '--threads=4'), 'fills the cache, with workers');
         self::assertSame($expected, $run('--jobs=4', '--threads=4'), 'warm, with workers');
         self::assertSame($expected, $run('--jobs=3'), 'warm');
-        self::assertCount(3, (array) \glob($cache['XDG_CACHE_HOME'] . '/psalm-tester/*/*', \GLOB_ONLYDIR));
+        self::assertCount(3, (array) glob($cache['XDG_CACHE_HOME'] . '/psalm-tester/*/*', GLOB_ONLYDIR));
     }
 
     public function testAnEditIsSeenThroughAWarmCache(): void
@@ -82,7 +81,7 @@ final class RunTest extends TestCase
         $root = $this->pluginProject('src');
         $suite = $root . '/tests/psalm/example';
         $cache = $this->warm($root);
-        self::write($suite, ['support/functions.php' => \str_replace('example_forbidden', 'example_allowed', (string) \file_get_contents($suite . '/support/functions.php'))]);
+        self::write($suite, ['support/functions.php' => str_replace('example_forbidden', 'example_allowed', (string) file_get_contents($suite . '/support/functions.php'))]);
 
         [$exitCode, $output] = $this->psalmTester(['run'], $cache, $root);
 
@@ -118,20 +117,20 @@ final class RunTest extends TestCase
             }
             PHP;
         self::write($root, [
-            'hooks/Hook.php' => "<?php\n" . \str_replace('RULES', "(require __DIR__ . '/inc/rules.php')", $hook),
+            'hooks/Hook.php' => "<?php\n" . str_replace('RULES', "(require __DIR__ . '/inc/rules.php')", $hook),
             'hooks/inc/rules.php' => "<?php return 'Target';",
-            'src/Hook.php' => "<?php\nnamespace Acme;\n" . \str_replace('RULES', "json_decode((string) file_get_contents(__DIR__ . '/../resources/rules.json'))", $hook),
+            'src/Hook.php' => "<?php\nnamespace Acme;\n" . str_replace('RULES', "json_decode((string) file_get_contents(__DIR__ . '/../resources/rules.json'))", $hook),
             'resources/rules.json' => '"Target"',
-            'src/StubHook.php' => "<?php\nnamespace Acme;\n" . \str_replace(['class Hook', 'RULES'], ['class StubHook', "substr((string) file_get_contents(__DIR__ . '/../data/a.phpstub'), 9)"], $hook),
-            'src/SupportHook.php' => "<?php\nnamespace Acme;\n" . \str_replace(['class Hook', 'RULES'], ['class SupportHook', "substr((string) file_get_contents(__DIR__ . '/../tests/psalm/example/support/Rules.php'), 9)"], $hook),
+            'src/StubHook.php' => "<?php\nnamespace Acme;\n" . str_replace(['class Hook', 'RULES'], ['class StubHook', "substr((string) file_get_contents(__DIR__ . '/../data/a.phpstub'), 9)"], $hook),
+            'src/SupportHook.php' => "<?php\nnamespace Acme;\n" . str_replace(['class Hook', 'RULES'], ['class SupportHook', "substr((string) file_get_contents(__DIR__ . '/../tests/psalm/example/support/Rules.php'), 9)"], $hook),
             'data/a.phpstub' => '<?php // Target',
             'tests/psalm/example/support/Rules.php' => '<?php // Target',
             'tests/psalm/example/support/Target.php' => '<?php final class Target {}',
             'tests/psalm/example/fixtures/Answer.php' => "<?php\nnew Target(); // error: DeprecatedClass\n",
-            'tests/psalm/example/psalm.xml' => \str_replace(
+            'tests/psalm/example/psalm.xml' => str_replace(
                 ['</plugins>', 'errorLevel="1"'],
                 [$plugin . '</plugins><stubs><directory name="../../../data"/></stubs>', 'errorLevel="1" loadLibraryPlugins="false"'],
-                (string) \file_get_contents($root . '/tests/psalm/example/psalm.xml'),
+                (string) file_get_contents($root . '/tests/psalm/example/psalm.xml'),
             ),
         ]);
         $cache = $this->warm($root);
@@ -159,7 +158,7 @@ final class RunTest extends TestCase
             self::pretendToBeSlow($cache['XDG_CACHE_HOME']);
         }
 
-        self::assertCount(1, (array) \glob($cache['XDG_CACHE_HOME'] . '/psalm-tester/*/*', \GLOB_ONLYDIR), $output);
+        self::assertCount(1, (array) glob($cache['XDG_CACHE_HOME'] . '/psalm-tester/*/*', GLOB_ONLYDIR), $output);
 
         return $cache;
     }
@@ -169,8 +168,8 @@ final class RunTest extends TestCase
      */
     private static function pretendToBeSlow(string $cache): void
     {
-        foreach ((array) \glob($cache . '/psalm-tester/*/*.cold') as $file) {
-            \file_put_contents((string) $file, '9');
+        foreach ((array) glob($cache . '/psalm-tester/*/*.cold') as $file) {
+            file_put_contents((string) $file, '9');
         }
     }
 
@@ -228,7 +227,7 @@ final class RunTest extends TestCase
 
         [$exitCode, $output] = $this->psalmTester(['run', '--no-cache', '--psalm=vendor/bin/psalm'], ['COMPOSER_VENDOR_DIR' => $other . '/vendor'], $root);
 
-        self::assertStringContainsString("The plugin under test, Acme\\Plugin, was loaded from $other/vendor/acme/Plugin.php, which is not the code of this project.", $output);
+        self::assertStringContainsString("The plugin under test, Acme\\Plugin, was loaded from {$other}/vendor/acme/Plugin.php, which is not the code of this project.", $output);
         self::assertSame(255, $exitCode);
     }
 
@@ -237,7 +236,7 @@ final class RunTest extends TestCase
         $root = $this->pluginProject('src');
         // Psalm reports what the fixtures expect without the plugin as well
         self::write($root . '/tests/psalm/example', [
-            'psalm.xml' => (string) \preg_replace('~<plugins>.*</plugins>~s', '', SuiteCases::config()),
+            'psalm.xml' => (string) preg_replace('~<plugins>.*</plugins>~s', '', SuiteCases::config()),
             'fixtures/Answer.php' => self::CALLS . "assertType('int', example_answer());\n",
             'fixtures/Forbidden.php' => "<?php\n",
         ]);
@@ -262,7 +261,7 @@ final class RunTest extends TestCase
 
         self::assertSame(0, $exitCode, $output);
         self::assertStringContainsString('4 passed, 4 skipped', $output);
-        self::assertStringContainsString('1 skipped: requires php <8.2, running ' . \PHP_VERSION . "\n", $output);
+        self::assertStringContainsString('1 skipped: requires php <8.2, running ' . PHP_VERSION . "\n", $output);
         self::assertStringContainsString("1 skipped: requires ext-nothing ^1, which is not loaded\n", $output);
         self::assertStringContainsString('1 skipped: requires vimeo/psalm <6, installed ', $output);
         self::assertStringContainsString("1 skipped: requires class Acme\\Nothing, which does not exist here\n", $output);
@@ -303,7 +302,7 @@ final class RunTest extends TestCase
     public function testLinks(): void
     {
         $suite = $this->suite(['fixtures/links/A.php' => "<?php\n", 'shared/B.php' => "<?php\n\$_ = example_forbidden();\n"]);
-        \symlink($suite . '/shared/B.php', $suite . '/fixtures/links/B.php');
+        symlink($suite . '/shared/B.php', $suite . '/fixtures/links/B.php');
 
         [$exitCode, $output] = $this->psalmTester(['run', '--no-cache', $suite . '/fixtures/links']);
 
@@ -311,8 +310,8 @@ final class RunTest extends TestCase
         self::assertStringContainsString('scoped: 2 of 5 fixtures', $output);
         self::assertStringContainsString($suite . '/shared/B.php:2', $output);
 
-        \unlink($suite . '/fixtures/links/B.php');
-        \symlink($suite . '/shared', $suite . '/fixtures/directory');
+        unlink($suite . '/fixtures/links/B.php');
+        symlink($suite . '/shared', $suite . '/fixtures/directory');
 
         [$exitCode, $output] = $this->psalmTester(['run', '--no-cache', $suite]);
 
@@ -334,17 +333,17 @@ final class RunTest extends TestCase
 
         self::assertSame(2, $exitCode, $error);
         /** @var array{suites: list<array{scope: array{fixtures: int}, files: list<array{file: string, kind: string, verdict: string}>}>} $report */
-        $report = \json_decode($output, true);
-        self::assertSame([1, 1], \array_column(\array_column($report['suites'], 'scope'), 'fixtures'));
+        $report = json_decode($output, true);
+        self::assertSame([1, 1], array_column(array_column($report['suites'], 'scope'), 'fixtures'));
         $verdicts = [];
 
-        foreach (\array_merge(...\array_column($report['suites'], 'files')) as $file) {
+        foreach (array_merge(...array_column($report['suites'], 'files')) as $file) {
             if ($file['kind'] === 'fixture') {
-                $verdicts[\basename($file['file'])] = $file['verdict'];
+                $verdicts[basename($file['file'])] = $file['verdict'];
             }
         }
 
-        \ksort($verdicts);
+        ksort($verdicts);
         self::assertSame(
             ['Needle.php' => 'fail', 'Titled.php' => 'pass'],
             $verdicts,
@@ -357,7 +356,7 @@ final class RunTest extends TestCase
     public function testWithoutACommandItRuns(): void
     {
         $root = $this->pluginProject('src');
-        self::write($root . '/tests/psalm/example', ['fixtures/Answer.php' => "<?php\n"  . "\$_ = example_forbidden();\n"]);
+        self::write($root . '/tests/psalm/example', ['fixtures/Answer.php' => "<?php\n\$_ = example_forbidden();\n"]);
 
         self::assertSame(2, $this->psalmTester([], [], $root)[0]);
     }
@@ -365,9 +364,9 @@ final class RunTest extends TestCase
     public function testASuiteThatCannotBeReadIsExitCode255(): void
     {
         $suite = $this->suite();
-        \chmod($suite . '/fixtures/Answer.php', 0);
+        chmod($suite . '/fixtures/Answer.php', 0);
 
-        if (\is_readable($suite . '/fixtures/Answer.php')) {
+        if (is_readable($suite . '/fixtures/Answer.php')) {
             self::markTestSkipped('This user can read every file.');
         }
 
@@ -389,7 +388,7 @@ final class RunTest extends TestCase
         $xml = new \DOMDocument();
         self::assertTrue($xml->load($junit));
         $element = $xml->getElementsByTagName('testsuite')->item(0);
-        self::assertSame(['4', '1', '0'], \array_map(static fn(string $name): ?string => $element?->getAttribute($name), ['tests', 'failures', 'errors']));
+        self::assertSame(['4', '1', '0'], array_map(static fn(string $name): ?string => $element?->getAttribute($name), ['tests', 'failures', 'errors']));
 
         [$exitCode, $output] = $this->psalmTester(['run', '--no-cache', '--format=text', $suite], ['GITHUB_ACTIONS' => 'true']);
 
@@ -398,43 +397,43 @@ final class RunTest extends TestCase
     }
 
     #[RequiresPhpExtension('pcntl')]
-    #[TestWith([\SIGINT, 1])]
-    #[TestWith([\SIGTERM, 1])]
-    #[TestWith([\SIGHUP, 4])]
-    #[TestWith([\SIGQUIT, 4])]
+    #[TestWith([SIGINT, 1])]
+    #[TestWith([SIGTERM, 1])]
+    #[TestWith([SIGHUP, 4])]
+    #[TestWith([SIGQUIT, 4])]
     // an image without ps
-    #[TestWith([\SIGTERM, 4, '/nonexistent'])]
+    #[TestWith([SIGTERM, 4, '/nonexistent'])]
     public function testAnInterruptedRunLeavesNothingBehind(int $signal, int $jobs, ?string $path = null): void
     {
         // a run with a skip writes a copy of psalm.xml; with one job the second suite never starts
         $files = ['fixtures/Skipped.php' => "<?php\n// psalm-tester: requires php <8\n", 'psalm.xml' => SuiteCases::config('', 'autoloader="slow.php"'), 'slow.php' => '<?php sleep(30);'];
         $suites = [$this->suite($files, 'a'), $this->suite($files, 'b')];
         // they run in the order of their paths
-        \sort($suites);
-        $isStarted = static fn(string $suite): bool => \glob($suite . '/.psalm-tester-*') !== [];
+        sort($suites);
+        $isStarted = static fn(string $suite): bool => glob($suite . '/.psalm-tester-*') !== [];
         $temporary = $this->directory();
-        $process = \proc_open(
-            [\PHP_BINARY, self::ROOT . '/bin/psalm-tester', 'run', '--no-cache', '--jobs=' . $jobs, ...$suites],
+        $process = proc_open(
+            [PHP_BINARY, self::ROOT . '/bin/psalm-tester', 'run', '--no-cache', '--jobs=' . $jobs, ...$suites],
             [['file', '/dev/null', 'r'], ['file', '/dev/null', 'w'], ['file', '/dev/null', 'w']],
             $pipes,
             self::ROOT,
-            ($path === null ? [] : ['PATH' => $path]) + ['TMPDIR' => $temporary] + \getenv(),
+            ($path === null ? [] : ['PATH' => $path]) + ['TMPDIR' => $temporary] + getenv(),
         );
         self::assertIsResource($process);
 
-        for ($i = 0; $i < 1000 && !($isStarted($suites[0]) && ($jobs === 1 || $isStarted($suites[1]))); ++$i) {
-            \usleep(5_000);
+        for ($i = 0; $i < 1_000 && !($isStarted($suites[0]) && ($jobs === 1 || $isStarted($suites[1]))); ++$i) {
+            usleep(5_000);
         }
 
-        \usleep(200_000);
-        self::assertSame([true, $jobs > 1], \array_map($isStarted, $suites));
-        $interrupted = \microtime(true);
-        \proc_terminate($process, $signal);
+        usleep(200_000);
+        self::assertSame([true, $jobs > 1], array_map($isStarted, $suites));
+        $interrupted = microtime(true);
+        proc_terminate($process, $signal);
 
-        self::assertSame(128 + $signal, \proc_close($process));
-        self::assertLessThan(10, \microtime(true) - $interrupted, 'it waited for Psalm');
-        self::assertSame([false, false], \array_map($isStarted, $suites));
-        $commands = (string) \shell_exec('ps -A -o command=');
+        self::assertSame(128 + $signal, proc_close($process));
+        self::assertLessThan(10, microtime(true) - $interrupted, 'it waited for Psalm');
+        self::assertSame([false, false], array_map($isStarted, $suites));
+        $commands = (string) shell_exec('ps -A -o command=');
         self::assertStringNotContainsString($suites[0], $commands);
         self::assertStringNotContainsString($suites[1], $commands);
     }
@@ -445,24 +444,24 @@ final class RunTest extends TestCase
         $root = $this->pluginProject('src');
         self::write($root, ['vendor/autoload.php' => "<?php file_put_contents(__DIR__ . '/started', getmypid()); sleep(30);"]);
         self::write($root . '/tests/psalm/example', ['fixtures/A.php' => "<?php\n// psalm-tester: requires class A\n"]);
-        $process = \proc_open(
-            [\PHP_BINARY, self::ROOT . '/bin/psalm-tester', 'run', '--no-cache'],
+        $process = proc_open(
+            [PHP_BINARY, self::ROOT . '/bin/psalm-tester', 'run', '--no-cache'],
             [['file', '/dev/null', 'r'], ['file', '/dev/null', 'w'], ['file', '/dev/null', 'w']],
             $pipes,
             $root,
         );
         self::assertIsResource($process);
 
-        for ($i = 0; $i < 1000 && (string) @\file_get_contents($root . '/vendor/started') === ''; ++$i) {
-            \usleep(5_000);
+        for ($i = 0; $i < 1_000 && (string) @file_get_contents($root . '/vendor/started') === ''; ++$i) {
+            usleep(5_000);
         }
 
-        $child = (int) \file_get_contents($root . '/vendor/started');
-        self::assertTrue(\posix_kill($child, 0));
-        \proc_terminate($process, \SIGTERM);
+        $child = (int) file_get_contents($root . '/vendor/started');
+        self::assertTrue(posix_kill($child, 0));
+        proc_terminate($process, SIGTERM);
 
-        self::assertSame(128 + \SIGTERM, \proc_close($process));
-        self::assertFalse(\posix_kill($child, 0), 'the child process lives on');
+        self::assertSame(128 + SIGTERM, proc_close($process));
+        self::assertFalse(posix_kill($child, 0), 'the child process lives on');
     }
 
     /**
@@ -472,12 +471,12 @@ final class RunTest extends TestCase
     {
         $directory = $this->directory();
         self::write($directory, ['crash-mine.txt' => 'mine']);
-        self::write($directory . '/psalm', ['src/Psalm/Internal/Testing/TestRun.php' => "'selection'", 'psalm' => "#!/usr/bin/env php\n<?php if (in_array('--version', \$argv)) { exit('Psalm 7.54.0'); } echo 'See $directory/crash-mine.txt'; exit(9);"]);
+        self::write($directory . '/psalm', ['src/Psalm/Internal/Testing/TestRun.php' => "'selection'", 'psalm' => "#!/usr/bin/env php\n<?php if (in_array('--version', \$argv)) { exit('Psalm 7.54.0'); } echo 'See {$directory}/crash-mine.txt'; exit(9);"]);
 
         [$exitCode, $output] = $this->psalmTester(['run', '--no-cache', '--psalm=' . $directory . '/psalm/psalm', $this->suite()]);
 
         self::assertSame(255, $exitCode);
-        self::assertStringContainsString("See $directory/crash-mine.txt", $output);
+        self::assertStringContainsString("See {$directory}/crash-mine.txt", $output);
         self::assertFileExists($directory . '/crash-mine.txt');
     }
 
@@ -490,18 +489,18 @@ final class RunTest extends TestCase
     public function testWithoutOptionalFunctions(string $functions): void
     {
         // no suite runs without ext-posix on Unix, but Windows has to be able to install the package
-        self::assertStringNotContainsString('"ext-posix": "*"', (string) \file_get_contents(self::ROOT . '/composer.json'));
+        self::assertStringNotContainsString('"ext-posix": "*"', (string) file_get_contents(self::ROOT . '/composer.json'));
         $suite = $this->suite(['fixtures/A.php' => "<?php\n\$_ = example_forbidden();\n"]);
-        $process = \proc_open(
-            [\PHP_BINARY, '-d', 'disable_functions=' . $functions, self::ROOT . '/bin/psalm-tester', 'run', '--format=text', '--jobs=4', '--no-cache', '--plugin=' . self::PLUGIN, $suite, $this->suite()],
+        $process = proc_open(
+            [PHP_BINARY, '-d', 'disable_functions=' . $functions, self::ROOT . '/bin/psalm-tester', 'run', '--format=text', '--jobs=4', '--no-cache', '--plugin=' . self::PLUGIN, $suite, $this->suite()],
             [['file', '/dev/null', 'r'], ['file', $output = $this->directory() . '/out', 'w'], ['file', '/dev/null', 'w']],
             $pipes,
             self::ROOT,
         );
         self::assertIsResource($process);
 
-        self::assertSame(2, \proc_close($process), (string) \file_get_contents($output));
-        self::assertStringContainsString('FAILED: 6 passed, 1 failed.', (string) \file_get_contents($output));
+        self::assertSame(2, proc_close($process), (string) file_get_contents($output));
+        self::assertStringContainsString('FAILED: 6 passed, 1 failed.', (string) file_get_contents($output));
     }
 
     /**
@@ -517,15 +516,15 @@ final class RunTest extends TestCase
         }
 
         $files = [$this->directory() . '/out', $this->directory() . '/err'];
-        $process = \proc_open(
-            [\PHP_BINARY, self::ROOT . '/bin/psalm-tester', ...$arguments],
+        $process = proc_open(
+            [PHP_BINARY, self::ROOT . '/bin/psalm-tester', ...$arguments],
             [['file', '/dev/null', 'r'], ['file', $files[0], 'w'], ['file', $files[1], 'w']],
             $pipes,
             $directory ?? self::ROOT,
-            $environment + \array_diff_key(\getenv(), ['GITHUB_ACTIONS' => true]),
+            $environment + array_diff_key(getenv(), ['GITHUB_ACTIONS' => true]),
         );
         self::assertIsResource($process);
 
-        return [\proc_close($process), (string) \file_get_contents($files[0]), (string) \file_get_contents($files[1])];
+        return [proc_close($process), (string) file_get_contents($files[0]), (string) file_get_contents($files[1])];
     }
 }

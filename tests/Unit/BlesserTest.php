@@ -25,7 +25,7 @@ final class BlesserTest extends TestCase
 {
     private const FILE = '/s/fixtures/A.php';
 
-    #[DataProvider('provideMessages')]
+    #[DataProvider('provideAMessageAsTheTextOfAMarkerCases')]
     public function testAMessageAsTheTextOfAMarker(string $message, string $expected): void
     {
         self::assertSame(
@@ -37,7 +37,7 @@ final class BlesserTest extends TestCase
     /**
      * @return iterable<string, array{string, string}>
      */
-    public static function provideMessages(): iterable
+    public static function provideAMessageAsTheTextOfAMarkerCases(): iterable
     {
         yield 'plain' => ['f() is $wrong', 'A "f() is $wrong"'];
         yield 'zero' => ['0', 'A "0"'];
@@ -69,7 +69,7 @@ final class BlesserTest extends TestCase
         $issues = [self::error('A', 2, 'a'), self::error('B', 5, 'b'), self::error('C', 7, 'c'), self::error('D', 8, 'd')];
 
         self::assertSame(
-            [\str_replace('?' . "\n/**", 'B "b", C "c", D "d"' . "\n/**", $contents), []],
+            [str_replace('?' . "\n/**", 'B "b", C "c", D "d"' . "\n/**", $contents), []],
             self::bless($contents, issues: $issues),
         );
     }
@@ -93,7 +93,7 @@ final class BlesserTest extends TestCase
      * @param array<int, non-empty-list<array{line: int, expected: string, actual: ?string, mismatch: ?string, suggested_type: ?string}>> $calls
      * @param list<ReportedIssue> $issues
      */
-    #[DataProvider('provideWhatCannotBeFilled')]
+    #[DataProvider('provideWhatCannotBeFilledCases')]
     public function testWhatCannotBeFilled(string $contents, array $calls, array $issues, string $problem, int $line = 2): void
     {
         self::assertSame([$contents, [$line => $problem]], self::bless($contents, $calls, $issues));
@@ -102,7 +102,7 @@ final class BlesserTest extends TestCase
     /**
      * @return iterable<string, array{string, array<int, non-empty-list<array{line: int, expected: string, actual: ?string, mismatch: ?string, suggested_type: ?string}>>, list<ReportedIssue>, string, 4?: int}>
      */
-    public static function provideWhatCannotBeFilled(): iterable
+    public static function provideWhatCannotBeFilledCases(): iterable
     {
         $call = "<?php\n\\Psalm\\Testing\\assertType('?', \$x);";
         yield 'a call that Psalm did not analyse' => [$call, [], [], 'Psalm did not analyse this assertType() call'];

@@ -27,7 +27,7 @@ final class ProjectTest extends TestCase
     /** @var list<string> of the last run */
     private array $notes = [];
 
-    #[TestWith(['{"autoload": {"psr-4": {"Acme\\\\": "src"}}, "extra": {"psalm": {"pluginClass": "\\\\Acme\\\\Plugin"}}}', null, 'Acme\Plugin src/Plugin.php'])]
+    #[TestWith(['{"autoload": {"psr-4": {"Acme\\\": "src"}}, "extra": {"psalm": {"pluginClass": "\\\Acme\\\Plugin"}}}', null, 'Acme\Plugin src/Plugin.php'])]
     #[TestWith(['{"autoload-dev": {"psr-0": {"Lib_": "vendor/x", "": "src"}}}', 'Plugin', 'Plugin src/Plugin.php'])]
     #[TestWith(['{"autoload": {"classmap": ["src"]}}', 'Acme\Plugin', 'Acme\Plugin '])]
     #[TestWith(['{"type": "psalm-plugin"}', null, ' '])]
@@ -48,7 +48,7 @@ final class ProjectTest extends TestCase
         $capabilities = Capabilities::of($binary);
 
         self::assertSame(['7.54.0', $root . '/vendor/vimeo/psalm'], [$capabilities->version, $capabilities->source]);
-        self::assertSame([\PHP_BINARY, $binary, '--test'], $capabilities->command(['--test']));
+        self::assertSame([PHP_BINARY, $binary, '--test'], $capabilities->command(['--test']));
 
         // as in Psalm 7.53
         self::write($root, ['vendor/vimeo/psalm/src/Psalm/Internal/Testing/TestRun.php' => '<?php']);
@@ -101,7 +101,7 @@ final class ProjectTest extends TestCase
             self::write($root, [$file => $contents]);
             self::assertNull($this->cacheDirectory($root), $file);
             $directory = $this->cacheDirectory($root);
-            self::assertNotNull($directory, $file . \implode(', ', $this->notes));
+            self::assertNotNull($directory, $file . implode(', ', $this->notes));
             self::assertArrayNotHasKey($directory, $seen, $file);
             $seen[$directory] = true;
         }
@@ -146,19 +146,19 @@ final class ProjectTest extends TestCase
         $root = $this->project(['tests/psalm/a/psalm.xml' => $config, '../boot.php' => '<?php', 'resources/a' => '']);
 
         foreach ($links as $link => $target) {
-            \symlink($target, $root . '/' . $link);
+            symlink($target, $root . '/' . $link);
         }
 
         self::assertNull($this->cacheDirectory($root));
         self::assertNull($this->cacheDirectory($root));
-        self::assertStringContainsString($why, \implode("\n", $this->notes));
+        self::assertStringContainsString($why, implode("\n", $this->notes));
     }
 
     public function testALinkedDirectoryOfTheProjectIsLookedAt(): void
     {
         $root = $this->project(['../elsewhere/rules.json' => '1']);
-        \symlink($root . '/../elsewhere', $root . '/rules');
-        \symlink($root, $root . '/loop');
+        symlink($root . '/../elsewhere', $root . '/rules');
+        symlink($root, $root . '/loop');
         $this->cacheDirectory($root);
         self::assertNotNull($this->cacheDirectory($root));
         self::write($root, ['../elsewhere/rules.json' => '2']);
@@ -238,7 +238,7 @@ final class ProjectTest extends TestCase
     {
         $root = $this->directory() . '/project';
         self::write($root, [
-            'composer.json' => '{"autoload": {"psr-4": {"Acme\\\\": "src/"}, "classmap": ["../outside"], "files": ["helpers.php"]}, "extra": {"psalm": {"pluginClass": "Acme\\\\Plugin"}}}',
+            'composer.json' => '{"autoload": {"psr-4": {"Acme\\\": "src/"}, "classmap": ["../outside"], "files": ["helpers.php"]}, "extra": {"psalm": {"pluginClass": "Acme\\\Plugin"}}}',
             '../outside/Class.php' => '<?php',
             '../stubs/deep/a.phpstub' => '<?php',
             'helpers.php' => '<?php',

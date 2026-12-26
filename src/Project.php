@@ -23,19 +23,19 @@ final readonly class Project
     {
         // the file itself: COMPOSER may name another one for the plugin's own use
         /** @var mixed $composer */
-        $composer = \json_decode((string) @\file_get_contents($root . '/composer.json'), true);
+        $composer = json_decode((string) @file_get_contents($root . '/composer.json'), true);
         $this->composer = \is_array($composer) ? $composer : [];
     }
 
     /**
-     * The Psalm plugin this package is: extra.psalm.pluginClass
+     * The Psalm plugin this package is: extra.psalm.pluginClass.
      */
     public function pluginClass(): ?string
     {
         /** @var mixed $class */
         $class = $this->section('extra', 'psalm')['pluginClass'] ?? null;
 
-        return \is_string($class) ? \ltrim($class, '\\') : null;
+        return \is_string($class) ? ltrim($class, '\\') : null;
     }
 
     /**
@@ -57,15 +57,15 @@ final readonly class Project
         $directory = Machine::variable('COMPOSER_VENDOR_DIR');
 
         if ($directory === null) {
-            $file = $this->root . '/' . \basename(\trim(Machine::variable('COMPOSER') ?? 'composer.json'));
+            $file = $this->root . '/' . basename(trim(Machine::variable('COMPOSER') ?? 'composer.json'));
             /** @var mixed $composer */
-            $composer = \json_decode((string) @\file_get_contents($file), true);
+            $composer = json_decode((string) @file_get_contents($file), true);
             /** @var mixed $directory */
             $directory = \is_array($composer) && \is_array($composer['config'] ?? null) ? $composer['config']['vendor-dir'] ?? null : null;
             $directory = \is_string($directory) ? $directory : 'vendor';
         }
 
-        return \str_starts_with($directory, '/') ? $directory : $this->root . '/' . $directory;
+        return str_starts_with($directory, '/') ? $directory : $this->root . '/' . $directory;
     }
 
     /**
@@ -79,13 +79,13 @@ final readonly class Project
             foreach (['psr-4' => $loader->addPsr4(...), 'psr-0' => $loader->add(...)] as $kind => $add) {
                 /** @var mixed $paths */
                 foreach ($this->section($section, $kind) as $prefix => $paths) {
-                    $add((string) $prefix, \array_map(fn(string $path): string => $this->root . '/' . $path, \array_values(\array_filter((array) $paths, 'is_string'))));
+                    $add((string) $prefix, array_map(fn(string $path): string => $this->root . '/' . $path, array_values(array_filter((array) $paths, 'is_string'))));
                 }
             }
         }
 
         $file = $loader->findFile($class);
-        $real = $file === false ? false : \realpath($file);
+        $real = $file === false ? false : realpath($file);
 
         return $real === false ? null : $real;
     }
@@ -97,9 +97,9 @@ final readonly class Project
      */
     public function outsideSources(): array
     {
-        $paths = \array_map(fn(string $path): string => Path::makeAbsolute($path, $this->root), [...$this->autoloaded('autoload'), ...$this->autoloaded('autoload-dev')]);
+        $paths = array_map(fn(string $path): string => Path::makeAbsolute($path, $this->root), [...$this->autoloaded('autoload'), ...$this->autoloaded('autoload-dev')]);
 
-        return \array_values(\array_filter($paths, fn(string $path): bool => \file_exists($path) && !\str_starts_with($path . '/', $this->root . '/')));
+        return array_values(array_filter($paths, fn(string $path): bool => file_exists($path) && !str_starts_with($path . '/', $this->root . '/')));
     }
 
     /**
@@ -109,9 +109,9 @@ final readonly class Project
      */
     public function sources(): array
     {
-        return \array_values(\array_filter(
-            \array_unique([...$this->autoloaded('autoload'), ...self::STUBS]),
-            fn(string $path): bool => \file_exists($this->root . '/' . $path),
+        return array_values(array_filter(
+            array_unique([...$this->autoloaded('autoload'), ...self::STUBS]),
+            fn(string $path): bool => file_exists($this->root . '/' . $path),
         ));
     }
 
@@ -138,7 +138,7 @@ final readonly class Project
             /** @var mixed $path */
             foreach (self::flatten($this->section($section, $kind)) as $path) {
                 if (\is_string($path)) {
-                    $paths[] = \rtrim($path, '/');
+                    $paths[] = rtrim($path, '/');
                 }
             }
         }
@@ -149,7 +149,7 @@ final readonly class Project
     private static function flatten(array $values): array
     {
         $flat = [];
-        \array_walk_recursive($values, static function (mixed $value) use (&$flat): void {
+        array_walk_recursive($values, static function (mixed $value) use (&$flat): void {
             /** @psalm-suppress MixedAssignment */
             $flat[] = $value;
         });

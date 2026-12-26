@@ -22,8 +22,8 @@ trait RunsCommands
     protected function leaveCi(): void
     {
         foreach (['CI', ...BlessCommand::CI_SERVICES] as $variable) {
-            $this->variables[$variable] = \getenv($variable);
-            \putenv($variable);
+            $this->variables[$variable] = getenv($variable);
+            putenv($variable);
         }
     }
 
@@ -31,7 +31,7 @@ trait RunsCommands
     protected function returnToCi(): void
     {
         foreach ($this->variables as $variable => $value) {
-            \putenv($value === false ? $variable : $variable . '=' . $value);
+            putenv($value === false ? $variable : $variable . '=' . $value);
         }
     }
 
@@ -44,12 +44,12 @@ trait RunsCommands
     {
         $application = new Application($directory, 'psalm-tester');
         $application->setAutoExit(false);
-        $command = \array_shift($arguments);
+        $command = array_shift($arguments);
         $input = ['command' => $command];
 
         foreach ($arguments as $argument) {
-            if (\str_starts_with($argument, '--')) {
-                [$option, $value] = \explode('=', $argument, 2) + [1 => null];
+            if (str_starts_with($argument, '--')) {
+                [$option, $value] = explode('=', $argument, 2) + [1 => null];
                 $input[$option] = $option === '--filter' ? [...$input[$option] ?? [], $value] : $value;
             } else {
                 $input[$command === 'bless' ? 'fixture' : 'path'][] = $argument;

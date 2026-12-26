@@ -28,7 +28,7 @@ final readonly class RunResult
 
     public function verdict(): Verdict
     {
-        return Verdict::worst(\array_column($this->suites, 'verdict'));
+        return Verdict::worst(array_column($this->suites, 'verdict'));
     }
 
     /**

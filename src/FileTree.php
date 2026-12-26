@@ -38,7 +38,7 @@ final class FileTree
      */
     public function add(string $path): void
     {
-        $real = \realpath($path);
+        $real = realpath($path);
 
         if ($real === false) {
             throw new \UnexpectedValueException(\sprintf('%s leads nowhere', $path));
@@ -48,10 +48,10 @@ final class FileTree
             return;
         }
 
-        if (\is_file($real)) {
-            $this->bytes += (int) @\filesize($real);
+        if (is_file($real)) {
+            $this->bytes += (int) @filesize($real);
             $hash = \count($this->files) < self::MAX_FILES && $this->bytes < self::MAX_BYTES
-                ? @\hash_file('xxh128', $real)
+                ? @hash_file('xxh128', $real)
                 : throw new \UnexpectedValueException('the project has too many files outside of vendor/');
             $this->files[$path] = $hash === false ? throw new \UnexpectedValueException(\sprintf('%s cannot be read', $path)) : $hash;
 
@@ -63,18 +63,18 @@ final class FileTree
         }
 
         $this->seen[$real] = true;
-        $names = @\scandir($real);
+        $names = @scandir($real);
 
         if ($names === false) {
             throw new \UnexpectedValueException(\sprintf('%s cannot be read', $path));
         }
 
-        $isOfFixtures = \preg_match('~^(.*)/fixtures(?:/|$)~', $real, $match) === 1 && Suite::isSuite($match[1]);
+        $isOfFixtures = preg_match('~^(.*)/fixtures(?:/|$)~', $real, $match) === 1 && Suite::isSuite($match[1]);
 
         foreach ($names as $name) {
             if (!\in_array($name, ['.', '..', '.git', 'node_modules'], true)
-                && !\str_starts_with($name, '.psalm-tester-')
-                && !($isOfFixtures && \str_ends_with($name, '.php') && !\is_link($real . '/' . $name))
+                && !str_starts_with($name, '.psalm-tester-')
+                && !($isOfFixtures && str_ends_with($name, '.php') && !is_link($real . '/' . $name))
             ) {
                 $this->add($path . '/' . $name);
             }
@@ -88,8 +88,8 @@ final class FileTree
 
     public function hash(): string
     {
-        \ksort($this->files, \SORT_STRING);
+        ksort($this->files, SORT_STRING);
 
-        return \hash('xxh128', \serialize($this->files));
+        return hash('xxh128', serialize($this->files));
     }
 }

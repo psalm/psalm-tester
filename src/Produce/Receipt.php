@@ -37,14 +37,14 @@ final readonly class Receipt
     public static function fromJson(string $json): self
     {
         /** @var mixed $data */
-        $data = \json_decode($json, true);
+        $data = json_decode($json, true);
 
         if (!\is_array($data)) {
             throw self::unreadable('it is not a JSON object');
         }
 
         if (($data['version'] ?? null) !== 1) {
-            throw self::unreadable('its version is ' . (string) \json_encode($data['version'] ?? null) . ', not 1');
+            throw self::unreadable('its version is ' . (string) json_encode($data['version'] ?? null) . ', not 1');
         }
 
         foreach (['psalm', 'exit_code', 'plugin_files', 'analyzed', 'calls', 'issues', 'failed_policy'] as $key) {
@@ -68,12 +68,12 @@ final readonly class Receipt
             throw self::unreadable('failed_policy is not a string');
         }
 
-        if (!\is_array($issues) || !\array_is_list($issues)) {
+        if (!\is_array($issues) || !array_is_list($issues)) {
             throw self::unreadable('issues is not a list');
         }
 
         try {
-            $issues = \array_map(Issue::fromReport(...), $issues);
+            $issues = array_map(Issue::fromReport(...), $issues);
         } catch (\UnexpectedValueException $e) {
             throw self::unreadable($e->getMessage());
         }
@@ -107,7 +107,7 @@ final readonly class Receipt
      */
     private static function strings(string $key, mixed $list): array
     {
-        if (!\is_array($list) || !\array_is_list($list) || \array_filter($list, 'is_string') !== $list) {
+        if (!\is_array($list) || !array_is_list($list) || array_filter($list, 'is_string') !== $list) {
             throw self::unreadable($key . ' is not a list of strings');
         }
 
@@ -120,7 +120,7 @@ final readonly class Receipt
      */
     private static function pluginFiles(mixed $files): array
     {
-        if (!\is_array($files) || \array_filter($files, 'is_string') !== $files || \array_filter(\array_keys($files), 'is_string') !== \array_keys($files)) {
+        if (!\is_array($files) || array_filter($files, 'is_string') !== $files || array_filter(array_keys($files), 'is_string') !== array_keys($files)) {
             throw self::unreadable('plugin_files does not give a path for each name');
         }
 
@@ -144,11 +144,11 @@ final readonly class Receipt
 
             /** @var mixed $seen */
             foreach ($offsets as $offset => $seen) {
-                if (!\is_int($offset) || $offset < 0 || !\is_array($seen) || $seen === [] || !\array_is_list($seen)) {
+                if (!\is_int($offset) || $offset < 0 || !\is_array($seen) || $seen === [] || !array_is_list($seen)) {
                     throw self::unreadable(\sprintf('the calls of %s are not lists by byte offset', $file));
                 }
 
-                foreach (\array_keys($seen) as $i) {
+                foreach (array_keys($seen) as $i) {
                     if (!self::isCall($seen[$i])) {
                         throw self::unreadable(\sprintf('a call of %s at offset %d is malformed', $file, $offset));
                     }

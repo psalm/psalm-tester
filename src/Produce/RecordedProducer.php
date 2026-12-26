@@ -26,7 +26,7 @@ final readonly class RecordedProducer implements Producer
     public function produce(RunPlan $plan): Evidence
     {
         try {
-            return EvidenceFiles::read($this->directory . '/' . \basename($plan->suite->directory), $plan->suite->directory, $this->root);
+            return EvidenceFiles::read($this->directory . '/' . basename($plan->suite->directory), $plan->suite->directory, $this->root);
         } catch (\UnexpectedValueException $e) {
             return Evidence::missing($e->getMessage());
         }

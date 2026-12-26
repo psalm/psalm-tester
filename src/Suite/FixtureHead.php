@@ -49,30 +49,30 @@ final readonly class FixtureHead
         $tokens = \PhpToken::tokenize($contents);
 
         foreach ($tokens as $token) {
-            if ($token->id === \T_OPEN_TAG) {
+            if ($token->id === T_OPEN_TAG) {
                 $openTagLine ??= $token->line;
 
                 continue;
             }
 
-            if ($token->id === \T_WHITESPACE) {
+            if ($token->id === T_WHITESPACE) {
                 continue;
             }
 
-            if ($token->is([\T_COMMENT, \T_DOC_COMMENT])) {
-                if ($token->id === \T_DOC_COMMENT) {
+            if ($token->is([T_COMMENT, T_DOC_COMMENT])) {
+                if ($token->id === T_DOC_COMMENT) {
                     foreach ($pending as $i => $placeholder) {
                         $pending[$i]['first_line'] = $placeholder['first_line'] === 0 ? $token->line : $placeholder['first_line'];
                     }
                 }
 
-                $isLine = !\str_starts_with($token->text, '/*');
+                $isLine = !str_starts_with($token->text, '/*');
 
-                if (\preg_match('~^(?://|#|/\*+)\s*psalm-tester:(.*)$~s', $token->text, $match) === 1) {
+                if (preg_match('~^(?://|#|/\*+)\s*psalm-tester:(.*)$~s', $token->text, $match) === 1) {
                     $requirement = match (true) {
                         !$isLine => 'a directive is a `//` or `#` comment line, not a block comment',
                         !$isOpen || $isDeclare => 'a directive goes before the first statement (after `declare(...);` if there is one)',
-                        default => Requirement::parse(\trim($match[1]), $token->line),
+                        default => Requirement::parse(trim($match[1]), $token->line),
                     };
 
                     if ($requirement instanceof Requirement) {
@@ -80,13 +80,13 @@ final readonly class FixtureHead
                     } else {
                         $problems[] = ['kind' => 'malformed_directive', 'line' => $token->line, 'message' => 'Malformed directive: ' . $requirement];
                     }
-                } elseif ($isLine && \preg_match('~^(//|#)\s*error:(.*)$~s', $token->text, $match) === 1) {
+                } elseif ($isLine && preg_match('~^(//|#)\s*error:(.*)$~s', $token->text, $match) === 1) {
                     $hasMarker = true;
 
-                    if (\trim($match[2]) === '?') {
-                        $isAlone = \trim((string) \strrchr("\n" . \substr($contents, 0, $token->pos), "\n")) === '';
+                    if (trim($match[2]) === '?') {
+                        $isAlone = trim((string) strrchr("\n" . substr($contents, 0, $token->pos), "\n")) === '';
                         $line = $isAlone ? 0 : $token->line;
-                        $placeholder = ['first_line' => $line, 'line' => $line, 'offset' => $token->pos + (int) \strrpos($token->text, '?'), 'length' => 1, 'call' => null];
+                        $placeholder = ['first_line' => $line, 'line' => $line, 'offset' => $token->pos + (int) strrpos($token->text, '?'), 'length' => 1, 'call' => null];
 
                         if ($isAlone) {
                             $pending[] = $placeholder;
@@ -94,16 +94,16 @@ final readonly class FixtureHead
                             $placeholders[] = $placeholder;
                         }
                     }
-                } elseif ($openTagLine === $token->line && $title === '' && \str_starts_with($token->text, '//')) {
-                    $title = \trim(\substr($token->text, 2));
-                } elseif ($isOpen && \str_starts_with($token->text, '//')) {
-                    $description[] = \trim(\substr($token->text, 2));
+                } elseif ($openTagLine === $token->line && $title === '' && str_starts_with($token->text, '//')) {
+                    $title = trim(substr($token->text, 2));
+                } elseif ($isOpen && str_starts_with($token->text, '//')) {
+                    $description[] = trim(substr($token->text, 2));
                 }
 
                 continue;
             }
 
-            if ($token->id !== \T_INLINE_HTML) {
+            if ($token->id !== T_INLINE_HTML) {
                 foreach ($pending as $placeholder) {
                     $firstLine = $placeholder['first_line'] === 0 ? $token->line : $placeholder['first_line'];
                     $placeholders[] = ['first_line' => $firstLine, 'line' => $token->line] + $placeholder;
@@ -116,14 +116,14 @@ final readonly class FixtureHead
                 // `declare(...) {` starts the code
                 $isDeclare = $token->text !== ';' && $token->text !== '{' && $token->text !== ':';
                 $isOpen = $token->text !== '{' && $token->text !== ':';
-            } elseif ($token->id === \T_DECLARE && $isOpen) {
+            } elseif ($token->id === T_DECLARE && $isOpen) {
                 $isDeclare = true;
             } else {
                 $isOpen = false;
             }
 
-            if ($token->id === \T_CONSTANT_ENCAPSED_STRING) {
-                $string = \strtolower(\ltrim(\str_replace('\\\\', '\\', \substr($token->text, 1, -1)), '\\'));
+            if ($token->id === T_CONSTANT_ENCAPSED_STRING) {
+                $string = strtolower(ltrim(str_replace('\\\\', '\\', substr($token->text, 1, -1)), '\\'));
 
                 if ($string === AssertTypeCalls::FUNCTION) {
                     $problems[] = [
@@ -138,14 +138,14 @@ final readonly class FixtureHead
         $placeholders = [...$placeholders, ...$pending];
 
         // most fixtures have none, and need no parser
-        foreach (\preg_match('/[\'"]\?[\'"]/', $contents) === 1 ? AssertTypeCalls::find($contents) : [] as ['line' => $line, 'offset' => $call, 'placeholder' => $placeholder]) {
+        foreach (preg_match('/[\'"]\?[\'"]/', $contents) === 1 ? AssertTypeCalls::find($contents) : [] as ['line' => $line, 'offset' => $call, 'placeholder' => $placeholder]) {
             if ($placeholder !== null) {
                 $placeholders[] = $placeholder + ['first_line' => $line, 'line' => $line, 'call' => $call];
             }
         }
 
-        \usort($placeholders, static fn(array $a, array $b): int => $a['offset'] <=> $b['offset']);
+        usort($placeholders, static fn(array $a, array $b): int => $a['offset'] <=> $b['offset']);
 
-        return new self($title, \implode("\n", $description), $requirements, $hasMarker, $placeholders, $problems);
+        return new self($title, implode("\n", $description), $requirements, $hasMarker, $placeholders, $problems);
     }
 }

@@ -16,7 +16,7 @@ final class Plugin implements PluginEntryPointInterface
     public function __invoke(RegistrationInterface $registration, ?\SimpleXMLElement $config = null): void
     {
         // registration takes loaded classes only
-        \class_exists(Hooks::class);
+        class_exists(Hooks::class);
         $registration->registerHooksFromClass(Hooks::class);
     }
 }

@@ -8,7 +8,6 @@ use Amp\CancelledException;
 use Amp\DeferredCancellation;
 use Amp\Sync\LocalSemaphore;
 use Psalm\Tester\Plan\RunPlan;
-
 use function Amp\async;
 use function Amp\Future\awaitAll;
 
@@ -38,17 +37,17 @@ final readonly class Scheduler
      */
     public function run(array $plans, \Closure $task): array
     {
-        $order = \array_map(static fn(RunPlan $plan): int => \count($plan->fixtures), $plans);
-        \arsort($order);
+        $order = array_map(static fn(RunPlan $plan): int => \count($plan->fixtures), $plans);
+        arsort($order);
         $semaphore = new LocalSemaphore($this->slots);
         $failure = null;
         $futures = [];
 
-        foreach (\array_keys($order) as $i) {
+        foreach (array_keys($order) as $i) {
             $locks = [];
 
             // only this loop takes slots, so two suites cannot each wait for those of the other
-            for ($slot = 0; $slot < \min($this->slots, $plans[$i]->threads); ++$slot) {
+            for ($slot = 0; $slot < min($this->slots, $plans[$i]->threads); ++$slot) {
                 $locks[] = $semaphore->acquire();
             }
 
@@ -80,8 +79,8 @@ final readonly class Scheduler
 
         // a signal came between two tasks
         $this->cancellation->getCancellation()->throwIfRequested();
-        \ksort($results);
+        ksort($results);
 
-        return \array_values($results);
+        return array_values($results);
     }
 }

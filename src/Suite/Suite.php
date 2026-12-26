@@ -29,13 +29,13 @@ final readonly class Suite
      */
     public static function load(string $directory): self
     {
-        $real = \realpath($directory);
+        $real = realpath($directory);
 
         if ($real === false || !self::isSuite($real)) {
             throw new \InvalidArgumentException(\sprintf('%s is not a suite: it needs psalm.xml and fixtures/.', $directory));
         }
 
-        if (\is_link($real . '/psalm.xml')) {
+        if (is_link($real . '/psalm.xml')) {
             throw new \InvalidArgumentException(\sprintf('%s/psalm.xml is a link, and Psalm looks for fixtures/ beside the file it leads to. Make it a file: it can take shared parts from another one with XInclude.', $real));
         }
 
@@ -49,7 +49,7 @@ final readonly class Suite
 
     public static function isSuite(string $directory): bool
     {
-        return \is_file($directory . '/psalm.xml') && \is_dir($directory . '/fixtures');
+        return is_file($directory . '/psalm.xml') && is_dir($directory . '/fixtures');
     }
 
     /**
@@ -58,7 +58,7 @@ final readonly class Suite
      */
     private static function files(string $directory, array $extensions): array
     {
-        if (!\is_dir($directory)) {
+        if (!is_dir($directory)) {
             return [[], []];
         }
 
@@ -69,7 +69,7 @@ final readonly class Suite
         /** @var \SplFileInfo $file */
         foreach ($iterator as $file) {
             // any case: Psalm leaves out Foo.PHP, which then is unchecked rather than overlooked
-            if ($file->isFile() && \in_array(\strtolower($file->getExtension()), $extensions, true)) {
+            if ($file->isFile() && \in_array(strtolower($file->getExtension()), $extensions, true)) {
                 $files[] = $path = (string) $file->getRealPath();
 
                 if ($file->isLink()) {
@@ -78,7 +78,7 @@ final readonly class Suite
             }
         }
 
-        \sort($files, \SORT_STRING);
+        sort($files, SORT_STRING);
 
         return [$files, $linked];
     }

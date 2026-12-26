@@ -29,7 +29,7 @@ final readonly class NativeProducer implements Producer
     #[\Override]
     public function produce(RunPlan $plan): Evidence
     {
-        $started = \microtime(true);
+        $started = microtime(true);
 
         $process = null;
         $config = $plan->suite->config->path;
@@ -38,16 +38,16 @@ final readonly class NativeProducer implements Producer
         try {
             $process = new ChildProcess($this->cancellation);
 
-            if ($copy !== null && @\file_put_contents($copy, ConfigCopy::contents((string) @\file_get_contents($config), \array_keys($plan->skipped))) === false) {
+            if ($copy !== null && @file_put_contents($copy, ConfigCopy::contents((string) @file_get_contents($config), array_keys($plan->skipped))) === false) {
                 throw new \RuntimeException(\sprintf('Failed to write %s, a copy of psalm.xml without the skipped fixtures.', $copy));
             }
 
             return $this->run($plan, $copy ?? $config, $process, $started);
         } catch (\RuntimeException|ProcessException $e) {
-            return Evidence::missing($e->getMessage(), \microtime(true) - $started);
+            return Evidence::missing($e->getMessage(), microtime(true) - $started);
         } finally {
             $process?->dispose();
-            $copy === null || @\unlink($copy);
+            $copy === null || @unlink($copy);
         }
     }
 
@@ -83,18 +83,18 @@ final readonly class NativeProducer implements Producer
             $this->root,
             ['XDG_CACHE_HOME' => $plan->cacheDirectory ?? $process->directory],
         );
-        $seconds = \microtime(true) - $started;
+        $seconds = microtime(true) - $started;
         // to a reader a copy is psalm.xml
-        $original = static fn(string $text): string => \str_replace(\basename($config), 'psalm.xml', $text);
-        $output = $original(self::keepCrashReports(\trim($error . "\n" . $output), $process->directory));
+        $original = static fn(string $text): string => str_replace(basename($config), 'psalm.xml', $text);
+        $output = $original(self::keepCrashReports(trim($error . "\n" . $output), $process->directory));
 
         // written last: a run that did not end as it should leaves none
-        if (!\is_file($receipt)) {
+        if (!is_file($receipt)) {
             return Evidence::missing(\sprintf("Psalm ended with exit code %d and left no receipt.\n%s", $exitCode, self::excerpt($output)), $seconds);
         }
 
-        $receipt = $original((string) \file_get_contents($receipt));
-        $report = $original((string) @\file_get_contents($report));
+        $receipt = $original((string) file_get_contents($receipt));
+        $report = $original((string) @file_get_contents($report));
         EvidenceFiles::record($plan->suite->directory, $this->root, $receipt, $report);
 
         return Evidence::of(Receipt::fromJson($receipt), Issue::listFromJson($report), $exitCode, $seconds);
@@ -105,14 +105,14 @@ final readonly class NativeProducer implements Producer
      */
     private static function keepCrashReports(string $output, string $directory): string
     {
-        \preg_match_all('~\S*/(crash-[^/\s]+\.txt)~', $output, $matches, \PREG_SET_ORDER);
+        preg_match_all('~\S*/(crash-[^/\s]+\.txt)~', $output, $matches, PREG_SET_ORDER);
 
         foreach ($matches as [$path, $name]) {
-            $kept = \sys_get_temp_dir() . '/psalm-tester-' . \bin2hex(\random_bytes(4)) . '-' . $name;
+            $kept = sys_get_temp_dir() . '/psalm-tester-' . bin2hex(random_bytes(4)) . '-' . $name;
 
             // any other path is one that something printed
-            if (\str_starts_with((string) \realpath($path), $directory . '/') && @\rename($path, $kept)) {
-                $output = \str_replace($path, $kept, $output);
+            if (str_starts_with((string) realpath($path), $directory . '/') && @rename($path, $kept)) {
+                $output = str_replace($path, $kept, $output);
             }
         }
 
@@ -127,8 +127,8 @@ final readonly class NativeProducer implements Producer
         $kept = [];
         $left = 0;
 
-        foreach (\explode("\n", $output) as $line) {
-            $isDeep = \preg_match('/^\s*#(\d+) /', $line, $match) === 1 && (int) $match[1] >= self::FRAMES;
+        foreach (explode("\n", $output) as $line) {
+            $isDeep = preg_match('/^\s*#(\d+) /', $line, $match) === 1 && (int) $match[1] >= self::FRAMES;
 
             if ($isDeep || \count($kept) === self::LINES) {
                 ++$left;
@@ -141,15 +141,15 @@ final readonly class NativeProducer implements Producer
             return $output;
         }
 
-        $excerpt = \implode("\n", $kept) . \sprintf("\n(%d more lines)", $left);
+        $excerpt = implode("\n", $kept) . \sprintf("\n(%d more lines)", $left);
 
         // the name of the crash report Psalm wrote
-        if (\preg_match('/-crash-\S+\.txt/', $excerpt) === 1) {
+        if (preg_match('/-crash-\S+\.txt/', $excerpt) === 1) {
             return $excerpt;
         }
 
-        $log = \sys_get_temp_dir() . '/psalm-tester-' . \hash('xxh128', $output) . '.log';
+        $log = sys_get_temp_dir() . '/psalm-tester-' . hash('xxh128', $output) . '.log';
 
-        return @\file_put_contents($log, $output) === false ? $output : $excerpt . "\nFull output: " . $log;
+        return @file_put_contents($log, $output) === false ? $output : $excerpt . "\nFull output: " . $log;
     }
 }

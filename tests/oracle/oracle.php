@@ -18,8 +18,8 @@ declare(strict_types=1);
 $runs = 1;
 $corpora = [];
 
-foreach (\array_slice($argv, 1) as $argument) {
-    if (\preg_match('/^--runs=([1-9]\d*)$/', $argument, $match) === 1) {
+foreach (array_slice($argv, 1) as $argument) {
+    if (preg_match('/^--runs=([1-9]\d*)$/', $argument, $match) === 1) {
         $runs = (int) $match[1];
     } else {
         $corpora[] = $argument;
@@ -27,9 +27,9 @@ foreach (\array_slice($argv, 1) as $argument) {
 }
 
 $expected = require __DIR__ . '/expected-differences.php';
-$tester = [\PHP_BINARY, \dirname(__DIR__, 2) . '/bin/psalm-tester', 'run', '--format=json'];
-$scratch = \sys_get_temp_dir() . '/psalm-tester-oracle-' . \bin2hex(\random_bytes(6));
-\mkdir($scratch);
+$tester = [\PHP_BINARY, dirname(__DIR__, 2) . '/bin/psalm-tester', 'run', '--format=json'];
+$scratch = sys_get_temp_dir() . '/psalm-tester-oracle-' . bin2hex(random_bytes(6));
+mkdir($scratch);
 $isGood = true;
 
 /**
@@ -37,14 +37,14 @@ $isGood = true;
  * @return array{string, float} the report and the seconds
  */
 $run = static function (array $command, string $directory, string $cache) use ($scratch): array {
-    $started = \microtime(true);
-    $process = \proc_open($command, [['file', '/dev/null', 'r'], ['file', $scratch . '/out', 'w'], ['file', $scratch . '/err', 'w']], $pipes, $directory, ['XDG_CACHE_HOME' => $cache] + \getenv());
-    \proc_close($process);
-    $seconds = \microtime(true) - $started;
-    $report = (string) \file_get_contents($scratch . '/out');
+    $started = microtime(true);
+    $process = proc_open($command, [['file', '/dev/null', 'r'], ['file', $scratch . '/out', 'w'], ['file', $scratch . '/err', 'w']], $pipes, $directory, ['XDG_CACHE_HOME' => $cache] + getenv());
+    proc_close($process);
+    $seconds = microtime(true) - $started;
+    $report = (string) file_get_contents($scratch . '/out');
 
-    if (\json_decode($report) === null) {
-        throw new RuntimeException(\sprintf("%s in %s left no report.\n%s%s", \implode(' ', $command), $directory, $report, (string) \file_get_contents($scratch . '/err')));
+    if (json_decode($report) === null) {
+        throw new RuntimeException(sprintf("%s in %s left no report.\n%s%s", implode(' ', $command), $directory, $report, (string) file_get_contents($scratch . '/err')));
     }
 
     return [$report, $seconds];
@@ -56,13 +56,13 @@ $run = static function (array $command, string $directory, string $cache) use ($
 $verdicts = static function (string $report): array {
     $verdicts = [];
 
-    foreach (\json_decode($report, true)['suites'] as $suite) {
+    foreach (json_decode($report, true)['suites'] as $suite) {
         foreach ($suite['problems'] as $problem) {
             $verdicts[$suite['suite']] = [$problem['verdict'], $problem['message']];
         }
 
         foreach ($suite['files'] as $file) {
-            $verdicts[$file['file']] = [$file['verdict'], \implode("\n      ", $file['reasons'])];
+            $verdicts[$file['file']] = [$file['verdict'], implode("\n      ", $file['reasons'])];
         }
     }
 
@@ -70,8 +70,8 @@ $verdicts = static function (string $report): array {
 };
 
 foreach ($corpora as $i => $corpus) {
-    $corpus = (string) \realpath($corpus);
-    $package = \json_decode((string) \file_get_contents($corpus . '/composer.json'), true)['name'];
+    $corpus = (string) realpath($corpus);
+    $package = json_decode((string) file_get_contents($corpus . '/composer.json'), true)['name'];
     $cache = $scratch . '/cache-' . $i;
     $kinds = [
         'cold, 1 thread' => [[...$tester, '--no-cache', '--threads=1'], $cache],
@@ -83,7 +83,7 @@ foreach ($corpora as $i => $corpus) {
     ];
     $prior = $corpus . '/vendor/alies-dev/psalm-tester/bin/psalm-tester';
 
-    if (\is_file($prior)) {
+    if (is_file($prior)) {
         $kinds = ['prior implementation' => [[\PHP_BINARY, $corpus . '/vendor/bin/psalm-tester', 'run', '--format=json'], $cache]] + $kinds;
     }
 
@@ -98,23 +98,23 @@ foreach ($corpora as $i => $corpus) {
 
             if ($reports[$kind] !== $report) {
                 $isGood = false;
-                \printf("%s: two runs (%s) differ\n", $package, $kind);
+                printf("%s: two runs (%s) differ\n", $package, $kind);
             }
         }
     }
 
-    \printf("\n%s, Psalm %s\n", $package, \json_decode($reports['cold'], true)['suites'][0]['psalm']);
+    printf("\n%s, Psalm %s\n", $package, json_decode($reports['cold'], true)['suites'][0]['psalm']);
 
     foreach ($reports as $kind => $report) {
-        $counts = \array_count_values(\array_map(static fn(array $verdict): string => $verdict[0], \array_filter($verdicts($report), static fn(string $file): bool => \str_contains($file, '/fixtures/'), \ARRAY_FILTER_USE_KEY)));
-        \ksort($counts);
-        \printf("  %-20s %6.2f to %6.2f s  %s\n", $kind, \min($times[$kind]), \max($times[$kind]), \http_build_query($counts, '', ', '));
+        $counts = array_count_values(array_map(static fn(array $verdict): string => $verdict[0], array_filter($verdicts($report), static fn(string $file): bool => str_contains($file, '/fixtures/'), \ARRAY_FILTER_USE_KEY)));
+        ksort($counts);
+        printf("  %-20s %6.2f to %6.2f s  %s\n", $kind, min($times[$kind]), max($times[$kind]), http_build_query($counts, '', ', '));
 
         if ($kind !== 'prior implementation' && $report !== $reports['cold, 1 thread']) {
             $isGood = false;
             $here = $verdicts($report);
             $there = $verdicts($reports['cold, 1 thread']);
-            \printf("    DIFFERS from cold, 1 thread: %s\n", \implode(', ', \array_keys(\array_filter($here + $there, static fn(mixed $_, string $file): bool => ($here[$file] ?? null) !== ($there[$file] ?? null), \ARRAY_FILTER_USE_BOTH))));
+            printf("    DIFFERS from cold, 1 thread: %s\n", implode(', ', array_keys(array_filter($here + $there, static fn(mixed $_, string $file): bool => ($here[$file] ?? null) !== ($there[$file] ?? null), \ARRAY_FILTER_USE_BOTH))));
         }
     }
 
@@ -124,20 +124,20 @@ foreach ($corpora as $i => $corpus) {
 
     $old = $verdicts($reports['prior implementation']);
     $new = $verdicts($reports['cold']);
-    $different = \array_filter(\array_keys($old + $new), static fn(string $file): bool => ($old[$file][0] ?? 'pass') !== ($new[$file][0] ?? 'pass'));
-    \printf("  %d different from the prior implementation\n", \count($different));
+    $different = array_filter(array_keys($old + $new), static fn(string $file): bool => ($old[$file][0] ?? 'pass') !== ($new[$file][0] ?? 'pass'));
+    printf("  %d different from the prior implementation\n", count($different));
 
     foreach ($different as $file) {
         $why = $expected[$package][$file] ?? null;
         $isGood = $isGood && $why !== null;
-        \printf("    %s: %s\n", $file, $why ?? 'NOT EXPLAINED');
+        printf("    %s: %s\n", $file, $why ?? 'NOT EXPLAINED');
 
         foreach (['prior' => $old, 'new' => $new] as $name => $results) {
-            \printf("      %s: %s %s\n", $name, ...($results[$file] ?? ['pass', '']));
+            printf("      %s: %s %s\n", $name, ...($results[$file] ?? ['pass', '']));
         }
     }
 }
 
-\exec('rm -rf ' . \escapeshellarg($scratch));
+exec('rm -rf ' . escapeshellarg($scratch));
 echo $isGood ? "\nNo unexplained difference.\n" : "\nThere are differences.\n";
 exit($isGood ? 0 : 1);

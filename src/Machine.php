@@ -25,7 +25,7 @@ final class Machine
         // a CPU quota of a container counts
         $cores = (new CpuCoreCounter())->getAvailableForParallelisation()->availableCpus;
 
-        return $memory === null ? $cores : \max(1, \min($cores, \intdiv($memory, self::BYTES_PER_SLOT)));
+        return $memory === null ? $cores : max(1, min($cores, intdiv($memory, self::BYTES_PER_SLOT)));
     }
 
     /**
@@ -33,38 +33,38 @@ final class Machine
      */
     public static function availableMemory(): ?int
     {
-        if (\PHP_OS_FAMILY === 'Darwin') {
+        if (PHP_OS_FAMILY === 'Darwin') {
             /** @psalm-suppress ForbiddenCode a fixed command */
-            return self::parseVmStat((string) @\shell_exec('vm_stat 2>/dev/null'));
+            return self::parseVmStat((string) @shell_exec('vm_stat 2>/dev/null'));
         }
 
-        $available = self::parseMeminfo((string) @\file_get_contents('/proc/meminfo'));
+        $available = self::parseMeminfo((string) @file_get_contents('/proc/meminfo'));
         // the limit of a container (cgroup v2)
-        $limit = \trim((string) @\file_get_contents('/sys/fs/cgroup/memory.max'));
+        $limit = trim((string) @file_get_contents('/sys/fs/cgroup/memory.max'));
 
-        if (!\ctype_digit($limit)) {
+        if (!ctype_digit($limit)) {
             return $available;
         }
 
-        $free = \max(0, (int) $limit - (int) @\file_get_contents('/sys/fs/cgroup/memory.current'));
+        $free = max(0, (int) $limit - (int) @file_get_contents('/sys/fs/cgroup/memory.current'));
 
-        return $available === null ? $free : \min($available, $free);
+        return $available === null ? $free : min($available, $free);
     }
 
     public static function parseMeminfo(string $meminfo): ?int
     {
-        return \preg_match('/^MemAvailable:\s+(\d+) kB$/m', $meminfo, $match) === 1 ? (int) $match[1] * 1024 : null;
+        return preg_match('/^MemAvailable:\s+(\d+) kB$/m', $meminfo, $match) === 1 ? (int) $match[1] * 1_024 : null;
     }
 
     public static function parseVmStat(string $vmStat): ?int
     {
-        if (\preg_match('/page size of (\d+) bytes/', $vmStat, $match) !== 1) {
+        if (preg_match('/page size of (\d+) bytes/', $vmStat, $match) !== 1) {
             return null;
         }
 
-        \preg_match_all('/^Pages (?:free|inactive|speculative|purgeable):\s+(\d+)\.$/m', $vmStat, $pages);
+        preg_match_all('/^Pages (?:free|inactive|speculative|purgeable):\s+(\d+)\.$/m', $vmStat, $pages);
 
-        return \array_sum(\array_map('intval', $pages[1])) * (int) $match[1];
+        return array_sum(array_map('intval', $pages[1])) * (int) $match[1];
     }
 
     /**
@@ -77,7 +77,7 @@ final class Machine
          *
          * @psalm-taint-escape input
          */
-        $value = \getenv($name);
+        $value = getenv($name);
 
         return $value === false || $value === '' ? null : $value;
     }

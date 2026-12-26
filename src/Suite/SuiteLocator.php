@@ -38,13 +38,13 @@ final readonly class SuiteLocator
         $whole = [];
 
         foreach ($paths === [] ? $this->defaultSuites() : $paths as $path) {
-            $path = \str_starts_with($path, '/') ? $path : $this->root . '/' . $path;
+            $path = str_starts_with($path, '/') ? $path : $this->root . '/' . $path;
 
-            if (\basename($path) === 'psalm.xml' && Suite::isSuite(\dirname($path))) {
+            if (basename($path) === 'psalm.xml' && Suite::isSuite(\dirname($path))) {
                 $path = \dirname($path);
             }
 
-            $real = \realpath($path);
+            $real = realpath($path);
 
             if ($real === false) {
                 throw new \InvalidArgumentException(\sprintf('%s does not exist.', $path));
@@ -52,7 +52,7 @@ final readonly class SuiteLocator
 
             // the suite of the path as it is given: a linked fixture is one of the suite with the link
             $given = Path::canonicalize($path);
-            $directory = (\realpath($given) === $real ? self::suiteDirectory($given) : null) ?? self::suiteDirectory($real)
+            $directory = (realpath($given) === $real ? self::suiteDirectory($given) : null) ?? self::suiteDirectory($real)
                 ?? throw new \InvalidArgumentException(\sprintf('%s is not inside a suite (a directory with psalm.xml and fixtures/).', $path));
             $suites[$directory] ??= Suite::load($directory);
 
@@ -69,7 +69,7 @@ final readonly class SuiteLocator
             throw new \InvalidArgumentException('No suite found: there is no tests/psalm/*/psalm.xml under the current directory.');
         }
 
-        \ksort($suites, \SORT_STRING);
+        ksort($suites, SORT_STRING);
         $selections = [];
 
         foreach ($suites as $directory => $suite) {
@@ -101,8 +101,8 @@ final readonly class SuiteLocator
         foreach ($selections as $selection) {
             $suite = $selection->suite;
             $contents = Snapshot::take($suite)->contents;
-            $links = \array_flip($suite->linked);
-            $found = \array_values(\array_filter($selection->fixtures, static fn(string $fixture): bool => $selection->displays($fixture) && (
+            $links = array_flip($suite->linked);
+            $found = array_values(array_filter($selection->fixtures, static fn(string $fixture): bool => $selection->displays($fixture) && (
                 self::isFound($filters, Files::relative($links[$fixture] ?? $fixture, $suite->directory . '/fixtures'))
                 || self::isFound($filters, FixtureHead::parse($contents[$fixture])->title)
             )));
@@ -112,7 +112,7 @@ final readonly class SuiteLocator
             }
         }
 
-        return $filtered === [] ? throw new \InvalidArgumentException(\sprintf('No fixture has a path or title that matches %s.', \implode(' or ', $filters))) : $filtered;
+        return $filtered === [] ? throw new \InvalidArgumentException(\sprintf('No fixture has a path or title that matches %s.', implode(' or ', $filters))) : $filtered;
     }
 
     /**
@@ -122,10 +122,10 @@ final readonly class SuiteLocator
     {
         foreach ($filters as $filter) {
             // a delimiter that nobody types
-            $found = @\preg_match("\x01" . $filter . "\x01i", $text);
+            $found = @preg_match("\x01" . $filter . "\x01i", $text);
 
             if ($found === false) {
-                throw new \InvalidArgumentException(\sprintf('The filter %s is not a valid regular expression: %s.', $filter, \error_get_last()['message'] ?? \preg_last_error_msg()));
+                throw new \InvalidArgumentException(\sprintf('The filter %s is not a valid regular expression: %s.', $filter, error_get_last()['message'] ?? preg_last_error_msg()));
             }
 
             if ($found === 1) {
@@ -141,7 +141,7 @@ final readonly class SuiteLocator
      */
     private function defaultSuites(): array
     {
-        $configs = \glob($this->root . '/tests/psalm/*/psalm.xml');
+        $configs = glob($this->root . '/tests/psalm/*/psalm.xml');
 
         return $configs === false ? [] : $configs;
     }
@@ -151,9 +151,9 @@ final readonly class SuiteLocator
      */
     private static function suiteDirectory(string $path): ?string
     {
-        for ($directory = $path; ; $directory = \dirname($directory)) {
+        for ($directory = $path;; $directory = \dirname($directory)) {
             if (Suite::isSuite($directory)) {
-                return (string) \realpath($directory);
+                return (string) realpath($directory);
             }
 
             if (\dirname($directory) === $directory) {

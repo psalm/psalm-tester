@@ -11,7 +11,7 @@ use Psalm\Tester\Suite\FixtureHead;
 
 final class FixtureHeadTest extends TestCase
 {
-    #[DataProvider('provideTitles')]
+    #[DataProvider('provideTheTitleAndTheDescriptionCases')]
     public function testTheTitleAndTheDescription(string $contents, string $title, string $description): void
     {
         $head = FixtureHead::parse($contents);
@@ -22,7 +22,7 @@ final class FixtureHeadTest extends TestCase
     /**
      * @return iterable<string, array{string, string, string}>
      */
-    public static function provideTitles(): iterable
+    public static function provideTheTitleAndTheDescriptionCases(): iterable
     {
         yield 'none' => ["<?php\nf(); // not a title\n", '', ''];
         yield 'on the line of the tag' => ["<?php // A title\nf();\n", 'A title', ''];
@@ -53,19 +53,19 @@ final class FixtureHeadTest extends TestCase
         self::assertSame([], $head->problems);
     }
 
-    #[DataProvider('provideMalformedDirectives')]
+    #[DataProvider('provideAMalformedDirectiveIsAProblemCases')]
     public function testAMalformedDirectiveIsAProblem(string $code): void
     {
         $head = FixtureHead::parse("<?php\n" . $code);
 
-        self::assertSame(['malformed_directive'], \array_column($head->problems, 'kind'));
+        self::assertSame(['malformed_directive'], array_column($head->problems, 'kind'));
         self::assertSame([], $head->requirements);
     }
 
     /**
      * @return iterable<string, array{string}>
      */
-    public static function provideMalformedDirectives(): iterable
+    public static function provideAMalformedDirectiveIsAProblemCases(): iterable
     {
         yield 'after a statement' => ["f();\n// psalm-tester: requires a/b"];
         yield 'in a declare block' => ["declare(ticks=1) {\n// psalm-tester: requires a/b\n}"];
@@ -99,26 +99,26 @@ final class FixtureHeadTest extends TestCase
 
         self::assertSame(
             [[3, "'?'"], [3, '?'], [4, '"?"'], [10, '?']],
-            \array_map(static fn(array $placeholder): array => [$placeholder['line'], \substr($contents, $placeholder['offset'], $placeholder['length'])], $placeholders),
+            array_map(static fn(array $placeholder): array => [$placeholder['line'], substr($contents, $placeholder['offset'], $placeholder['length'])], $placeholders),
         );
-        self::assertSame((int) \strpos($contents, "'?'"), $placeholders[0]['offset']);
-        self::assertSame((int) \strpos($contents, '"?"'), $placeholders[2]['offset']);
-        self::assertSame([\strpos($contents, "same('?'"), null, \strpos($contents, 'same(value'), null], \array_column($placeholders, 'call'));
+        self::assertSame((int) strpos($contents, "'?'"), $placeholders[0]['offset']);
+        self::assertSame((int) strpos($contents, '"?"'), $placeholders[2]['offset']);
+        self::assertSame([strpos($contents, "same('?'"), null, strpos($contents, 'same(value'), null], array_column($placeholders, 'call'));
     }
 
-    #[DataProvider('provideStrings')]
+    #[DataProvider('provideAStringThatNamesAssertTypeIsAProblemCases')]
     public function testAStringThatNamesAssertTypeIsAProblem(string $code, bool $expected): void
     {
-        self::assertSame($expected ? ['assert_type_in_string'] : [], \array_column(FixtureHead::parse("<?php\n" . $code)->problems, 'kind'));
+        self::assertSame($expected ? ['assert_type_in_string'] : [], array_column(FixtureHead::parse("<?php\n" . $code)->problems, 'kind'));
     }
 
     /**
      * @return iterable<string, array{string, bool}>
      */
-    public static function provideStrings(): iterable
+    public static function provideAStringThatNamesAssertTypeIsAProblemCases(): iterable
     {
         yield 'the name' => ["'Psalm\\Testing\\assertType'", true];
-        yield 'escaped, with a leading backslash and another case' => ['"\\\\psalm\\\\testing\\\\ASSERTTYPE"', true];
+        yield 'escaped, with a leading backslash and another case' => ['"\\\psalm\\\testing\\\ASSERTTYPE"', true];
         yield 'another function' => ["'Acme\\assertType'", false];
     }
 }

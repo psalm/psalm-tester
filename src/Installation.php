@@ -25,9 +25,9 @@ final readonly class Installation
      */
     public static function at(string $vendor): ?self
     {
-        $vendor = \realpath($vendor);
+        $vendor = realpath($vendor);
 
-        if ($vendor === false || !\is_file($vendor . '/autoload.php') || !\is_file($vendor . '/composer/installed.php')) {
+        if ($vendor === false || !is_file($vendor . '/autoload.php') || !is_file($vendor . '/composer/installed.php')) {
             return null;
         }
 
@@ -47,9 +47,9 @@ final readonly class Installation
     {
         $found = null;
 
-        foreach ([$binary, (string) \realpath($binary)] as $path) {
+        foreach ([$binary, (string) realpath($binary)] as $path) {
             $directory = \dirname($path);
-            $installation = self::at(\basename($directory) === 'bin' ? \dirname($directory) : \dirname($directory, 2));
+            $installation = self::at(basename($directory) === 'bin' ? \dirname($directory) : \dirname($directory, 2));
 
             if ($found !== null && $installation !== null && $installation->vendor !== $found->vendor) {
                 return null;
@@ -64,7 +64,7 @@ final readonly class Installation
     private static function load(string $file): array
     {
         /** @var mixed $data */
-        $data = \is_file($file) ? require $file : [];
+        $data = is_file($file) ? require $file : [];
 
         return \is_array($data) ? $data : [];
     }

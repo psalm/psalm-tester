@@ -7,9 +7,11 @@ namespace Psalm\Tester\Verdict;
 enum Verdict: string
 {
     case Pass = 'pass';
+
     /** A fixture whose requirements do not hold here: not analysed, does not fail */
     case Skipped = 'skipped';
     case Fail = 'fail';
+
     /** Not known to pass */
     case Unchecked = 'unchecked';
 

@@ -23,13 +23,13 @@ final class EvidenceFiles
         $files = [];
 
         foreach (['receipt.json', 'report.json'] as $name) {
-            $json = @\file_get_contents($directory . '/' . $name);
+            $json = @file_get_contents($directory . '/' . $name);
 
             if ($json === false) {
                 throw new \UnexpectedValueException(\sprintf('There is no %s in %s.', $name, $directory));
             }
 
-            $files[] = \str_replace([self::SUITE, self::ROOT], [self::encode($suite), self::encode($root)], $json);
+            $files[] = str_replace([self::SUITE, self::ROOT], [self::encode($suite), self::encode($root)], $json);
         }
 
         $receipt = Receipt::fromJson($files[0]);
@@ -45,11 +45,11 @@ final class EvidenceFiles
             return;
         }
 
-        $directory = $target . '/' . \basename($suite);
-        @\mkdir($directory, 0777, true);
+        $directory = $target . '/' . basename($suite);
+        @mkdir($directory, 0o777, true);
 
         foreach (['receipt.json' => $receipt, 'report.json' => $report] as $name => $json) {
-            \file_put_contents($directory . '/' . $name, \str_replace([self::encode($suite), $suite, self::encode($root), $root], [self::SUITE, self::SUITE, self::ROOT, self::ROOT], $json));
+            file_put_contents($directory . '/' . $name, str_replace([self::encode($suite), $suite, self::encode($root), $root], [self::SUITE, self::SUITE, self::ROOT, self::ROOT], $json));
         }
     }
 
@@ -58,6 +58,6 @@ final class EvidenceFiles
      */
     private static function encode(string $path): string
     {
-        return \substr((string) \json_encode($path), 1, -1);
+        return substr((string) json_encode($path), 1, -1);
     }
 }

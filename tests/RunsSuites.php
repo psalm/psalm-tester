@@ -24,15 +24,15 @@ trait RunsSuites
     #[After]
     protected function removeDirectories(): void
     {
-        \array_map(Files::remove(...), $this->directories);
+        array_map(Files::remove(...), $this->directories);
         $this->directories = [];
     }
 
     private function directory(): string
     {
-        $directory = \sys_get_temp_dir() . '/psalm-tester-tests-' . \bin2hex(\random_bytes(6));
-        \mkdir($directory);
-        $directory = (string) \realpath($directory);
+        $directory = sys_get_temp_dir() . '/psalm-tester-tests-' . bin2hex(random_bytes(6));
+        mkdir($directory);
+        $directory = (string) realpath($directory);
         $this->directories[] = $directory;
 
         return $directory;
@@ -46,9 +46,9 @@ trait RunsSuites
     {
         $suite = $this->directory() . '/' . $name;
         self::write($suite, [
-            ...\array_map(
-                static fn(string $file): string => (string) \file_get_contents(__DIR__ . '/Suites/example/' . $file),
-                \array_combine($names = ['psalm.xml', 'support/functions.php', 'fixtures/Answer.php', 'fixtures/Forbidden.php', 'fixtures/Nested/Scope.php'], $names),
+            ...array_map(
+                static fn(string $file): string => (string) file_get_contents(__DIR__ . '/Suites/example/' . $file),
+                array_combine($names = ['psalm.xml', 'support/functions.php', 'fixtures/Answer.php', 'fixtures/Forbidden.php', 'fixtures/Nested/Scope.php'], $names),
             ),
             ...$files,
         ]);
@@ -64,8 +64,8 @@ trait RunsSuites
     private function pluginProject(string $directory): string
     {
         $root = $this->directory();
-        $vendor = (string) \realpath(self::ROOT . '/vendor');
-        $rename = static fn(string $file): string => \str_replace('Psalm\Tester\Tests\Plugin', 'Acme', (string) \file_get_contents($file));
+        $vendor = (string) realpath(self::ROOT . '/vendor');
+        $rename = static fn(string $file): string => str_replace('Psalm\Tester\Tests\Plugin', 'Acme', (string) file_get_contents($file));
         $files = [];
 
         foreach (['Plugin', 'Hooks', 'ExampleForbiddenCall'] as $class) {
@@ -77,11 +77,11 @@ trait RunsSuites
         }
 
         self::write($root, $files + [
-            'composer.json' => '{"autoload": {"psr-4": {"Acme\\\\": "src"}}, "extra": {"psalm": {"pluginClass": "Acme\\\\Plugin"}}}',
-            'vendor/autoload.php' => \sprintf('<?php $loader = require %s; $loader->addPsr4("Acme\\\\", %s); return $loader;', \var_export($vendor . '/autoload.php', true), \var_export($root . '/' . $directory, true)),
-            'vendor/bin/psalm' => \sprintf('<?php require %s;', \var_export($vendor . '/vimeo/psalm/psalm', true)),
+            'composer.json' => '{"autoload": {"psr-4": {"Acme\\\": "src"}}, "extra": {"psalm": {"pluginClass": "Acme\\\Plugin"}}}',
+            'vendor/autoload.php' => \sprintf('<?php $loader = require %s; $loader->addPsr4("Acme\\\", %s); return $loader;', var_export($vendor . '/autoload.php', true), var_export($root . '/' . $directory, true)),
+            'vendor/bin/psalm' => \sprintf('<?php require %s;', var_export($vendor . '/vimeo/psalm/psalm', true)),
             // without the tester, whose repository is not a part of the project
-            'vendor/composer/installed.php' => \sprintf('<?php $installed = require %s; unset($installed["versions"]["psalm/tester"]); return $installed;', \var_export($vendor . '/composer/installed.php', true)),
+            'vendor/composer/installed.php' => \sprintf('<?php $installed = require %s; unset($installed["versions"]["psalm/tester"]); return $installed;', var_export($vendor . '/composer/installed.php', true)),
         ]);
 
         return $root;
@@ -94,8 +94,8 @@ trait RunsSuites
     {
         foreach ($files as $file => $contents) {
             $path = $directory . '/' . $file;
-            @\mkdir(\dirname($path), 0777, true);
-            \file_put_contents($path, $contents);
+            @mkdir(\dirname($path), 0o777, true);
+            file_put_contents($path, $contents);
         }
     }
 
@@ -117,7 +117,7 @@ trait RunsSuites
                         '%s %s: %s',
                         $file->verdict->value,
                         Files::relative($file->file, $suite->plan->suite->directory),
-                        \implode(', ', \array_map(static fn(Finding $finding): string => $finding->kind . ($finding->line === null ? '' : '@' . $finding->line), $file->findings)),
+                        implode(', ', array_map(static fn(Finding $finding): string => $finding->kind . ($finding->line === null ? '' : '@' . $finding->line), $file->findings)),
                     );
                 }
             }

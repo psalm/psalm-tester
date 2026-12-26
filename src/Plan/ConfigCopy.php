@@ -16,7 +16,7 @@ final class ConfigCopy
      */
     public static function pathBeside(string $config): string
     {
-        return \dirname($config) . '/.psalm-tester-' . \bin2hex(\random_bytes(6)) . '.xml';
+        return \dirname($config) . '/.psalm-tester-' . bin2hex(random_bytes(6)) . '.xml';
     }
 
     /**
@@ -26,16 +26,16 @@ final class ConfigCopy
     public static function contents(string $xml, array $skipped): string
     {
         // comments keep their length
-        $code = (string) \preg_replace_callback('/<!--.*?-->/s', static fn(array $match): string => \str_repeat(' ', \strlen($match[0])), $xml);
-        $files = \implode('', \array_map(static fn(string $file): string => \sprintf('<file name="%s"/>', \htmlspecialchars($file, \ENT_XML1 | \ENT_QUOTES)), $skipped));
+        $code = (string) preg_replace_callback('/<!--.*?-->/s', static fn(array $match): string => str_repeat(' ', \strlen($match[0])), $xml);
+        $files = implode('', array_map(static fn(string $file): string => \sprintf('<file name="%s"/>', htmlspecialchars($file, ENT_XML1 | ENT_QUOTES)), $skipped));
 
-        if (\preg_match('~<projectFiles\b.*?(</projectFiles\s*>)~s', $code, $project, \PREG_OFFSET_CAPTURE) === 1) {
-            if (\preg_match('~<ignoreFiles\b.*?(</ignoreFiles\s*>)~s', $project[0][0], $ignore, \PREG_OFFSET_CAPTURE) === 1) {
-                return \substr_replace($xml, $files, $project[0][1] + $ignore[1][1], 0);
+        if (preg_match('~<projectFiles\b.*?(</projectFiles\s*>)~s', $code, $project, PREG_OFFSET_CAPTURE) === 1) {
+            if (preg_match('~<ignoreFiles\b.*?(</ignoreFiles\s*>)~s', $project[0][0], $ignore, PREG_OFFSET_CAPTURE) === 1) {
+                return substr_replace($xml, $files, $project[0][1] + $ignore[1][1], 0);
             }
 
-            if (!\str_contains($project[0][0], '<ignoreFiles')) {
-                return \substr_replace($xml, '<ignoreFiles>' . $files . '</ignoreFiles>', $project[1][1], 0);
+            if (!str_contains($project[0][0], '<ignoreFiles')) {
+                return substr_replace($xml, '<ignoreFiles>' . $files . '</ignoreFiles>', $project[1][1], 0);
             }
         }
 

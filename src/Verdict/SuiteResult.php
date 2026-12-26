@@ -27,8 +27,8 @@ final readonly class SuiteResult
         public float $seconds = 0.0,
     ) {
         $this->verdict = Verdict::worst([
-            ...\array_column($files, 'verdict'),
-            ...\array_filter(\array_column($problems, 'verdict')),
+            ...array_column($files, 'verdict'),
+            ...array_filter(array_column($problems, 'verdict')),
         ]);
     }
 
@@ -37,7 +37,7 @@ final readonly class SuiteResult
      */
     public function count(Verdict $verdict): int
     {
-        return \count(\array_filter($this->files, static fn(FileResult $file): bool => !$file->isSupport && $file->verdict === $verdict));
+        return \count(array_filter($this->files, static fn(FileResult $file): bool => !$file->isSupport && $file->verdict === $verdict));
     }
 
     /**

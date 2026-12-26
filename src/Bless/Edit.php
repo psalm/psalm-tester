@@ -20,10 +20,10 @@ final readonly class Edit
      */
     public static function apply(array $edits, string $contents): string
     {
-        \usort($edits, static fn(self $a, self $b): int => $b->offset <=> $a->offset);
+        usort($edits, static fn(self $a, self $b): int => $b->offset <=> $a->offset);
 
         foreach ($edits as $edit) {
-            $contents = \substr_replace($contents, $edit->text, $edit->offset, $edit->length);
+            $contents = substr_replace($contents, $edit->text, $edit->offset, $edit->length);
         }
 
         return $contents;

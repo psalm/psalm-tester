@@ -26,14 +26,14 @@ final class ReceiptTest extends TestCase
 
     public function testANewKeyIsNoNewVersion(): void
     {
-        $receipt = Receipt::fromJson((string) \json_encode(self::RECEIPT + ['new' => 1]));
+        $receipt = Receipt::fromJson((string) json_encode(self::RECEIPT + ['new' => 1]));
 
         self::assertSame(['/a.php' => [12 => [self::CALL]]], $receipt->calls);
         self::assertSame(['P' => '/P.php'], $receipt->pluginFiles);
         self::assertEquals([new Issue(true, 'A', 'b', '/a.php', 2, 1, 6, 9)], $receipt->issues);
     }
 
-    #[DataProvider('provideDamagedReceipts')]
+    #[DataProvider('provideAReceiptItCannotReadIsNoEvidenceCases')]
     public function testAReceiptItCannotReadIsNoEvidence(string $json, string $why): void
     {
         $this->expectException(\UnexpectedValueException::class);
@@ -45,15 +45,15 @@ final class ReceiptTest extends TestCase
     /**
      * @return iterable<string, array{string, string}>
      */
-    public static function provideDamagedReceipts(): iterable
+    public static function provideAReceiptItCannotReadIsNoEvidenceCases(): iterable
     {
-        yield 'cut off' => [\substr((string) \json_encode(self::RECEIPT), 0, -5), 'not a JSON object'];
+        yield 'cut off' => [substr((string) json_encode(self::RECEIPT), 0, -5), 'not a JSON object'];
 
-        foreach (\array_keys(self::RECEIPT) as $key) {
+        foreach (array_keys(self::RECEIPT) as $key) {
             $receipt = self::RECEIPT;
             unset($receipt[$key]);
 
-            yield 'no ' . $key => [(string) \json_encode($receipt), $key];
+            yield 'no ' . $key => [(string) json_encode($receipt), $key];
         }
 
         foreach ([
@@ -65,13 +65,13 @@ final class ReceiptTest extends TestCase
             'analyzed as a map' => ['analyzed', ['/a.php' => true], 'analyzed'],
             'calls by name' => ['calls', ['/a.php' => ['x' => [self::CALL]]], 'by byte offset'],
             'a call seen by no analysis' => ['calls', ['/a.php' => [12 => []]], 'by byte offset'],
-            'a call without its verdict' => ['calls', ['/a.php' => [12 => [\array_diff_key(self::CALL, ['mismatch' => 0])]]], 'at offset 12 is malformed'],
+            'a call without its verdict' => ['calls', ['/a.php' => [12 => [array_diff_key(self::CALL, ['mismatch' => 0])]]], 'at offset 12 is malformed'],
             'a call that matches without a type' => ['calls', ['/a.php' => [12 => [['actual' => null] + self::CALL]]], 'at offset 12 is malformed'],
             'an issue of another severity' => ['issues', [['severity' => 'warning'] + self::ISSUE], 'an issue lacks a field'],
-            'an issue without a line' => ['issues', [\array_diff_key(self::ISSUE, ['line_from' => 0])], 'an issue lacks a field'],
+            'an issue without a line' => ['issues', [array_diff_key(self::ISSUE, ['line_from' => 0])], 'an issue lacks a field'],
             'a policy that is no text' => ['failed_policy', true, 'failed_policy'],
         ] as $name => [$key, $value, $why]) {
-            yield $name => [(string) \json_encode([$key => $value] + self::RECEIPT), $why];
+            yield $name => [(string) json_encode([$key => $value] + self::RECEIPT), $why];
         }
     }
 }

@@ -71,8 +71,8 @@ final readonly class Reconciliation
             }
         }
 
-        foreach ([...\array_keys(\array_filter($errors)), ...\array_keys(\array_filter($infos))] as $key) {
-            [$file, , , $line, $type] = \explode("\0", $key);
+        foreach ([...array_keys(array_filter($errors)), ...array_keys(array_filter($infos))] as $key) {
+            [$file, , , $line, $type] = explode("\0", $key);
 
             return \sprintf('The receipt has %s in %s:%s, which Psalm does not report.', $type, $file, $line);
         }

@@ -43,7 +43,7 @@ final class Hooks implements FunctionReturnTypeProviderInterface, AfterFunctionC
                 echo '[]';
                 exit(0);
             case 'example_rewrite':
-                \file_put_contents($source->getFilePath(), "\n", \FILE_APPEND);
+                file_put_contents($source->getFilePath(), "\n", FILE_APPEND);
 
                 break;
             case 'example_forbidden':

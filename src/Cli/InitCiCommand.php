@@ -35,10 +35,10 @@ final class InitCiCommand extends Command
      */
     public static function hasWorkflow(string $directory): bool
     {
-        $workflows = \glob($directory . '/.github/workflows/*.y*ml');
+        $workflows = glob($directory . '/.github/workflows/*.y*ml');
 
         foreach ($workflows === false ? [] : $workflows as $workflow) {
-            if (\str_contains((string) \file_get_contents($workflow), 'psalm-tester')) {
+            if (str_contains((string) file_get_contents($workflow), 'psalm-tester')) {
                 return true;
             }
         }
@@ -67,18 +67,18 @@ final class InitCiCommand extends Command
     {
         $path = $this->directory . '/' . self::WORKFLOW;
 
-        if (\file_exists($path) && $input->getOption('force') !== true) {
+        if (file_exists($path) && $input->getOption('force') !== true) {
             throw new Refusal(self::WORKFLOW . ' exists: init-ci writes nothing. Overwrite it with --force.');
         }
 
         $project = new Project($this->directory);
-        $template = \file_get_contents(self::TEMPLATE);
+        $template = file_get_contents(self::TEMPLATE);
 
         if ($template === false) {
             throw new \RuntimeException(\sprintf('Failed to read %s.', self::TEMPLATE));
         }
 
-        (new Filesystem())->dumpFile($path, \strtr($template, ['__PHP_VERSION__' => self::lowestPhp($project->phpConstraint()), '__SOURCES__' => self::patterns($project)]));
+        (new Filesystem())->dumpFile($path, strtr($template, ['__PHP_VERSION__' => self::lowestPhp($project->phpConstraint()), '__SOURCES__' => self::patterns($project)]));
         $output->writeln(['Wrote ' . self::WORKFLOW, 'It runs on pull requests. Its comments tell how to add pushes to the main branch and a matrix of dependencies.']);
 
         return 0;
@@ -89,7 +89,7 @@ final class InitCiCommand extends Command
      */
     private static function lowestPhp(?string $constraint): string
     {
-        $version = \PHP_MAJOR_VERSION . '.' . \PHP_MINOR_VERSION;
+        $version = PHP_MAJOR_VERSION . '.' . PHP_MINOR_VERSION;
 
         try {
             $bound = $constraint === null ? null : (new VersionParser())->parseConstraints($constraint)->getLowerBound();
@@ -99,10 +99,10 @@ final class InitCiCommand extends Command
         }
 
         if ($bound !== null && !$bound->isZero()) {
-            $version = \implode('.', \array_slice(\explode('.', $bound->getVersion()), 0, 2));
+            $version = implode('.', \array_slice(explode('.', $bound->getVersion()), 0, 2));
         }
 
-        return \version_compare($version, self::LOWEST_PHP, '<') ? self::LOWEST_PHP : $version;
+        return version_compare($version, self::LOWEST_PHP, '<') ? self::LOWEST_PHP : $version;
     }
 
     /**
@@ -115,9 +115,9 @@ final class InitCiCommand extends Command
         foreach ($project->sources() as $path) {
             $patterns = $path === ''
                 ? [...$patterns, '**/*.php', '!vendor/**']
-                : [...$patterns, $path . (\is_dir($project->root . '/' . $path) ? '/**' : '')];
+                : [...$patterns, $path . (is_dir($project->root . '/' . $path) ? '/**' : '')];
         }
 
-        return \implode(', ', \array_map(static fn(string $pattern): string => "'" . \str_replace("'", "''", $pattern) . "'", $patterns));
+        return implode(', ', array_map(static fn(string $pattern): string => "'" . str_replace("'", "''", $pattern) . "'", $patterns));
     }
 }

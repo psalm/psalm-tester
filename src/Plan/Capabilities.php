@@ -13,7 +13,6 @@ use Psalm\Tester\Project;
 final readonly class Capabilities
 {
     /**
-     * @param string $binary
      * @param string $version as Composer or Psalm gives it
      * @param string $source the directory of the package
      * @param bool $canFork Psalm can analyse with worker processes here
@@ -30,22 +29,22 @@ final readonly class Capabilities
      */
     public static function of(string $binary): self
     {
-        if (!\is_file($binary)) {
+        if (!is_file($binary)) {
             throw new \InvalidArgumentException(\sprintf('Psalm not found at %s: pass --psalm=PATH.', $binary));
         }
 
         $installation = Installation::ofBinary($binary);
         $package = $installation === null ? null : $installation->packages['vimeo/psalm'] ?? null;
-        $real = (string) \realpath($binary);
+        $real = (string) realpath($binary);
         $source = $package['install_path'] ?? \dirname($real);
         $version = $package['pretty_version'] ?? self::askVersion($real);
 
         // it takes paths since 7.54, and its receipt names them and the files of the plugins
-        if (!\str_contains((string) @\file_get_contents($source . '/src/Psalm/Internal/Testing/TestRun.php'), "'selection'")) {
+        if (!str_contains((string) @file_get_contents($source . '/src/Psalm/Internal/Testing/TestRun.php'), "'selection'")) {
             throw new \InvalidArgumentException(\sprintf('%s is Psalm %s, which psalm-tester cannot read: it needs Psalm 7.54 or later.', $binary, $version));
         }
 
-        return new self($binary, $version, (string) \realpath($source), \function_exists('pcntl_fork'));
+        return new self($binary, $version, (string) realpath($source), \function_exists('pcntl_fork'));
     }
 
     /**
@@ -55,10 +54,10 @@ final readonly class Capabilities
     public function command(array $arguments): array
     {
         // a PHP script runs with this PHP, whatever its shebang says
-        $head = (string) @\file_get_contents($this->binary, length: 128);
+        $head = (string) @file_get_contents($this->binary, length: 128);
 
-        return \preg_match('~^(?:#![^\n]*php|<\?php)~', $head) === 1
-            ? [\PHP_BINARY, $this->binary, ...$arguments]
+        return preg_match('~^(?:#![^\n]*php|<\?php)~', $head) === 1
+            ? [PHP_BINARY, $this->binary, ...$arguments]
             : [$this->binary, ...$arguments];
     }
 
@@ -74,7 +73,7 @@ final readonly class Capabilities
 
         foreach ([$project->root => $project->vendorDirectory(), $this->source => $this->source . '/vendor'] as $root => $vendor) {
             foreach ([$vendor . '/autoload.php', \dirname($root, 2) . '/autoload.php'] as $file) {
-                if (\is_file($file)) {
+                if (is_file($file)) {
                     $files[$file] = true;
 
                     break;
@@ -82,14 +81,14 @@ final readonly class Capabilities
             }
         }
 
-        return \array_keys($files);
+        return array_keys($files);
     }
 
     private static function askVersion(string $binary): string
     {
         /** @psalm-suppress ForbiddenCode the Psalm binary the developer chose */
-        $output = (string) \shell_exec(\escapeshellarg(\PHP_BINARY) . ' ' . \escapeshellarg($binary) . ' --version 2>/dev/null');
+        $output = (string) shell_exec(escapeshellarg(PHP_BINARY) . ' ' . escapeshellarg($binary) . ' --version 2>/dev/null');
 
-        return \preg_match('/^Psalm (\S+)/m', $output, $match) === 1 ? \explode('@', $match[1])[0] : 'of an unknown version';
+        return preg_match('/^Psalm (\S+)/m', $output, $match) === 1 ? explode('@', $match[1])[0] : 'of an unknown version';
     }
 }

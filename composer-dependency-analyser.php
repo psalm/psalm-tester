@@ -17,4 +17,4 @@ $configuration = (new Configuration())
     ->ignoreErrorsOnExtensionAndPaths('ext-posix', [__DIR__ . '/src/Process', __DIR__ . '/tests/EndToEnd/RunTest.php'], [ErrorType::SHADOW_DEPENDENCY]);
 
 // an attribute whose class nothing loads: it only exists since PHP 8.3
-return \PHP_VERSION_ID < 80300 ? $configuration->ignoreUnknownClasses(['Override']) : $configuration;
+return \PHP_VERSION_ID < 80_300 ? $configuration->ignoreUnknownClasses(['Override']) : $configuration;

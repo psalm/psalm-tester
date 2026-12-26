@@ -10,7 +10,7 @@ use Psalm\Tester\Suite\AssertTypeCalls;
 
 final class AssertTypeCallsTest extends TestCase
 {
-    #[DataProvider('provideSources')]
+    #[DataProvider('provideWhatIsACallCases')]
     public function testWhatIsACall(string $code, bool $expected): void
     {
         self::assertSame($expected, AssertTypeCalls::find("<?php\n" . $code) !== []);
@@ -19,7 +19,7 @@ final class AssertTypeCallsTest extends TestCase
     /**
      * @return iterable<string, array{string, bool}>
      */
-    public static function provideSources(): iterable
+    public static function provideWhatIsACallCases(): iterable
     {
         yield 'an imported call' => ["use function Psalm\\Testing\\assertType;\nassertType('1', 1);", true];
         yield 'an alias' => ["use function Psalm\\Testing\\{assertType as same};\nsame('1', 1);", true];

@@ -24,7 +24,6 @@ final class InitCommand extends Command
     private const SCRIPT = 'test:psalm';
     private const SKILLS = __DIR__ . '/../../skills';
     private const AGENTS = ['.agents/skills', '.claude/skills'];
-
     private const FIXTURE = <<<'PHP'
         <?php // An example: replace it with what your plugin changes
 
@@ -66,12 +65,12 @@ final class InitCommand extends Command
     #[\Override]
     protected function execute(InputInterface $input, OutputInterface $output): int
     {
-        if (!\is_file($this->directory . '/composer.json')) {
+        if (!is_file($this->directory . '/composer.json')) {
             throw new Refusal('There is no composer.json here.');
         }
 
         $hasSkills = $input->getOption('skills') === true;
-        $hasSuite = \file_exists($this->directory . '/' . self::SUITE);
+        $hasSuite = file_exists($this->directory . '/' . self::SUITE);
 
         if ($hasSuite && !$hasSkills) {
             throw new Refusal(self::SUITE . '/ exists: init writes nothing.');
@@ -115,15 +114,15 @@ final class InitCommand extends Command
     {
         $filesystem = new Filesystem();
         $installed = (new Project($this->directory))->vendorDirectory() . '/psalm/tester/skills';
-        $isInstalled = \is_dir($installed);
-        $directories = \glob(($isInstalled ? $installed : self::SKILLS) . '/*', \GLOB_ONLYDIR);
+        $isInstalled = is_dir($installed);
+        $directories = glob(($isInstalled ? $installed : self::SKILLS) . '/*', GLOB_ONLYDIR);
 
         foreach (self::AGENTS as $agent) {
             foreach ($directories === false ? [] : $directories as $skill) {
-                $name = $agent . '/' . \basename($skill);
+                $name = $agent . '/' . basename($skill);
                 $link = $this->directory . '/' . $name;
 
-                if (\file_exists($link) || \is_link($link)) {
+                if (file_exists($link) || is_link($link)) {
                     $output->writeln('Exists ' . $name);
 
                     continue;
@@ -132,7 +131,7 @@ final class InitCommand extends Command
                 try {
                     // relative, so that it holds in every clone, which a link out of the project does not
                     $isInstalled
-                        ? $filesystem->symlink(\rtrim($filesystem->makePathRelative($skill, \dirname($link)), '/'), $link)
+                        ? $filesystem->symlink(rtrim($filesystem->makePathRelative($skill, \dirname($link)), '/'), $link)
                         : $filesystem->mirror($skill, $link);
                 } catch (IOException) {
                     // Windows, for example
@@ -146,18 +145,18 @@ final class InitCommand extends Command
 
     private function config(Project $project): string
     {
-        $up = \str_repeat('../', \substr_count(self::SUITE, '/') + 1);
+        $up = str_repeat('../', substr_count(self::SUITE, '/') + 1);
         $vendor = $project->vendorDirectory();
-        $vendor = \str_starts_with($vendor, $this->directory . '/') ? $up . \substr($vendor, \strlen($this->directory) + 1) : $vendor;
+        $vendor = str_starts_with($vendor, $this->directory . '/') ? $up . substr($vendor, \strlen($this->directory) + 1) : $vendor;
         $class = $project->pluginClass();
         $stubs = $class === null ? $this->stubs() : [];
-        $escape = static fn(string $text): string => \htmlspecialchars($text, \ENT_XML1 | \ENT_QUOTES);
+        $escape = static fn(string $text): string => htmlspecialchars($text, ENT_XML1 | ENT_QUOTES);
         $subject = '';
 
         if ($class !== null) {
             $subject = \sprintf("\n    <plugins>\n        <pluginClass class=\"%s\"/>\n    </plugins>\n", $escape($class));
         } elseif ($stubs !== []) {
-            $subject = "\n    <stubs>\n" . \implode('', \array_map(static fn(string $stub): string => \sprintf("        <file name=\"%s\"/>\n", $escape($up . $stub)), $stubs)) . "    </stubs>\n";
+            $subject = "\n    <stubs>\n" . implode('', array_map(static fn(string $stub): string => \sprintf("        <file name=\"%s\"/>\n", $escape($up . $stub)), $stubs)) . "    </stubs>\n";
         }
 
         return <<<XML
@@ -197,7 +196,7 @@ final class InitCommand extends Command
         $stubs = [];
 
         foreach (['stubs', 'stub'] as $directory) {
-            if (!\is_dir($this->directory . '/' . $directory)) {
+            if (!is_dir($this->directory . '/' . $directory)) {
                 continue;
             }
 
@@ -206,23 +205,23 @@ final class InitCommand extends Command
 
             foreach ($files as $file) {
                 if ($file->isFile() && \in_array($file->getExtension(), ['php', 'phpstub', 'stub'], true)) {
-                    $stubs[] = \substr($file->getPathname(), \strlen($this->directory) + 1);
+                    $stubs[] = substr($file->getPathname(), \strlen($this->directory) + 1);
                 }
             }
         }
 
-        \sort($stubs, \SORT_STRING);
+        sort($stubs, SORT_STRING);
 
         return $stubs;
     }
 
     private function ignore(OutputInterface $output): void
     {
-        $contents = (string) @\file_get_contents($this->directory . '/.gitignore');
+        $contents = (string) @file_get_contents($this->directory . '/.gitignore');
 
         // a run that skips fixtures has such a copy of psalm.xml beside it
-        if (!\in_array(self::IGNORED, \array_map('trim', \explode("\n", $contents)), true)) {
-            $this->write($output, '.gitignore', $contents . ($contents === '' || \str_ends_with($contents, "\n") ? '' : "\n") . self::IGNORED . "\n");
+        if (!\in_array(self::IGNORED, array_map('trim', explode("\n", $contents)), true)) {
+            $this->write($output, '.gitignore', $contents . ($contents === '' || str_ends_with($contents, "\n") ? '' : "\n") . self::IGNORED . "\n");
         }
     }
 
@@ -231,9 +230,9 @@ final class InitCommand extends Command
      */
     private function addScript(OutputInterface $output): bool
     {
-        $json = (string) @\file_get_contents($this->directory . '/composer.json');
+        $json = (string) @file_get_contents($this->directory . '/composer.json');
         /** @var mixed $composer */
-        $composer = \json_decode($json);
+        $composer = json_decode($json);
         /** @var mixed $scripts */
         $scripts = $composer instanceof \stdClass ? $composer->scripts ?? new \stdClass() : null;
 
@@ -263,21 +262,21 @@ final class InitCommand extends Command
      */
     private static function encode(\stdClass $data, string $like): string
     {
-        $indent = \preg_match('/^\{\R([ \t]+)"/', $like, $match) === 1 ? $match[1] : '    ';
-        $json = \json_encode($data, \JSON_PRETTY_PRINT | \JSON_UNESCAPED_SLASHES | \JSON_UNESCAPED_UNICODE | \JSON_THROW_ON_ERROR);
-        $lines = \array_map(static function (string $line) use ($indent): string {
-            $depth = \intdiv(\strspn($line, ' '), 4);
+        $indent = preg_match('/^\{\R([ \t]+)"/', $like, $match) === 1 ? $match[1] : '    ';
+        $json = json_encode($data, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR);
+        $lines = array_map(static function (string $line) use ($indent): string {
+            $depth = intdiv(strspn($line, ' '), 4);
 
-            return \str_repeat($indent, $depth) . \substr($line, 4 * $depth);
-        }, \explode("\n", $json));
+            return str_repeat($indent, $depth) . substr($line, 4 * $depth);
+        }, explode("\n", $json));
 
-        return \implode("\n", $lines) . (\str_ends_with($like, "\n") ? "\n" : '');
+        return implode("\n", $lines) . (str_ends_with($like, "\n") ? "\n" : '');
     }
 
     private function write(OutputInterface $output, string $file, string $contents): void
     {
         $path = $this->directory . '/' . $file;
-        $isNew = !\file_exists($path);
+        $isNew = !file_exists($path);
         (new Filesystem())->dumpFile($path, $contents);
         $output->writeln(($isNew ? 'Wrote ' : 'Changed ') . $file);
     }

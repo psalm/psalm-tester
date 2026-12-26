@@ -33,16 +33,16 @@ final readonly class PluginUnderTest
      */
     public static function of(Project $project, ?string $class, array $autoloadFiles): ?self
     {
-        $class = \ltrim($class ?? $project->pluginClass() ?? '', '\\');
+        $class = ltrim($class ?? $project->pluginClass() ?? '', '\\');
 
         if ($class === '' && $project->type() !== 'psalm-plugin') {
             return null;
         }
 
         // each autoloader lies in a vendor directory, also in one that COMPOSER_VENDOR_DIR names
-        $vendors = \array_map(static fn(string $path): string => (string) \realpath($path), [...\array_map('dirname', $autoloadFiles), $project->vendorDirectory()]);
+        $vendors = array_map(static fn(string $path): string => (string) realpath($path), [...array_map('dirname', $autoloadFiles), $project->vendorDirectory()]);
 
-        return new self($class, $class === '' ? null : $project->fileOf($class), $project->root, \array_values(\array_filter($vendors)));
+        return new self($class, $class === '' ? null : $project->fileOf($class), $project->root, array_values(array_filter($vendors)));
     }
 
     /**
@@ -54,7 +54,7 @@ final readonly class PluginUnderTest
             return 'composer.json has the type psalm-plugin and no extra.psalm.pluginClass, so there is no telling whether the plugin was loaded: name its class there, or pass --plugin.';
         }
 
-        $file = \array_change_key_case($receipt->pluginFiles)[\strtolower($this->class)] ?? null;
+        $file = array_change_key_case($receipt->pluginFiles)[strtolower($this->class)] ?? null;
 
         return match (true) {
             $file === null => \sprintf('The plugin under test, %s, was not loaded: add it to <plugins> of psalm.xml.', $this->class),
@@ -66,11 +66,11 @@ final readonly class PluginUnderTest
     private function isWorkingCopy(string $file): bool
     {
         foreach ($this->vendors as $vendor) {
-            if (\str_starts_with($file, $vendor . '/')) {
+            if (str_starts_with($file, $vendor . '/')) {
                 return false;
             }
         }
 
-        return $this->file === null ? \str_starts_with($file, $this->root . '/') : $file === $this->file;
+        return $this->file === null ? str_starts_with($file, $this->root . '/') : $file === $this->file;
     }
 }

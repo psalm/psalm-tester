@@ -23,7 +23,7 @@ final readonly class FixedProbe implements RequirementProbe
 
         foreach ($requirements as $key => $requirement) {
             if (!\array_key_exists($requirement->key(), $this->answers)) {
-                throw new \RuntimeException(\sprintf('There is no answer to `requires %s`.', \trim($requirement->key())));
+                throw new \RuntimeException(\sprintf('There is no answer to `requires %s`.', trim($requirement->key())));
             }
 
             $answers[$key] = $this->answers[$requirement->key()];

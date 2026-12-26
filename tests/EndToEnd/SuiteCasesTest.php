@@ -23,13 +23,13 @@ final class SuiteCasesTest extends TestCase
         $suite = $this->suite($case->files);
         $tester = new Tester(self::ROOT);
         $result = $tester->run(new RunRequest(
-            $tester->select($case->paths === [] ? [$suite] : \array_map(static fn(string $path): string => $suite . '/' . $path, $case->paths), $case->wholeSuite),
+            $tester->select($case->paths === [] ? [$suite] : array_map(static fn(string $path): string => $suite . '/' . $path, $case->paths), $case->wholeSuite),
             useCache: false,
             plugin: self::PLUGIN,
         ));
 
         self::assertSame($case->expected, self::describe($result), (new TextReporter(true))->render($result));
         self::assertSame($case->exitCode, $result->verdict()->exitCode());
-        self::assertSame([], \glob($suite . '/.psalm-tester-*'));
+        self::assertSame([], glob($suite . '/.psalm-tester-*'));
     }
 }

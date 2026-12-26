@@ -15,7 +15,6 @@ final readonly class Requirement
 {
     /** A Composer package name, as Composer validates it */
     private const PACKAGE = '[a-z0-9](?:[_.-]?[a-z0-9]+)*/[a-z0-9](?:(?:[_.]|-{1,2})?[a-z0-9]+)*';
-
     private const NAME = '[A-Za-z_\x80-\xff][\w\x80-\xff]*';
 
     /**
@@ -35,23 +34,23 @@ final readonly class Requirement
      */
     public static function parse(string $directive, int $line): self|string
     {
-        if (\preg_match('//u', $directive) !== 1) {
+        if (preg_match('//u', $directive) !== 1) {
             return 'it is not valid UTF-8';
         }
 
-        if (\preg_match('/^requires\s+(class|interface|trait|enum)\s+\\\\?(' . self::NAME . '(?:\\\\' . self::NAME . ')*)$/', $directive, $match) === 1) {
+        if (preg_match('/^requires\s+(class|interface|trait|enum)\s+\\\?(' . self::NAME . '(?:\\\\' . self::NAME . ')*)$/', $directive, $match) === 1) {
             /** @var 'class'|'interface'|'trait'|'enum' $kind */
             $kind = $match[1];
 
             return new self($kind, $match[2], null, $line);
         }
 
-        if (\preg_match('~^requires\s+(php|ext-[A-Za-z0-9_]+(?:-[A-Za-z0-9_]+)*|' . self::PACKAGE . ')(?:\s+(.+))?$~', $directive, $match) !== 1) {
+        if (preg_match('~^requires\s+(php|ext-[A-Za-z0-9_]+(?:-[A-Za-z0-9_]+)*|' . self::PACKAGE . ')(?:\s+(.+))?$~', $directive, $match) !== 1) {
             return 'expected `psalm-tester: requires vendor/package [constraint]`, `requires php <constraint>`, `requires ext-<name> [constraint]` or `requires class|interface|trait|enum Name`';
         }
 
         $name = $match[1];
-        $constraint = isset($match[2]) ? \trim($match[2]) : null;
+        $constraint = isset($match[2]) ? trim($match[2]) : null;
 
         if ($name === 'php' && $constraint === null) {
             return 'expected `psalm-tester: requires php <constraint>`';
@@ -65,8 +64,8 @@ final readonly class Requirement
 
         return match (true) {
             $name === 'php' => new self('php', $name, $constraint, $line),
-            \str_contains($name, '/') => new self('package', $name, $constraint, $line),
-            default => new self('extension', \substr($name, 4), $constraint, $line),
+            str_contains($name, '/') => new self('package', $name, $constraint, $line),
+            default => new self('extension', substr($name, 4), $constraint, $line),
         };
     }
 

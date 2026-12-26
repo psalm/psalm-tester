@@ -7,7 +7,6 @@ namespace Psalm\Tester\Process;
 use Amp\DeferredCancellation;
 use Psalm\Tester\Interrupted;
 use Revolt\EventLoop;
-
 use function Amp\delay;
 
 /**
@@ -28,8 +27,8 @@ final class Interrupts
         $callbacks = [];
         $interrupted = null;
 
-        foreach (\function_exists('pcntl_signal') ? [\SIGINT, \SIGTERM, \SIGHUP, \SIGQUIT] : [] as $signal) {
-            $handlers[$signal] = \pcntl_signal_get_handler($signal);
+        foreach (\function_exists('pcntl_signal') ? [SIGINT, SIGTERM, SIGHUP, SIGQUIT] : [] as $signal) {
+            $handlers[$signal] = pcntl_signal_get_handler($signal);
             $callbacks[] = EventLoop::unreference(EventLoop::onSignal($signal, static function (string $_, int $signal) use (&$interrupted, $cancellation): void {
                 $interrupted ??= new Interrupted($signal);
                 $cancellation->cancel();
@@ -44,10 +43,10 @@ final class Interrupts
         } catch (\Throwable $e) {
             throw self::first($interrupted, $e);
         } finally {
-            \array_map(EventLoop::cancel(...), $callbacks);
+            array_map(EventLoop::cancel(...), $callbacks);
 
             foreach ($handlers as $signal => $handler) {
-                \pcntl_signal($signal, \is_callable($handler) || \is_int($handler) ? $handler : \SIG_DFL);
+                pcntl_signal($signal, \is_callable($handler) || \is_int($handler) ? $handler : SIG_DFL);
             }
         }
 

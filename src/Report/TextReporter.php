@@ -38,7 +38,7 @@ final readonly class TextReporter implements Reporter
         $out = self::header($result) . "\n\n";
 
         if ($this->isVerbose && $result->notes !== []) {
-            $out .= \implode("\n", $result->notes) . "\n\n";
+            $out .= implode("\n", $result->notes) . "\n\n";
         }
 
         foreach ($result->suites as $suite) {
@@ -54,11 +54,11 @@ final readonly class TextReporter implements Reporter
 
     private static function header(RunResult $result): string
     {
-        $scoped = \array_filter($result->suites, static fn(SuiteResult $suite): bool => $suite->plan->isScoped());
+        $scoped = array_filter($result->suites, static fn(SuiteResult $suite): bool => $suite->plan->isScoped());
         $versions = \sprintf('psalm-tester %s, Psalm %s', InstalledVersions::getPrettyVersion('psalm/tester') ?? 'dev', $result->psalm);
 
         if ($scoped !== []) {
-            return $versions . ', scoped: ' . \implode(', ', \array_map(
+            return $versions . ', scoped: ' . implode(', ', array_map(
                 static fn(SuiteResult $suite): string => \sprintf('%d of %d fixtures of %s', \count($suite->plan->selection->fixtures), \count($suite->plan->suite->fixtures), Files::relative($suite->plan->suite->directory, $result->root)),
                 $scoped,
             ));
@@ -68,7 +68,7 @@ final readonly class TextReporter implements Reporter
             '%s, %s, %s',
             $versions,
             self::count(\count($result->suites), 'suite'),
-            self::count(\array_sum(\array_map(static fn(SuiteResult $suite): int => \count($suite->plan->selection->fixtures), $result->suites)), 'fixture'),
+            self::count(array_sum(array_map(static fn(SuiteResult $suite): int => \count($suite->plan->selection->fixtures), $result->suites)), 'fixture'),
         );
     }
 
@@ -97,7 +97,7 @@ final readonly class TextReporter implements Reporter
             $groups[$problem->text('type') . ' ' . self::place(Files::relative($problem->text('file'), $root))][] = $problem;
         }
 
-        \uasort($groups, static fn(array $a, array $b): int => \count($b) <=> \count($a));
+        uasort($groups, static fn(array $a, array $b): int => \count($b) <=> \count($a));
         $lines = [];
 
         foreach (\array_slice($groups, 0, self::GROUPS) as $group) {
@@ -111,11 +111,11 @@ final readonly class TextReporter implements Reporter
         }
 
         if (\count($groups) > self::GROUPS) {
-            $lines[] = \sprintf('... and %d more: see --format=json', \array_sum(\array_map('count', \array_slice($groups, self::GROUPS))));
+            $lines[] = \sprintf('... and %d more: see --format=json', array_sum(array_map('count', \array_slice($groups, self::GROUPS))));
         }
 
-        return $out . self::title(Verdict::worst(\array_filter(\array_column($outside, 'verdict'))), Files::relative($suite->plan->suite->directory, $root))
-            . self::indent("Errors outside the files of the suite:\n" . \implode("\n", $lines)) . "\n";
+        return $out . self::title(Verdict::worst(array_filter(array_column($outside, 'verdict'))), Files::relative($suite->plan->suite->directory, $root))
+            . self::indent("Errors outside the files of the suite:\n" . implode("\n", $lines)) . "\n";
     }
 
     private function file(SuiteResult $suite, FileResult $file, string $root): string
@@ -128,11 +128,11 @@ final readonly class TextReporter implements Reporter
             return '';
         }
 
-        $others = $this->isVerbose ? \array_filter($file->findings, static fn(Finding $finding): bool => $finding->verdict === null || $finding->verdict === Verdict::Skipped) : [];
+        $others = $this->isVerbose ? array_filter($file->findings, static fn(Finding $finding): bool => $finding->verdict === null || $finding->verdict === Verdict::Skipped) : [];
 
         $path = Files::relative($file->file, $root);
         $out = self::title($file->verdict, $path) . ($file->head->title === '' ? '' : '      ' . $file->head->title . "\n");
-        $lines = \explode("\n", $suite->plan->snapshot->contents[$file->file] ?? '');
+        $lines = explode("\n", $suite->plan->snapshot->contents[$file->file] ?? '');
 
         foreach ([...$mistakes, ...$others] as $finding) {
             $out .= $finding->line === null
@@ -145,10 +145,10 @@ final readonly class TextReporter implements Reporter
 
     private static function excerpt(string $path, int $line, ?int $column, string $source, string $message): string
     {
-        $source = \rtrim($source, "\r");
-        $gutter = \str_repeat(' ', \strlen((string) $line) + 4);
+        $source = rtrim($source, "\r");
+        $gutter = str_repeat(' ', \strlen((string) $line) + 4);
         // tabs stay tabs, so that the mark is under its column
-        $before = (string) \preg_replace('/[^\t]/u', ' ', \substr($source, 0, \max(0, ($column ?? 1) - 1)));
+        $before = (string) preg_replace('/[^\t]/u', ' ', substr($source, 0, max(0, ($column ?? 1) - 1)));
 
         return \sprintf(
             "  %s:%d%s\n    %d | %s\n%s | %s%s%s\n",
@@ -160,17 +160,17 @@ final readonly class TextReporter implements Reporter
             $gutter,
             $before,
             $column === null ? '' : '^ ',
-            \str_replace("\n", "\n" . $gutter . ' | ' . $before . '  ', $message),
+            str_replace("\n", "\n" . $gutter . ' | ' . $before . '  ', $message),
         );
     }
 
     private function suites(RunResult $result): string
     {
         $isPassed = static fn(SuiteResult $suite): bool => $suite->verdict === Verdict::Pass;
-        $passed = \count(\array_filter($result->suites, $isPassed));
+        $passed = \count(array_filter($result->suites, $isPassed));
         $areCollapsed = !$this->isVerbose && $result->verdict() !== Verdict::Pass && $passed > self::PASSED_SUITES;
-        $names = \array_map(static fn(SuiteResult $suite): string => Files::relative($suite->plan->suite->directory, $result->root), $result->suites);
-        $width = \max(\array_map('strlen', $names));
+        $names = array_map(static fn(SuiteResult $suite): string => Files::relative($suite->plan->suite->directory, $result->root), $result->suites);
+        $width = max(array_map('strlen', $names));
         $out = '';
 
         foreach ($result->suites as $i => $suite) {
@@ -178,15 +178,15 @@ final readonly class TextReporter implements Reporter
                 continue;
             }
 
-            $out .= \sprintf("%s  %s  %.1f s\n", \str_pad($names[$i], $width), self::counts([$suite]), $suite->seconds);
-            $reasons = \array_count_values(\array_column($suite->plan->skipped, 'reason'));
-            \ksort($reasons);
+            $out .= \sprintf("%s  %s  %.1f s\n", str_pad($names[$i], $width), self::counts([$suite]), $suite->seconds);
+            $reasons = array_count_values(array_column($suite->plan->skipped, 'reason'));
+            ksort($reasons);
 
             foreach ($reasons as $reason => $count) {
                 $out .= \sprintf("  %d skipped: %s\n", $count, $reason);
             }
 
-            $hidden = \count(\array_filter($suite->files, static fn(FileResult $file): bool => $file->verdict->exitCode() !== 0 && !$suite->displays($file)));
+            $hidden = \count(array_filter($suite->files, static fn(FileResult $file): bool => $file->verdict->exitCode() !== 0 && !$suite->displays($file)));
 
             if ($hidden > 0) {
                 $out .= \sprintf("  %s that did not pass not shown: run without the path\n", self::count($hidden, 'fixture'));
@@ -199,7 +199,7 @@ final readonly class TextReporter implements Reporter
     private function summary(RunResult $result): string
     {
         $verdict = $result->verdict();
-        $scoped = \array_values(\array_filter($result->suites, static fn(SuiteResult $suite): bool => $suite->plan->isScoped()));
+        $scoped = array_values(array_filter($result->suites, static fn(SuiteResult $suite): bool => $suite->plan->isScoped()));
         $out = \sprintf(
             '%s%s: %s.',
             match ($verdict) {
@@ -212,12 +212,12 @@ final readonly class TextReporter implements Reporter
         );
 
         if ($scoped !== []) {
-            $left = \array_sum(\array_map(static fn(SuiteResult $suite): int => \count($suite->plan->unselected), $scoped));
+            $left = array_sum(array_map(static fn(SuiteResult $suite): int => \count($suite->plan->unselected), $scoped));
             $out .= \sprintf(
                 " %s not analysed: run `%s run %s` before pushing.\n",
                 self::count($left, 'fixture') . ($left === 1 ? ' was' : ' were'),
                 $this->program,
-                \implode(' ', \array_map(static fn(SuiteResult $suite): string => Files::relative($suite->plan->suite->directory, $result->root), $scoped)),
+                implode(' ', array_map(static fn(SuiteResult $suite): string => Files::relative($suite->plan->suite->directory, $result->root), $scoped)),
             );
         } else {
             $out .= ' ';
@@ -234,24 +234,24 @@ final readonly class TextReporter implements Reporter
         $counts = [];
 
         foreach (['passed' => Verdict::Pass, 'failed' => Verdict::Fail, 'unchecked' => Verdict::Unchecked, 'skipped' => Verdict::Skipped] as $name => $verdict) {
-            $count = \array_sum(\array_map(static fn(SuiteResult $suite): int => $suite->count($verdict), $suites));
+            $count = array_sum(array_map(static fn(SuiteResult $suite): int => $suite->count($verdict), $suites));
 
             if ($count > 0 || $name === 'passed') {
                 $counts[] = $count . ' ' . $name;
             }
         }
 
-        return \implode(', ', $counts);
+        return implode(', ', $counts);
     }
 
     private static function title(?Verdict $verdict, string $name): string
     {
-        return \str_pad(\strtoupper($verdict === null ? 'note' : $verdict->value), 4) . '  ' . $name . "\n";
+        return str_pad(strtoupper($verdict === null ? 'note' : $verdict->value), 4) . '  ' . $name . "\n";
     }
 
     private static function indent(string $text): string
     {
-        return '  ' . \str_replace("\n", "\n  ", \rtrim($text)) . "\n";
+        return '  ' . str_replace("\n", "\n  ", rtrim($text)) . "\n";
     }
 
     private static function count(int $count, string $what): string
@@ -264,11 +264,11 @@ final readonly class TextReporter implements Reporter
      */
     private static function place(string $path): string
     {
-        $parts = \explode('/', $path);
+        $parts = explode('/', $path);
 
         return match (true) {
-            \str_starts_with($path, '/') => \dirname($path),
-            $parts[0] === 'vendor' && \count($parts) > 3 => \implode('/', \array_slice($parts, 0, 3)),
+            str_starts_with($path, '/') => \dirname($path),
+            $parts[0] === 'vendor' && \count($parts) > 3 => implode('/', \array_slice($parts, 0, 3)),
             default => $parts[0],
         };
     }

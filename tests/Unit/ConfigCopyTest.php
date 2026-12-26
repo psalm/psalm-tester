@@ -19,8 +19,8 @@ final class ConfigCopyTest extends TestCase
     public function testSkippedFixturesJoinTheIgnoredFiles(string $xml): void
     {
         self::assertSame(
-            \str_replace('[]', '<file name="/s/A&amp;B.php"/><file name="/s/C.php"/>', $xml),
-            ConfigCopy::contents(\str_replace('[]', '', $xml), ['/s/A&B.php', '/s/C.php']),
+            str_replace('[]', '<file name="/s/A&amp;B.php"/><file name="/s/C.php"/>', $xml),
+            ConfigCopy::contents(str_replace('[]', '', $xml), ['/s/A&B.php', '/s/C.php']),
         );
     }
 

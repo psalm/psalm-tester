@@ -23,8 +23,8 @@ final readonly class FileResult
         public FixtureHead $head,
         public array $findings,
     ) {
-        $verdicts = \array_column($findings, 'verdict');
-        $worst = Verdict::worst(\array_filter($verdicts));
+        $verdicts = array_column($findings, 'verdict');
+        $worst = Verdict::worst(array_filter($verdicts));
         $this->verdict = $worst === Verdict::Pass && \in_array(Verdict::Skipped, $verdicts, true) ? Verdict::Skipped : $worst;
     }
 
@@ -36,7 +36,7 @@ final readonly class FileResult
      */
     public function mistakes(): array
     {
-        $mistakes = \array_filter($this->findings, static fn(Finding $finding): bool => $finding->kind !== 'nothing_proved'
+        $mistakes = array_filter($this->findings, static fn(Finding $finding): bool => $finding->kind !== 'nothing_proved'
             && ($finding->verdict === Verdict::Fail || $finding->verdict === Verdict::Unchecked));
 
         foreach ($mistakes as $i => $missing) {
@@ -58,6 +58,6 @@ final readonly class FileResult
             }
         }
 
-        return \array_values($mistakes);
+        return array_values($mistakes);
     }
 }

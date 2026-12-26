@@ -9,7 +9,6 @@ use Amp\CancelledException;
 use Amp\Process\Process;
 use Amp\Process\ProcessException;
 use Psalm\Tester\Files;
-
 use function Amp\Process\escapeArgument;
 
 /**
@@ -24,9 +23,9 @@ final readonly class ChildProcess
      */
     public function __construct(private Cancellation $cancellation)
     {
-        $this->directory = self::temporaryDirectory() . '/psalm-tester-' . \bin2hex(\random_bytes(6));
+        $this->directory = self::temporaryDirectory() . '/psalm-tester-' . bin2hex(random_bytes(6));
 
-        if (!@\mkdir($this->directory, 0700)) {
+        if (!@mkdir($this->directory, 0o700)) {
             throw new \RuntimeException(\sprintf('Failed to create the temporary directory %s.', $this->directory));
         }
     }
@@ -49,19 +48,19 @@ final readonly class ChildProcess
             $files[] = $redirection . escapeArgument($this->directory . '/' . $name);
         }
 
-        \file_put_contents($this->directory . '/stdin', $input);
+        file_put_contents($this->directory . '/stdin', $input);
         $temporary = $this->directory . '/tmp';
-        \mkdir($temporary);
+        mkdir($temporary);
 
         if (\function_exists('posix_setpgid') && \function_exists('pcntl_exec')) {
-            $command = [\PHP_BINARY, __DIR__ . '/launch.php', ...$command];
+            $command = [PHP_BINARY, __DIR__ . '/launch.php', ...$command];
         }
 
         $process = Process::start(
-            'exec ' . \implode(' ', [...\array_map(escapeArgument(...), $command), ...$files]),
+            'exec ' . implode(' ', [...array_map(escapeArgument(...), $command), ...$files]),
             $cwd,
             // plugins that write there do not race
-            $environment + ['TMPDIR' => $temporary, 'TMP' => $temporary, 'TEMP' => $temporary] + \getenv(),
+            $environment + ['TMPDIR' => $temporary, 'TMP' => $temporary, 'TEMP' => $temporary] + getenv(),
         );
 
         try {
@@ -73,7 +72,7 @@ final readonly class ChildProcess
             throw $e;
         }
 
-        return [$exitCode, (string) @\file_get_contents($this->directory . '/stdout'), (string) @\file_get_contents($this->directory . '/stderr')];
+        return [$exitCode, (string) @file_get_contents($this->directory . '/stdout'), (string) @file_get_contents($this->directory . '/stderr')];
     }
 
     /**
@@ -90,9 +89,9 @@ final readonly class ChildProcess
      */
     private static function temporaryDirectory(): string
     {
-        $directory = (string) \realpath(\sys_get_temp_dir());
+        $directory = (string) realpath(sys_get_temp_dir());
 
-        return \strlen($directory) > 30 && \is_writable('/tmp') ? (string) \realpath('/tmp') : $directory;
+        return \strlen($directory) > 30 && is_writable('/tmp') ? (string) realpath('/tmp') : $directory;
     }
 
     /**
@@ -101,10 +100,10 @@ final readonly class ChildProcess
     private static function kill(int $pid): void
     {
         // not yet, or never, the leader of its group: see launch.php
-        $isLeader = \function_exists('posix_getpgid') && \posix_getpgid($pid) === $pid;
+        $isLeader = \function_exists('posix_getpgid') && posix_getpgid($pid) === $pid;
 
-        foreach ($isLeader ? [-$pid] : \array_reverse(self::family($pid)) as $target) {
-            \posix_kill($target, 9);
+        foreach ($isLeader ? [-$pid] : array_reverse(self::family($pid)) as $target) {
+            posix_kill($target, 9);
         }
     }
 
@@ -114,17 +113,17 @@ final readonly class ChildProcess
     private static function family(int $pid): array
     {
         /** @psalm-suppress ForbiddenCode a fixed command */
-        $list = (string) @\shell_exec('ps -A -o pid=,ppid= 2>/dev/null');
-        \preg_match_all('/^\s*(\d+)\s+(\d+)\s*$/m', $list, $rows, \PREG_SET_ORDER);
+        $list = (string) @shell_exec('ps -A -o pid=,ppid= 2>/dev/null');
+        preg_match_all('/^\s*(\d+)\s+(\d+)\s*$/m', $list, $rows, PREG_SET_ORDER);
         $children = [];
 
         // small images have no ps
         if ($rows === []) {
-            $files = \glob('/proc/[0-9]*/stat');
+            $files = glob('/proc/[0-9]*/stat');
 
             foreach ($files === false ? [] : $files as $file) {
                 // `pid (name) state ppid`, and the name can hold anything
-                if (\preg_match('/^(\d+) .*\) \w (\d+) /s', (string) @\file_get_contents($file), $row) === 1) {
+                if (preg_match('/^(\d+) .*\) \w (\d+) /s', (string) @file_get_contents($file), $row) === 1) {
                     $rows[] = $row;
                 }
             }

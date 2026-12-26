@@ -44,7 +44,7 @@ final readonly class Tester
         private ?RequirementProbe $probe = null,
         private ?Producer $producer = null,
     ) {
-        $real = \realpath($root);
+        $real = realpath($root);
         $this->root = $real === false ? $root : $real;
     }
 
@@ -87,14 +87,14 @@ final readonly class Tester
         $plugin = PluginUnderTest::of($project, $request->plugin, $autoloadFiles);
         $plans = (new Planner($slots, $psalm->canFork, $request->threads))->plan(
             $request->selections,
-            \array_map(static fn(Selection $selection): Snapshot => Snapshot::take($selection->suite), $request->selections),
+            array_map(static fn(Selection $selection): Snapshot => Snapshot::take($selection->suite), $request->selections),
             $this->probe ?? new ComposerRuntimeProbe($autoloadFiles, $this->root, $cancellation->getCancellation()),
         );
         $cache = null;
 
         if ($request->useCache && $this->producer === null) {
             $cache = new ScanCache($project, $psalm, $autoloadFiles, ScanCache::defaultBase(), $request->written);
-            $plans = \array_map(static fn(RunPlan $plan): RunPlan => $plan->withCacheDirectory($plan->obstacle === null ? $cache->directory($plan) : null), $plans);
+            $plans = array_map(static fn(RunPlan $plan): RunPlan => $plan->withCacheDirectory($plan->obstacle === null ? $cache->directory($plan) : null), $plans);
         }
 
         $task = static function (RunPlan $plan) use ($producer, $plugin, $onSuite, $cache): SuiteResult {
@@ -142,10 +142,10 @@ final readonly class Tester
 
         foreach ($evidence->receipt->analyzed ?? [] as $file) {
             if (!isset($plan->snapshot->contents[$file])) {
-                $problems[$file] = FixtureHead::parse((string) @\file_get_contents($file))->problems;
+                $problems[$file] = FixtureHead::parse((string) @file_get_contents($file))->problems;
             }
         }
 
-        return \array_filter($problems);
+        return array_filter($problems);
     }
 }

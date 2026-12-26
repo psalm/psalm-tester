@@ -73,10 +73,10 @@ final class Verifier
         }
 
         [$byFile, $outsideIssues, $issues] = self::route($plan, $evidenceParts);
-        $analyzed = \array_fill_keys($receipt->analyzed, true);
-        $touched = $analyzed + $receipt->calls + \array_fill_keys(\array_column($receipt->issues, 'file'), true);
+        $analyzed = array_fill_keys($receipt->analyzed, true);
+        $touched = $analyzed + $receipt->calls + array_fill_keys(array_column($receipt->issues, 'file'), true);
 
-        foreach (\array_keys(\array_intersect_key($plan->skipped + $plan->unselected, $touched)) as $file) {
+        foreach (array_keys(array_intersect_key($plan->skipped + $plan->unselected, $touched)) as $file) {
             $problems[] = new Finding('left_out_yet_analysed', Verdict::Fail, 'This file was left out of the run, yet Psalm analysed it. Psalm cannot ignore a file that <projectFiles> names, or a linked one: name its directory, or copy it.', data: ['file' => $file]);
         }
 
@@ -99,16 +99,16 @@ final class Verifier
      */
     public static function hasControl(RunPlan $plan, Evidence $evidence): bool
     {
-        $fixtures = \array_fill_keys($plan->fixtures, true);
+        $fixtures = array_fill_keys($plan->fixtures, true);
 
-        if ($evidence->receipt === null || \array_intersect_key($evidence->receipt->calls, $fixtures) !== []) {
+        if ($evidence->receipt === null || array_intersect_key($evidence->receipt->calls, $fixtures) !== []) {
             return true;
         }
 
         $report = Reconciliation::of($evidence, $evidence->receipt);
         $witnesses = \is_string($report) ? [] : [...$report->expected, ...$report->findings];
 
-        return \is_string($report) || \array_filter($witnesses, static fn(Issue $issue): bool => isset($fixtures[$issue->file])) !== [];
+        return \is_string($report) || array_filter($witnesses, static fn(Issue $issue): bool => isset($fixtures[$issue->file])) !== [];
     }
 
     /**
@@ -118,7 +118,7 @@ final class Verifier
      */
     private static function route(RunPlan $plan, Reconciliation $report): array
     {
-        $inventory = \array_fill_keys([...$plan->fixtures, ...$plan->suite->support], true);
+        $inventory = array_fill_keys([...$plan->fixtures, ...$plan->suite->support], true);
         $byFile = [];
         $problems = [];
         $issues = [];
@@ -153,7 +153,7 @@ final class Verifier
             $issues[] = new ReportedIssue($issue, $issue->isError, $match);
         }
 
-        \usort($issues, static fn(ReportedIssue $a, ReportedIssue $b): int => self::order($a->issue) <=> self::order($b->issue));
+        usort($issues, static fn(ReportedIssue $a, ReportedIssue $b): int => self::order($a->issue) <=> self::order($b->issue));
 
         return [$byFile, $problems, $issues];
     }
@@ -168,7 +168,7 @@ final class Verifier
         $head = $plan->heads[$file] ?? new FixtureHead();
         $findings = [];
         $isUnchecked = false;
-        \usort($issues, static fn(Issue $a, Issue $b): int => self::order($a) <=> self::order($b));
+        usort($issues, static fn(Issue $a, Issue $b): int => self::order($a) <=> self::order($b));
 
         foreach ($issues as $issue) {
             $finding = self::finding($issue, $receipt, $head);
@@ -213,7 +213,7 @@ final class Verifier
                 $call === null ? 'placeholder_marker' : 'placeholder_assert_type',
                 Verdict::Fail,
                 '`?` is a placeholder, and `psalm-tester bless` fills it only where the fixture is not skipped',
-                1 + \substr_count($plan->snapshot->contents[$file] ?? '', "\n", 0, $offset),
+                1 + substr_count($plan->snapshot->contents[$file] ?? '', "\n", 0, $offset),
                 data: $call === null ? [] : ['verdict' => 'placeholder', 'expected' => '?', 'actual' => null],
             );
         }
@@ -226,7 +226,7 @@ final class Verifier
      */
     private static function isMalformedMarker(Issue $issue): bool
     {
-        return $issue->isError && $issue->type === Issue::MISMATCHED_COMMENT && !\str_starts_with($issue->message, 'Line ');
+        return $issue->isError && $issue->type === Issue::MISMATCHED_COMMENT && !str_starts_with($issue->message, 'Line ');
     }
 
     /**
@@ -261,7 +261,7 @@ final class Verifier
      */
     private static function inOrder(array $findings): array
     {
-        \usort($findings, static fn(Finding $a, Finding $b): int => [$a->line, $a->column] <=> [$b->line, $b->column]);
+        usort($findings, static fn(Finding $a, Finding $b): int => [$a->line, $a->column] <=> [$b->line, $b->column]);
 
         return $findings;
     }
@@ -271,7 +271,7 @@ final class Verifier
      */
     private static function sourceProblems(FixtureHead $head): array
     {
-        return \array_map(static fn(array $problem): Finding => new Finding($problem['kind'], Verdict::Fail, $problem['message'], $problem['line']), $head->problems);
+        return array_map(static fn(array $problem): Finding => new Finding($problem['kind'], Verdict::Fail, $problem['message'], $problem['line']), $head->problems);
     }
 
     private static function finding(Issue $issue, Receipt $receipt, FixtureHead $head): Finding
@@ -289,7 +289,7 @@ final class Verifier
             );
         }
 
-        if ($issue->type === Issue::UNCHECKED && \str_starts_with($issue->message, 'Only a run of --test without paths ')) {
+        if ($issue->type === Issue::UNCHECKED && str_starts_with($issue->message, 'Only a run of --test without paths ')) {
             return new Finding('whole_suite_marker', Verdict::Unchecked, $issue->message . "\nRun it with --whole-suite.", $issue->line, $issue->column);
         }
 
@@ -302,7 +302,7 @@ final class Verifier
 
         if ($issue->type === Issue::MISMATCHED_TYPE) {
             if (\count($calls) !== 1) {
-                return new Finding('assert_type_conflict', Verdict::Fail, $issue->message, $issue->line, $issue->column, ['actual' => \array_column($calls, 'actual')]);
+                return new Finding('assert_type_conflict', Verdict::Fail, $issue->message, $issue->line, $issue->column, ['actual' => array_column($calls, 'actual')]);
             }
 
             ['expected' => $expected, 'actual' => $actual, 'suggested_type' => $suggested] = $calls[0];
@@ -314,7 +314,7 @@ final class Verifier
                 $kind = 'placeholder_assert_type';
                 $verdict = 'placeholder';
                 $message = '`?` is a placeholder for `psalm-tester bless`: Psalm inferred ' . ($suggested ?? (string) $actual);
-            } elseif ($expected !== null && $actual !== null && \str_starts_with($issue->message, 'Expected ')) {
+            } elseif ($expected !== null && $actual !== null && str_starts_with($issue->message, 'Expected ')) {
                 $verdict = 'different';
                 $message = 'expected ' . $expected . ', Psalm inferred ' . $actual;
             }
@@ -322,10 +322,10 @@ final class Verifier
             return new Finding($kind, Verdict::Fail, $message, $issue->line, $issue->column, ['verdict' => $verdict, 'expected' => $expected, 'actual' => $actual]);
         }
 
-        if (\preg_match('/^Line (\d+) has no \(other\) error: (\w+)(?: "(.*)")?$/s', $issue->message, $match) === 1) {
-            $same = \array_filter($receipt->issues, static fn(Issue $other): bool => $other->file === $issue->file && $other->line === (int) $match[1] && $other->type === $match[2]);
-            $infos = \array_filter($same, static fn(Issue $other): bool => !$other->isError && \str_contains($other->message, $match[3] ?? ''));
-            $message = \sprintf('Psalm reported no %s%s%s on line %d', \in_array(true, \array_column($same, 'isError'), true) ? 'other ' : '', $match[2], isset($match[3]) ? ' "' . $match[3] . '"' : '', (int) $match[1]);
+        if (preg_match('/^Line (\d+) has no \(other\) error: (\w+)(?: "(.*)")?$/s', $issue->message, $match) === 1) {
+            $same = array_filter($receipt->issues, static fn(Issue $other): bool => $other->file === $issue->file && $other->line === (int) $match[1] && $other->type === $match[2]);
+            $infos = array_filter($same, static fn(Issue $other): bool => !$other->isError && str_contains($other->message, $match[3] ?? ''));
+            $message = \sprintf('Psalm reported no %s%s%s on line %d', \in_array(true, array_column($same, 'isError'), true) ? 'other ' : '', $match[2], isset($match[3]) ? ' "' . $match[3] . '"' : '', (int) $match[1]);
 
             return new Finding(
                 'missing_issue',

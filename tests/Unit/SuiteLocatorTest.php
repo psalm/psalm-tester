@@ -21,12 +21,12 @@ final class SuiteLocatorTest extends TestCase
      * @param list<string> $expected
      * @param list<string> $filters
      */
-    #[DataProvider('providePaths')]
+    #[DataProvider('provideLocateCases')]
     public function testLocate(array $paths, bool $wholeSuite, array $expected, array $filters = []): void
     {
         $root = $this->project();
 
-        self::assertSame($expected, \array_map(static fn(Selection $selection): string => \sprintf(
+        self::assertSame($expected, array_map(static fn(Selection $selection): string => \sprintf(
             '%s %d%s',
             Files::relative($selection->suite->directory, $root),
             \count($selection->fixtures),
@@ -37,7 +37,7 @@ final class SuiteLocatorTest extends TestCase
     /**
      * @return iterable<string, array{0: list<string>, 1: bool, 2: list<string>, 3?: list<string>}>
      */
-    public static function providePaths(): iterable
+    public static function provideLocateCases(): iterable
     {
         $a = 'tests/psalm/a';
 
@@ -89,18 +89,18 @@ final class SuiteLocatorTest extends TestCase
     public function testALinkedFixtureBelongsToTheSuiteWithTheLink(): void
     {
         $root = $this->project();
-        \symlink($root . '/other/fixtures/One.php', $root . '/tests/psalm/b/fixtures/Linked.inc');
-        \symlink($root . '/tests/psalm/a', $root . '/linked-suite');
+        symlink($root . '/other/fixtures/One.php', $root . '/tests/psalm/b/fixtures/Linked.inc');
+        symlink($root . '/tests/psalm/a', $root . '/linked-suite');
         $locator = new SuiteLocator($root);
 
         [$selection] = $locator->locate(['tests/psalm/a/../b/fixtures/Linked.inc']);
         self::assertSame([$root . '/tests/psalm/b', [$root . '/other/fixtures/One.php']], [$selection->suite->directory, $selection->fixtures]);
 
-        \symlink($root . '/other/fixtures/One.php', $root . '/tests/psalm/a/fixtures/Sub/Linked.php');
+        symlink($root . '/other/fixtures/One.php', $root . '/tests/psalm/a/fixtures/Sub/Linked.php');
 
         foreach ([[['tests/psalm/a/fixtures/Sub'], []], [['tests/psalm/a'], ['^Sub/']]] as [$paths, $filters]) {
             [$selection] = $locator->locate($paths, false, $filters);
-            self::assertSame(['/other/fixtures/One.php', '/tests/psalm/a/fixtures/Sub/Three.PHP', '/tests/psalm/a/fixtures/Sub/Two.php'], \array_map(static fn(string $file): string => \substr($file, \strlen($root)), $selection->fixtures));
+            self::assertSame(['/other/fixtures/One.php', '/tests/psalm/a/fixtures/Sub/Three.PHP', '/tests/psalm/a/fixtures/Sub/Two.php'], array_map(static fn(string $file): string => substr($file, \strlen($root)), $selection->fixtures));
         }
 
         [$selection] = $locator->locate(['linked-suite/fixtures/One.php']);
@@ -110,8 +110,8 @@ final class SuiteLocatorTest extends TestCase
     public function testALinkedConfigIsAnError(): void
     {
         $root = $this->project();
-        \rename($root . '/tests/psalm/a/psalm.xml', $root . '/shared.xml');
-        \symlink($root . '/shared.xml', $root . '/tests/psalm/a/psalm.xml');
+        rename($root . '/tests/psalm/a/psalm.xml', $root . '/shared.xml');
+        symlink($root . '/shared.xml', $root . '/tests/psalm/a/psalm.xml');
 
         $this->expectException(\InvalidArgumentException::class);
         $this->expectExceptionMessage('tests/psalm/a/psalm.xml is a link');

@@ -22,7 +22,7 @@ final class SnapshotTest extends TestCase
         self::assertSame([], $before->drift(Selection::whole($suite)));
 
         self::write($directory, ['fixtures/Answer.php' => '<?php', 'fixtures/New.php' => '<?php', 'fixtures/README.md' => 'no fixture']);
-        \unlink($directory . '/support/functions.php');
+        unlink($directory . '/support/functions.php');
 
         self::assertSame(
             [$directory . '/fixtures/Answer.php changed', $directory . '/support/functions.php was removed', $directory . '/fixtures/New.php appeared'],

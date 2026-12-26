@@ -45,7 +45,7 @@ final readonly class JunitReporter implements Reporter
             }
         }
 
-        $count = static fn(string $element): string => (string) \count(\array_filter($cases, static fn(\DOMElement $case): bool => $case->getElementsByTagName($element)->length > 0));
+        $count = static fn(string $element): string => (string) \count(array_filter($cases, static fn(\DOMElement $case): bool => $case->getElementsByTagName($element)->length > 0));
         $element = self::element($document, 'testsuite', [
             'name' => $name,
             'tests' => (string) \count($cases),
@@ -68,7 +68,7 @@ final readonly class JunitReporter implements Reporter
     private static function case(\DOMDocument $document, string $suite, string $path, array $findings, string $root): \DOMElement
     {
         $case = self::element($document, 'testcase', ['name' => $path, 'classname' => $suite, 'file' => $path]);
-        $worst = Verdict::worst(\array_filter(\array_column($findings, 'verdict')));
+        $worst = Verdict::worst(array_filter(array_column($findings, 'verdict')));
         $lines = [];
 
         foreach ($findings as $finding) {
@@ -90,7 +90,7 @@ final readonly class JunitReporter implements Reporter
 
         if ($worst->exitCode() !== 0) {
             $element->setAttribute('type', $worst->value);
-            $element->appendChild($document->createTextNode(self::clean(\implode("\n", $lines))));
+            $element->appendChild($document->createTextNode(self::clean(implode("\n", $lines))));
         }
 
         $case->appendChild($element);
@@ -118,8 +118,8 @@ final readonly class JunitReporter implements Reporter
     private static function clean(string $text): string
     {
         /** @var string $text */
-        $text = \json_decode(\json_encode($text, \JSON_INVALID_UTF8_SUBSTITUTE | \JSON_THROW_ON_ERROR), flags: \JSON_THROW_ON_ERROR);
+        $text = json_decode(json_encode($text, JSON_INVALID_UTF8_SUBSTITUTE | JSON_THROW_ON_ERROR), flags: JSON_THROW_ON_ERROR);
 
-        return (string) \preg_replace('/[^\x{9}\x{A}\x{D}\x{20}-\x{D7FF}\x{E000}-\x{FFFD}\x{10000}-\x{10FFFF}]/u', "\u{FFFD}", $text);
+        return (string) preg_replace('/[^\x{9}\x{A}\x{D}\x{20}-\x{D7FF}\x{E000}-\x{FFFD}\x{10000}-\x{10FFFF}]/u', "\u{FFFD}", $text);
     }
 }

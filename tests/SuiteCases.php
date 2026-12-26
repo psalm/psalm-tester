@@ -169,7 +169,7 @@ final class SuiteCases
         );
 
         yield 'the plugin under test is not in the config' => new SuiteCase(
-            ['psalm.xml' => \str_replace('<pluginClass class="Psalm\Tester\Tests\Plugin\Plugin"/>', '', self::config()), 'fixtures/Answer.php' => "<?php\n", 'fixtures/Forbidden.php' => "<?php\n"],
+            ['psalm.xml' => str_replace('<pluginClass class="Psalm\Tester\Tests\Plugin\Plugin"/>', '', self::config()), 'fixtures/Answer.php' => "<?php\n", 'fixtures/Forbidden.php' => "<?php\n"],
             255,
             ['unchecked: plugin_not_loaded'],
         );
@@ -181,7 +181,7 @@ final class SuiteCases
         );
 
         yield 'support/ that is not in the project' => new SuiteCase(
-            ['psalm.xml' => \str_replace('<directory name="support"/>', '<file name="support/functions.php"/>', self::config()), 'support/more.php' => "<?php\n"],
+            ['psalm.xml' => str_replace('<directory name="support"/>', '<file name="support/functions.php"/>', self::config()), 'support/more.php' => "<?php\n"],
             255,
             ['unchecked support/more.php: not_analysed'],
         );
@@ -237,7 +237,7 @@ final class SuiteCases
 
         yield 'a skip in a config with an include' => new SuiteCase(
             [
-                'psalm.xml' => (string) \preg_replace('~<plugins>.*</plugins>~s', '<xi:include xmlns:xi="http://www.w3.org/2001/XInclude" href="shared/plugins.xml"/>', self::config()),
+                'psalm.xml' => (string) preg_replace('~<plugins>.*</plugins>~s', '<xi:include xmlns:xi="http://www.w3.org/2001/XInclude" href="shared/plugins.xml"/>', self::config()),
                 'shared/plugins.xml' => '<plugins xmlns="https://getpsalm.org/schema/config"><pluginClass class="Psalm\Tester\Tests\Plugin\Plugin"/></plugins>',
                 'fixtures/A.php' => "<?php\n" . $requires . "\$_ = example_forbidden();\n",
             ],
@@ -324,7 +324,7 @@ final class SuiteCases
         );
 
         $strict = [
-            'psalm.xml' => \str_replace(
+            'psalm.xml' => str_replace(
                 ['<directory name="fixtures"/>', '</psalm>'],
                 ['<directory name="fixtures/strict" useStrictTypes="true"/><directory name="fixtures/Nested"/>', '<issueHandlers><InvalidScalarArgument errorLevel="suppress"/></issueHandlers></psalm>'],
                 self::config(),
@@ -343,7 +343,7 @@ final class SuiteCases
 
         yield 'a fixture that uses another file of the project' => new SuiteCase(
             [
-                'psalm.xml' => \str_replace(['<directory name="fixtures"/>', '<directory name="support"/>'], ['<directory name="."/>', ''], self::config()),
+                'psalm.xml' => str_replace(['<directory name="fixtures"/>', '<directory name="support"/>'], ['<directory name="."/>', ''], self::config()),
                 'Other.php' => "<?php\nfunction of_other(): int { return 1; }\n",
                 'fixtures/A.php' => self::USE . "assertType('int', of_other());\n",
             ],
@@ -396,7 +396,7 @@ final class SuiteCases
      */
     public static function slug(string $name): string
     {
-        return \trim((string) \preg_replace('/[^a-z0-9]+/', '-', \strtolower($name)), '-');
+        return trim((string) preg_replace('/[^a-z0-9]+/', '-', strtolower($name)), '-');
     }
 
     /**
@@ -404,10 +404,10 @@ final class SuiteCases
      */
     public static function config(string $project = '', string $attributes = '', string $sections = ''): string
     {
-        return \str_replace(
+        return str_replace(
             ['errorLevel="1"', '    </projectFiles>', '</psalm>'],
             ['errorLevel="1" ' . $attributes, $project . '</projectFiles>', $sections . '</psalm>'],
-            (string) \file_get_contents(__DIR__ . '/Suites/example/psalm.xml'),
+            (string) file_get_contents(__DIR__ . '/Suites/example/psalm.xml'),
         );
     }
 
@@ -418,7 +418,7 @@ final class SuiteCases
     {
         return [
             'unchecked: no_evidence',
-            ...\array_map(
+            ...array_map(
                 static fn(string $file): string => 'unchecked ' . $file . ': nothing_proved',
                 $only !== null ? [$only, 'support/functions.php'] : [...($fixture === '' ? [] : ['fixtures/' . $fixture]), 'fixtures/Answer.php', 'fixtures/Forbidden.php', 'fixtures/Nested/Scope.php', 'support/functions.php'],
             ),
@@ -427,12 +427,12 @@ final class SuiteCases
 
     private static function loop(string $type): string
     {
-        return self::USE . "/**\n * @psalm-pure\n * @param list<int> \$items\n */\nfunction last_item(array \$items): ?int\n{\n    \$last = null;\n\n    foreach (\$items as \$item) {\n        assertType('$type', \$last);\n        \$last = \$item;\n    }\n\n    return \$last;\n}\n";
+        return self::USE . "/**\n * @psalm-pure\n * @param list<int> \$items\n */\nfunction last_item(array \$items): ?int\n{\n    \$last = null;\n\n    foreach (\$items as \$item) {\n        assertType('{$type}', \$last);\n        \$last = \$item;\n    }\n\n    return \$last;\n}\n";
     }
 
     private static function traitOf(string $second): string
     {
         return self::USE . "trait T { public function f(): void { assertType('int', \$this->p); } }\n"
-            . "final class A { use T; public int \$p = 1; }\nfinal class B { use T; public $second \$p = 2; }\n(new A())->f();\n(new B())->f();\n";
+            . "final class A { use T; public int \$p = 1; }\nfinal class B { use T; public {$second} \$p = 2; }\n(new A())->f();\n(new B())->f();\n";
     }
 }

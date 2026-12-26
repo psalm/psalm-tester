@@ -74,12 +74,12 @@ final class BlessCommand extends Command
 
         foreach (self::CI_SERVICES as $variable) {
             // set is enough, also to nothing
-            if (\getenv($variable) !== false) {
+            if (getenv($variable) !== false) {
                 throw new Refusal(\sprintf('%s is set, and expectations come from a local, reviewed run.', $variable));
             }
         }
 
-        if (!$options['local'] && \getenv('CI') !== false) {
+        if (!$options['local'] && getenv('CI') !== false) {
             throw new Refusal('CI is set, and expectations come from a local, reviewed run. If this is one, pass --local.');
         }
 
@@ -130,9 +130,9 @@ final class BlessCommand extends Command
         $fixtures = [];
 
         foreach ($paths as $path) {
-            $real = \realpath(Path::makeAbsolute($path, $this->directory));
+            $real = realpath(Path::makeAbsolute($path, $this->directory));
 
-            if ($real === false || !\is_file($real) || \basename($real) === 'psalm.xml') {
+            if ($real === false || !is_file($real) || basename($real) === 'psalm.xml') {
                 throw new \InvalidArgumentException(\sprintf('%s is not a fixture: bless takes files.', $path));
             }
 
@@ -180,14 +180,14 @@ final class BlessCommand extends Command
                 $changes[$file->file] = [$before, Edit::apply($blessing->edits, $before)];
 
                 // the edits are about the bytes Psalm read
-                if (@\file_get_contents($file->file) !== $before) {
+                if (@file_get_contents($file->file) !== $before) {
                     $problems[] = $path . ' changed since Psalm read it';
                 }
             }
         }
 
         if ($problems !== []) {
-            throw new Refusal("bless wrote nothing:\n  " . \implode("\n  ", $problems));
+            throw new Refusal("bless wrote nothing:\n  " . implode("\n  ", $problems));
         }
 
         return $changes;
@@ -196,10 +196,10 @@ final class BlessCommand extends Command
     private static function diff(string $path, string $before, string $after): string
     {
         $diff = \sprintf("--- %s\n+++ %s\n", $path, $path);
-        $new = \explode("\n", $after);
+        $new = explode("\n", $after);
 
         // a placeholder is replaced within its line
-        foreach (\explode("\n", $before) as $i => $line) {
+        foreach (explode("\n", $before) as $i => $line) {
             if ($line !== ($new[$i] ?? null)) {
                 $diff .= \sprintf("@@ -%d +%d @@\n-%s\n+%s\n", $i + 1, $i + 1, $line, $new[$i] ?? '');
             }

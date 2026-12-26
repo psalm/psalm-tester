@@ -26,7 +26,7 @@ final readonly class Snapshot
         $contents = [];
 
         foreach ([...$suite->fixtures, ...$suite->support] as $file) {
-            $bytes = @\file_get_contents($file);
+            $bytes = @file_get_contents($file);
 
             if ($bytes === false) {
                 throw new \RuntimeException(\sprintf('Failed to read %s.', $file));

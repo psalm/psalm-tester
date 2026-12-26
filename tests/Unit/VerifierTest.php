@@ -35,20 +35,20 @@ final class VerifierTest extends TestCase
      * @param list<Issue> $raw
      * @param list<Issue> $final
      */
-    #[DataProvider('provideContradictions')]
+    #[DataProvider('provideEvidenceThatContradictsItselfProvesNothingCases')]
     public function testEvidenceThatContradictsItselfProvesNothing(int $exitCode, int $receiptExitCode, array $raw, array $final, string $why, ?string $policy = null): void
     {
         $result = self::verify(self::plan(), Evidence::of(self::receipt($receiptExitCode, $raw, policy: $policy), $final, $exitCode));
 
         self::assertSame(Verdict::Unchecked, $result->verdict);
         self::assertStringContainsString($why, $result->problems[0]->message);
-        self::assertSame([Verdict::Unchecked, Verdict::Unchecked], \array_column($result->files, 'verdict'));
+        self::assertSame([Verdict::Unchecked, Verdict::Unchecked], array_column($result->files, 'verdict'));
     }
 
     /**
      * @return iterable<string, array{0: int, 1: int, 2: list<Issue>, 3: list<Issue>, 4: string, 5?: string}>
      */
-    public static function provideContradictions(): iterable
+    public static function provideEvidenceThatContradictsItselfProvesNothingCases(): iterable
     {
         $error = self::issue('A');
         $info = self::issue('A', isError: false);
@@ -85,22 +85,22 @@ final class VerifierTest extends TestCase
     /**
      * R2: what Psalm says about a file left out is dropped, unless it analysed the file.
      */
-    #[DataProvider('provideTraces')]
+    #[DataProvider('provideASkippedFixtureThatLeavesATraceFailsTheRunCases')]
     public function testASkippedFixtureThatLeavesATraceFailsTheRun(Receipt $receipt, ?string $expected): void
     {
         $lines = [self::issue(Issue::UNCHECKED, self::B, 0), self::issue(Issue::MISMATCHED_COMMENT, self::B, message: 'Line 2 has no (other) error: A')];
         $evidence = Evidence::of($receipt, [...($receipt->issues === [] ? [] : [self::issue('X', self::B, isError: false)]), ...$lines], 255);
         $result = self::verify(self::plan(skipped: [self::B => ['reason' => 'no B', 'line' => 2]]), $evidence);
 
-        self::assertSame($expected === null ? [] : [$expected], \array_column($result->problems, 'kind'));
+        self::assertSame($expected === null ? [] : [$expected], array_column($result->problems, 'kind'));
         self::assertSame($expected === null ? Verdict::Pass : Verdict::Fail, $result->verdict);
-        self::assertSame([Verdict::Pass, Verdict::Skipped], \array_column($result->files, 'verdict'));
+        self::assertSame([Verdict::Pass, Verdict::Skipped], array_column($result->files, 'verdict'));
     }
 
     /**
      * @return iterable<string, array{Receipt, ?string}>
      */
-    public static function provideTraces(): iterable
+    public static function provideASkippedFixtureThatLeavesATraceFailsTheRunCases(): iterable
     {
         $call = ['line' => 2, 'expected' => '1', 'actual' => '1', 'mismatch' => null, 'suggested_type' => '1'];
 
@@ -118,7 +118,7 @@ final class VerifierTest extends TestCase
         $evidence = Evidence::of(self::receipt(255, [], [self::A]), [self::issue(Issue::UNCHECKED, self::B, 0), self::issue(Issue::UNCHECKED, self::A, 40)], 255);
         $result = self::verify(self::plan(skipped: [self::B => ['reason' => 'no B', 'line' => 2]]), $evidence);
 
-        self::assertSame([Verdict::Unchecked, Verdict::Skipped], \array_column($result->files, 'verdict'));
+        self::assertSame([Verdict::Unchecked, Verdict::Skipped], array_column($result->files, 'verdict'));
     }
 
     /**
@@ -128,7 +128,7 @@ final class VerifierTest extends TestCase
     {
         $result = self::verify(self::plan(), Evidence::of(self::receipt(0, [], [self::A]), [], 0));
 
-        self::assertSame([Verdict::Pass, Verdict::Unchecked], \array_column($result->files, 'verdict'));
+        self::assertSame([Verdict::Pass, Verdict::Unchecked], array_column($result->files, 'verdict'));
     }
 
     #[TestWith(['', 'Psalm reported InvalidArgument as info on line 2, and a marker takes errors only'])]
@@ -149,19 +149,19 @@ final class VerifierTest extends TestCase
      * @param list<Issue> $raw
      * @param list<Issue> $final
      */
-    #[DataProvider('provideControls')]
+    #[DataProvider('provideThePositiveControlCases')]
     public function testThePositiveControl(array $raw, array $final, int $exitCode, ?string $control, bool $expected): void
     {
         $receipt = new Receipt('7.54.0', $exitCode, [], [self::A, self::B], [], $raw, null);
         $result = self::verify(self::plan(scope: $control === null ? null : [self::A], control: $control), Evidence::of($receipt, $final, $exitCode));
 
-        self::assertSame($expected, !\in_array('no_control', \array_column($result->problems, 'kind'), true));
+        self::assertSame($expected, !\in_array('no_control', array_column($result->problems, 'kind'), true));
     }
 
     /**
      * @return iterable<string, array{list<Issue>, list<Issue>, int, ?string, bool}>
      */
-    public static function provideControls(): iterable
+    public static function provideThePositiveControlCases(): iterable
     {
         yield 'nothing' => [[], [], 0, null, false];
         yield 'an error a marker took' => [[self::issue('X')], [self::issue('X', isError: false)], 0, null, true];
@@ -199,11 +199,11 @@ final class VerifierTest extends TestCase
         $plan = self::plan(skipped: $skipped, scope: $skipped === [] ? [self::A] : [self::A, self::B], fixtures: [self::A, self::B, '/s/fixtures/C.php']);
         $result = self::verify($plan, Evidence::of(self::receipt(255, analyzed: $plan->fixtures), [self::issue(Issue::UNCHECKED, self::B, 0)], 255));
 
-        self::assertSame(['unchecked_outside'], \array_column($result->problems, 'kind'));
+        self::assertSame(['unchecked_outside'], array_column($result->problems, 'kind'));
     }
 
     /** R6 */
-    #[DataProvider('providePlugins')]
+    #[DataProvider('provideThePluginUnderTestHasToComeFromTheProjectCases')]
     public function testThePluginUnderTestHasToComeFromTheProject(PluginUnderTest $plugin, string $file, ?string $why): void
     {
         $result = Verifier::verify(self::plan(), Evidence::of(self::receipt(0, pluginFile: $file), [], 0), 'native', plugin: $plugin);
@@ -215,7 +215,7 @@ final class VerifierTest extends TestCase
     /**
      * @return iterable<string, array{PluginUnderTest, string, ?string}>
      */
-    public static function providePlugins(): iterable
+    public static function provideThePluginUnderTestHasToComeFromTheProjectCases(): iterable
     {
         $plugin = static fn(string $class, ?string $file): PluginUnderTest => new PluginUnderTest($class, $file, '/p', ['/p/vendor', '/other/vendor']);
         $own = '/p/src/Plugin.php';
@@ -255,9 +255,9 @@ final class VerifierTest extends TestCase
             $selection,
             new Snapshot([], ''),
             $heads,
-            \array_values(\array_diff($selection->fixtures, \array_keys($skipped))),
+            array_values(array_diff($selection->fixtures, array_keys($skipped))),
             $skipped,
-            \array_fill_keys(\array_diff($suite->fixtures, $selection->fixtures), true),
+            array_fill_keys(array_diff($suite->fixtures, $selection->fixtures), true),
             $control,
         );
     }

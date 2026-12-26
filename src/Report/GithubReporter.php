@@ -20,7 +20,7 @@ final readonly class GithubReporter implements Reporter
     {
         $text = $this->text->render($result);
         // the text shows source code and what Psalm printed, which must not be read as commands
-        $token = \hash('xxh128', $text);
+        $token = hash('xxh128', $text);
         $out = '::stop-commands::' . $token . "\n" . $text . '::' . $token . "::\n";
 
         foreach ($result->suites as $suite) {
@@ -46,12 +46,12 @@ final readonly class GithubReporter implements Reporter
 
         foreach ($properties as $name => $value) {
             if ($value !== null) {
-                $written[] = $name . '=' . \str_replace(['%', "\r", "\n", ':', ','], ['%25', '%0D', '%0A', '%3A', '%2C'], (string) $value);
+                $written[] = $name . '=' . str_replace(['%', "\r", "\n", ':', ','], ['%25', '%0D', '%0A', '%3A', '%2C'], (string) $value);
             }
         }
 
-        $message = \str_replace(['%', "\r", "\n"], ['%25', '%0D', '%0A'], Files::relative($finding->message, $root));
+        $message = str_replace(['%', "\r", "\n"], ['%25', '%0D', '%0A'], Files::relative($finding->message, $root));
 
-        return '::error ' . \implode(',', $written) . '::' . $message . "\n";
+        return '::error ' . implode(',', $written) . '::' . $message . "\n";
     }
 }

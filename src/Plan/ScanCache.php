@@ -41,13 +41,13 @@ final class ScanCache
     private const COLD = '/suite.cold';
 
     /** A suite that is gone, or that nobody runs */
-    private const FORGOTTEN_SECONDS = 30 * 24 * 3600;
+    private const FORGOTTEN_SECONDS = 30 * 24 * 3_600;
 
     /** @var array<string, true> why there is no cache */
     private array $notes = [];
 
     /** @var array{FileTree, string}|string|null the files of the project and the hash of the world, or why there is none */
-    private array|string|null $world = null;
+    private null|array|string $world = null;
 
     /** @var array<string, RunPlan> the directories of this run and what they are for */
     private array $used = [];
@@ -68,7 +68,7 @@ final class ScanCache
     {
         $home = Machine::variable('HOME');
 
-        return (Machine::variable('XDG_CACHE_HOME') ?? ($home === null ? \sys_get_temp_dir() : $home . '/.cache')) . '/psalm-tester';
+        return (Machine::variable('XDG_CACHE_HOME') ?? ($home === null ? sys_get_temp_dir() : $home . '/.cache')) . '/psalm-tester';
     }
 
     /**
@@ -81,7 +81,7 @@ final class ScanCache
             return null;
         }
 
-        $seconds = @\file_get_contents($this->suite($plan) . self::COLD);
+        $seconds = @file_get_contents($this->suite($plan) . self::COLD);
 
         if ($seconds !== false && (float) $seconds < self::WORTH_SECONDS) {
             return null;
@@ -95,24 +95,24 @@ final class ScanCache
             return null;
         }
 
-        if (!\is_dir($directory)) {
-            if ($seconds === false || !\is_file($directory . self::SEEN)) {
-                @\mkdir(\dirname($directory), 0777, true);
-                @\touch($directory . self::SEEN);
+        if (!is_dir($directory)) {
+            if ($seconds === false || !is_file($directory . self::SEEN)) {
+                @mkdir(\dirname($directory), 0o777, true);
+                @touch($directory . self::SEEN);
 
                 return null;
             }
 
-            if (!@\mkdir($directory) && !\is_dir($directory)) {
+            if (!@mkdir($directory) && !is_dir($directory)) {
                 return null;
             }
 
-            @\unlink($directory . self::SEEN);
+            @unlink($directory . self::SEEN);
         }
 
         // the time of the last use
-        @\touch($directory);
-        @\touch(\dirname($directory));
+        @touch($directory);
+        @touch(\dirname($directory));
         $this->used[$directory] = $plan;
 
         return $directory;
@@ -125,8 +125,8 @@ final class ScanCache
     {
         if ($plan->cacheDirectory === null && !$plan->isScoped()) {
             $file = $this->suite($plan) . self::COLD;
-            @\mkdir(\dirname($file), 0777, true);
-            @\file_put_contents($file, \sprintf('%.1F', $seconds));
+            @mkdir(\dirname($file), 0o777, true);
+            @file_put_contents($file, \sprintf('%.1F', $seconds));
         }
     }
 
@@ -152,20 +152,20 @@ final class ScanCache
 
             $suite = \dirname($directory);
 
-            foreach (\array_slice(self::ages(\glob($suite . '/*', \GLOB_ONLYDIR)), self::KEPT) as $old => $age) {
+            foreach (\array_slice(self::ages(glob($suite . '/*', GLOB_ONLYDIR)), self::KEPT) as $old => $age) {
                 if ($age > self::IDLE_SECONDS) {
                     Files::remove($old);
                 }
             }
 
-            foreach (self::ages(\glob($suite . '/*' . self::SEEN)) as $mark => $age) {
+            foreach (self::ages(glob($suite . '/*' . self::SEEN)) as $mark => $age) {
                 if ($age > self::FORGOTTEN_SECONDS) {
-                    @\unlink($mark);
+                    @unlink($mark);
                 }
             }
         }
 
-        foreach ($this->used === [] ? [] : self::ages(\glob($this->base . '/*', \GLOB_ONLYDIR)) as $suite => $age) {
+        foreach ($this->used === [] ? [] : self::ages(glob($this->base . '/*', GLOB_ONLYDIR)) as $suite => $age) {
             if ($age > self::FORGOTTEN_SECONDS) {
                 Files::remove($suite);
             }
@@ -173,7 +173,7 @@ final class ScanCache
 
         $this->used = [];
 
-        return \array_keys($this->notes);
+        return array_keys($this->notes);
     }
 
     /**
@@ -181,7 +181,7 @@ final class ScanCache
      */
     private function suite(RunPlan $plan): string
     {
-        return $this->base . '/' . \hash('xxh128', $plan->suite->directory);
+        return $this->base . '/' . hash('xxh128', $plan->suite->directory);
     }
 
     /**
@@ -193,10 +193,10 @@ final class ScanCache
         $ages = [];
 
         foreach ($paths === false ? [] : $paths as $path) {
-            $ages[$path] = \time() - (int) @\filemtime($path);
+            $ages[$path] = time() - (int) @filemtime($path);
         }
 
-        \asort($ages);
+        asort($ages);
 
         return $ages;
     }
@@ -221,7 +221,7 @@ final class ScanCache
         $named = new FileTree();
 
         foreach ([...$config->code, ...$config->stubs] as $path) {
-            $absolute = \realpath(Path::makeAbsolute($path, $config->base($this->project->root)));
+            $absolute = realpath(Path::makeAbsolute($path, $config->base($this->project->root)));
 
             if ($absolute === false) {
                 throw new \UnexpectedValueException(\sprintf('%s names %s, which is not there', $config->path, $path));
@@ -234,12 +234,12 @@ final class ScanCache
             $named->add($absolute);
 
             // it can include any other file
-            if (\in_array($path, $config->code, true) && \array_filter($this->vendors(), static fn(string $vendor): bool => \str_starts_with($absolute, $vendor . '/')) === []) {
+            if (\in_array($path, $config->code, true) && array_filter($this->vendors(), static fn(string $vendor): bool => str_starts_with($absolute, $vendor . '/')) === []) {
                 throw new \UnexpectedValueException(\sprintf('%s has Psalm run %s, which is not a file of the project', $config->path, $path));
             }
         }
 
-        return \hash('xxh128', \implode("\0", [$world, $config->contents, $named->hash()]));
+        return hash('xxh128', implode("\0", [$world, $config->contents, $named->hash()]));
     }
 
     /**
@@ -250,10 +250,10 @@ final class ScanCache
     {
         $files = new FileTree([
             ...$this->vendors(),
-            ...\array_filter(\array_map('realpath', [$this->base, ...$this->written])),
+            ...array_filter(array_map('realpath', [$this->base, ...$this->written])),
         ]);
         $files->add($this->project->root);
-        \array_map($files->add(...), $this->project->outsideSources());
+        array_map($files->add(...), $this->project->outsideSources());
         $packages = [];
 
         foreach ($this->vendors() as $vendor) {
@@ -261,17 +261,17 @@ final class ScanCache
 
             foreach ($installation->packages as $name => $package) {
                 // a metapackage has none
-                $path = isset($package['install_path']) ? \realpath($package['install_path']) : false;
+                $path = isset($package['install_path']) ? realpath($package['install_path']) : false;
 
                 // The reference of the root package is another one after each commit, and its files are looked at. So are
                 // those of a package that Composer linked from elsewhere, which changes without a trace here.
-                if ($path !== false && \str_starts_with($vendor, $path . '/')) {
+                if ($path !== false && str_starts_with($vendor, $path . '/')) {
                     continue;
                 }
 
                 $packages[$vendor . ' ' . $name] = $package;
 
-                if ($path !== false && \array_filter([...$this->vendors(), $this->project->root], static fn(string $known): bool => \str_starts_with($path, $known . '/')) === []) {
+                if ($path !== false && array_filter([...$this->vendors(), $this->project->root], static fn(string $known): bool => str_starts_with($path, $known . '/')) === []) {
                     $linked = new FileTree([$path . '/vendor']);
                     $linked->add($path);
                     $packages[$vendor . ' ' . $name . ' files'] = $linked->hash();
@@ -279,7 +279,7 @@ final class ScanCache
             }
         }
 
-        return [$files, \hash('xxh128', \serialize([$this->psalm->version, \PHP_VERSION, Machine::variable('COMPOSER'), $packages, $files->hash()]))];
+        return [$files, hash('xxh128', serialize([$this->psalm->version, PHP_VERSION, Machine::variable('COMPOSER'), $packages, $files->hash()]))];
     }
 
     /**
@@ -287,6 +287,6 @@ final class ScanCache
      */
     private function vendors(): array
     {
-        return \array_values(\array_unique(\array_map(static fn(string $file): string => (string) \realpath(\dirname($file)), $this->autoloadFiles)));
+        return array_values(array_unique(array_map(static fn(string $file): string => (string) realpath(\dirname($file)), $this->autoloadFiles)));
     }
 }

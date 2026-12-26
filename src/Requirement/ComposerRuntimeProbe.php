@@ -28,20 +28,20 @@ final readonly class ComposerRuntimeProbe implements RequirementProbe
     #[\Override]
     public function answer(array $requirements): array
     {
-        $questions = \array_map(static fn(Requirement $requirement): array => [$requirement->kind, $requirement->name, $requirement->constraint], $requirements);
+        $questions = array_map(static fn(Requirement $requirement): array => [$requirement->kind, $requirement->name, $requirement->constraint], $requirements);
 
         if ($this->autoloadFiles === []) {
             throw new \RuntimeException('`requires` directives could not be answered without a Composer autoloader.');
         }
 
-        $nonce = \bin2hex(\random_bytes(16));
+        $nonce = bin2hex(random_bytes(16));
         $process = new ChildProcess($this->cancellation);
 
         try {
             [$exitCode, $output, $error] = $process->run(
-                [\PHP_BINARY, '-d', 'display_errors=stderr', __DIR__ . '/probe.php', $nonce],
+                [PHP_BINARY, '-d', 'display_errors=stderr', __DIR__ . '/probe.php', $nonce],
                 $this->cwd,
-                input: \json_encode([$this->autoloadFiles, \array_values($questions)], \JSON_THROW_ON_ERROR),
+                input: json_encode([$this->autoloadFiles, array_values($questions)], JSON_THROW_ON_ERROR),
             );
         } catch (ProcessException $e) {
             throw new \RuntimeException('`requires` directives could not be answered: ' . $e->getMessage(), previous: $e);
@@ -52,16 +52,16 @@ final readonly class ComposerRuntimeProbe implements RequirementProbe
         $answers = self::decode($output, $nonce);
 
         if ($exitCode !== 0 || $answers === null || \count($answers) !== \count($questions)) {
-            throw new \RuntimeException(\trim(\sprintf(
+            throw new \RuntimeException(trim(\sprintf(
                 "`requires` directives could not be answered with %s (exit code %d).\n%s\n%s",
-                \implode(' and ', $this->autoloadFiles),
+                implode(' and ', $this->autoloadFiles),
                 $exitCode,
-                \trim($error),
-                \trim($output),
+                trim($error),
+                trim($output),
             )));
         }
 
-        return \array_combine(\array_keys($requirements), $answers);
+        return array_combine(array_keys($requirements), $answers);
     }
 
     /**
@@ -71,14 +71,14 @@ final readonly class ComposerRuntimeProbe implements RequirementProbe
      */
     private static function decode(string $output, string $nonce): ?array
     {
-        if (\preg_match('/' . $nonce . '(.*)' . $nonce . '$/s', \rtrim($output, "\n"), $match) !== 1) {
+        if (preg_match('/' . $nonce . '(.*)' . $nonce . '$/s', rtrim($output, "\n"), $match) !== 1) {
             return null;
         }
 
         /** @var mixed $answers */
-        $answers = \json_decode($match[1], true);
+        $answers = json_decode($match[1], true);
 
-        if (!\is_array($answers) || !\array_is_list($answers)) {
+        if (!\is_array($answers) || !array_is_list($answers)) {
             return null;
         }
 

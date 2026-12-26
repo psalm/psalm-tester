@@ -14,7 +14,7 @@ final class Files
      */
     public static function remove(string $directory): void
     {
-        if (!\is_dir($directory)) {
+        if (!is_dir($directory)) {
             return;
         }
 
@@ -26,17 +26,17 @@ final class Files
             );
 
             foreach ($entries as $entry) {
-                $entry->isDir() && !$entry->isLink() ? @\rmdir($entry->getPathname()) : @\unlink($entry->getPathname());
+                $entry->isDir() && !$entry->isLink() ? @rmdir($entry->getPathname()) : @unlink($entry->getPathname());
             }
         } catch (\UnexpectedValueException) {
             // another process removes it too
         }
 
-        @\rmdir($directory);
+        @rmdir($directory);
     }
 
     public static function relative(string $path, string $root): string
     {
-        return \str_starts_with($path, $root . '/') ? \substr($path, \strlen($root) + 1) : $path;
+        return str_starts_with($path, $root . '/') ? substr($path, \strlen($root) + 1) : $path;
     }
 }

@@ -14,9 +14,8 @@ final class InitCiTest extends TestCase
 {
     use RunsCommands;
     use RunsSuites;
-
     private const WORKFLOW = '/.github/workflows/psalm-tester.yml';
-    private const RUNNING = \PHP_MAJOR_VERSION . '.' . \PHP_MINOR_VERSION;
+    private const RUNNING = PHP_MAJOR_VERSION . '.' . PHP_MINOR_VERSION;
 
     #[TestWith(['{"require": {"php": "^8.2"}}', '8.2'])]
     #[TestWith(['{"require": {"php": ">=8.3"}}', '8.3'])]
@@ -36,8 +35,8 @@ final class InitCiTest extends TestCase
         self::assertSame([0, ''], [$exitCode, $error]);
         self::assertStringStartsWith("Wrote .github/workflows/psalm-tester.yml\n", $output);
         $steps = self::steps($root);
-        self::assertSame(['actions/checkout', 'shivammathur/setup-php', 'composer install --no-interaction --no-progress --prefer-dist', 'vendor/bin/psalm-tester run'], \array_map(
-            static fn(array $step): string => \explode('@', (string) ($step['uses'] ?? $step['run'] ?? ''))[0],
+        self::assertSame(['actions/checkout', 'shivammathur/setup-php', 'composer install --no-interaction --no-progress --prefer-dist', 'vendor/bin/psalm-tester run'], array_map(
+            static fn(array $step): string => explode('@', (string) ($step['uses'] ?? $step['run'] ?? ''))[0],
             $steps,
         ));
         self::assertSame(['php-version' => $php, 'coverage' => 'none'], $steps[1]['with'] ?? null);
@@ -50,7 +49,7 @@ final class InitCiTest extends TestCase
     {
         $root = $this->directory();
         self::write($root, [
-            'composer.json' => '{"autoload": {"psr-4": {"A\\\\": ["src/", "gone"]}, "files": ["it\'s.php"]}, "autoload-dev": {"psr-4": {"T\\\\": "tests"}}}',
+            'composer.json' => '{"autoload": {"psr-4": {"A\\\": ["src/", "gone"]}, "files": ["it\'s.php"]}, "autoload-dev": {"psr-4": {"T\\\": "tests"}}}',
             'src/A.php' => '',
             "it's.php" => '',
             'stubs/a.phpstub' => '',
@@ -59,14 +58,14 @@ final class InitCiTest extends TestCase
 
         self::assertSame(0, $this->command(['init-ci'], $root)[0]);
 
-        $workflow = (string) \file_get_contents($root . self::WORKFLOW);
-        self::write($root, [self::WORKFLOW => (string) \preg_replace_callback(
+        $workflow = (string) file_get_contents($root . self::WORKFLOW);
+        self::write($root, [self::WORKFLOW => (string) preg_replace_callback(
             '~^      # - uses: actions/cache.*?\n\n~ms',
-            static fn(array $match): string => \str_replace('      # ', '      ', $match[0]),
+            static fn(array $match): string => str_replace('      # ', '      ', $match[0]),
             $workflow,
         )]);
         $cache = self::steps($root)[3]['with'] ?? [];
-        $start = 'psalm-tester-${{ runner.os }}-' . (\version_compare(self::RUNNING, '8.2', '<') ? '8.2' : self::RUNNING) . "-\${{ hashFiles('composer.lock') }}-";
+        $start = 'psalm-tester-${{ runner.os }}-' . (version_compare(self::RUNNING, '8.2', '<') ? '8.2' : self::RUNNING) . "-\${{ hashFiles('composer.lock') }}-";
         $sources = "\${{ hashFiles('composer.json', 'src/**', 'it''s.php', 'stubs/**') }}-";
         self::assertSame([
             'path' => '~/.cache/psalm-tester',
@@ -83,7 +82,7 @@ final class InitCiTest extends TestCase
         [$exitCode, $output, $error] = $this->command(['init-ci'], $root);
 
         self::assertStringContainsString('.github/workflows/psalm-tester.yml exists', $error);
-        self::assertSame([1, '', 'mine'], [$exitCode, $output, \file_get_contents($root . self::WORKFLOW)]);
+        self::assertSame([1, '', 'mine'], [$exitCode, $output, file_get_contents($root . self::WORKFLOW)]);
 
         self::assertSame(0, $this->command(['init-ci', '--force'], $root)[0]);
         self::assertCount(4, self::steps($root));
