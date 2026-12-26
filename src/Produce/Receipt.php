@@ -15,22 +15,20 @@ final readonly class Receipt
 {
     /**
      * @param int $exitCode the status Psalm ends with
-     * @param list<string> $plugins the plugin classes of the run
+     * @param array<string, string> $pluginFiles the real path of the file that PHP loaded each plugin class from
      * @param list<string> $analyzed the files analysed to their end
      * @param array<string, array<int, non-empty-list<Call>>> $calls by file and byte offset, what each analysis of an assertType() call saw
      * @param list<Issue> $issues
      * @param ?string $failedPolicy why the run fails without an issue
-     * @param ?array<string, string> $pluginFiles the real path of the file of each plugin class, null when this Psalm does not say (vimeo/psalm#18603)
      */
     public function __construct(
         public string $psalm,
         public int $exitCode,
-        public array $plugins,
+        public array $pluginFiles,
         public array $analyzed,
         public array $calls,
         public array $issues,
         public ?string $failedPolicy,
-        public ?array $pluginFiles = null,
     ) {}
 
     /**
@@ -51,13 +49,13 @@ final readonly class Receipt
             throw self::unreadable('its version is ' . (string) \json_encode($data['version'] ?? null) . ', not 1');
         }
 
-        foreach (['psalm', 'exit_code', 'plugins', 'analyzed', 'calls', 'issues', 'failed_policy'] as $key) {
+        foreach (['psalm', 'exit_code', 'plugin_files', 'analyzed', 'calls', 'issues', 'failed_policy'] as $key) {
             if (!\array_key_exists($key, $data)) {
                 throw self::unreadable('it has no ' . $key);
             }
         }
 
-        /** @var array{psalm: mixed, exit_code: mixed, plugins: mixed, analyzed: mixed, calls: mixed, issues: mixed, failed_policy: mixed, plugin_files?: mixed} $data */
+        /** @var array{psalm: mixed, exit_code: mixed, plugin_files: mixed, analyzed: mixed, calls: mixed, issues: mixed, failed_policy: mixed} $data */
         ['psalm' => $psalm, 'exit_code' => $exitCode, 'issues' => $issues, 'failed_policy' => $failedPolicy] = $data;
 
         if (!\is_string($psalm)) {
@@ -82,7 +80,7 @@ final readonly class Receipt
             throw self::unreadable($e->getMessage());
         }
 
-        return new self($psalm, $exitCode, self::strings('plugins', $data['plugins']), self::strings('analyzed', $data['analyzed']), self::calls($data['calls']), $issues, $failedPolicy, \array_key_exists('plugin_files', $data) ? self::pluginFiles($data['plugin_files']) : null);
+        return new self($psalm, $exitCode, self::pluginFiles($data['plugin_files']), self::strings('analyzed', $data['analyzed']), self::calls($data['calls']), $issues, $failedPolicy);
     }
 
     /**

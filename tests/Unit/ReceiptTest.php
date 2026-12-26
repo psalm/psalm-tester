@@ -17,7 +17,7 @@ final class ReceiptTest extends TestCase
         'version' => 1,
         'psalm' => '7.54.0',
         'exit_code' => 0,
-        'plugins' => ['P'],
+        'plugin_files' => ['P' => '/P.php'],
         'analyzed' => ['/a.php'],
         'calls' => ['/a.php' => [12 => [self::CALL]]],
         'issues' => [self::ISSUE],
@@ -29,14 +29,8 @@ final class ReceiptTest extends TestCase
         $receipt = Receipt::fromJson((string) \json_encode(self::RECEIPT + ['new' => 1]));
 
         self::assertSame(['/a.php' => [12 => [self::CALL]]], $receipt->calls);
+        self::assertSame(['P' => '/P.php'], $receipt->pluginFiles);
         self::assertEquals([new Issue(true, 'A', 'b', '/a.php', 2, 1, 6, 9)], $receipt->issues);
-    }
-
-    public function testTheFilesOfPluginsAreOptional(): void
-    {
-        self::assertNull(Receipt::fromJson((string) \json_encode(self::RECEIPT))->pluginFiles);
-        self::assertSame([], Receipt::fromJson((string) \json_encode(self::RECEIPT + ['plugin_files' => new \stdClass()]))->pluginFiles);
-        self::assertSame(['A\P' => '/P.php'], Receipt::fromJson((string) \json_encode(self::RECEIPT + ['plugin_files' => ['A\P' => '/P.php']]))->pluginFiles);
     }
 
     #[DataProvider('provideDamagedReceipts')]
@@ -66,7 +60,8 @@ final class ReceiptTest extends TestCase
             'another version' => ['version', 2, 'its version is 2'],
             'a version as text' => ['version', '1', 'its version is "1"'],
             'an unknown exit code' => ['exit_code', 1, 'exit_code'],
-            'a plugin that is no name' => ['plugins', [1], 'plugins'],
+            'a plugin without a name' => ['plugin_files', ['/P.php'], 'plugin_files'],
+            'a plugin without a file' => ['plugin_files', ['P' => null], 'plugin_files'],
             'analyzed as a map' => ['analyzed', ['/a.php' => true], 'analyzed'],
             'calls by name' => ['calls', ['/a.php' => ['x' => [self::CALL]]], 'by byte offset'],
             'a call seen by no analysis' => ['calls', ['/a.php' => [12 => []]], 'by byte offset'],
@@ -74,8 +69,6 @@ final class ReceiptTest extends TestCase
             'a call that matches without a type' => ['calls', ['/a.php' => [12 => [['actual' => null] + self::CALL]]], 'at offset 12 is malformed'],
             'an issue of another severity' => ['issues', [['severity' => 'warning'] + self::ISSUE], 'an issue lacks a field'],
             'an issue without a line' => ['issues', [\array_diff_key(self::ISSUE, ['line_from' => 0])], 'an issue lacks a field'],
-            'files of plugins as a list' => ['plugin_files', ['/a.php'], 'plugin_files'],
-            'a file of a plugin that is no path' => ['plugin_files', ['P' => null], 'plugin_files'],
             'a policy that is no text' => ['failed_policy', true, 'failed_policy'],
         ] as $name => [$key, $value, $why]) {
             yield $name => [(string) \json_encode([$key => $value] + self::RECEIPT), $why];

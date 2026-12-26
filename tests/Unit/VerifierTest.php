@@ -204,25 +204,30 @@ final class VerifierTest extends TestCase
 
     /** R6 */
     #[DataProvider('providePlugins')]
-    public function testThePluginUnderTestHasToComeFromTheProject(PluginUnderTest $plugin, ?string $why): void
+    public function testThePluginUnderTestHasToComeFromTheProject(PluginUnderTest $plugin, string $file, ?string $why): void
     {
-        $result = Verifier::verify(self::plan(), self::passed(), 'native', plugin: $plugin);
+        $result = Verifier::verify(self::plan(), Evidence::of(self::receipt(0, pluginFile: $file), [], 0), 'native', plugin: $plugin);
 
         self::assertSame($why === null ? Verdict::Pass : Verdict::Unchecked, $result->verdict);
         self::assertStringContainsString((string) $why, $result->problems[0]->message ?? '');
     }
 
     /**
-     * @return iterable<string, array{PluginUnderTest, ?string}>
+     * @return iterable<string, array{PluginUnderTest, string, ?string}>
      */
     public static function providePlugins(): iterable
     {
-        yield 'loaded, in another case' => [new PluginUnderTest('acme\plugin', '/p/src/Plugin.php', true), null];
-        yield 'not loaded' => [new PluginUnderTest('Acme\Other', '/p/src/Other.php', true), 'was not loaded'];
-        yield 'loaded from vendor/' => [new PluginUnderTest('Acme\Plugin', '/p/vendor/acme/Plugin.php', false), 'was loaded from /p/vendor/acme/Plugin.php'];
-        yield 'without a name' => [new PluginUnderTest('', null, false), 'no extra.psalm.pluginClass'];
-        yield 'nobody knows from where' => [new PluginUnderTest('Acme\Plugin', null, false, 'with autoload.php'), 'could not be found out with autoload.php'];
-        yield 'not in the autoloader' => [new PluginUnderTest('Acme\Plugin', null, false), 'does not find'];
+        $plugin = static fn(string $class, ?string $file): PluginUnderTest => new PluginUnderTest($class, $file, '/p', ['/p/vendor', '/other/vendor']);
+        $own = '/p/src/Plugin.php';
+
+        yield 'the working copy, in another case' => [$plugin('acme\plugin', $own), $own, null];
+        yield 'a file composer.json does not map' => [$plugin('Acme\Plugin', null), '/p/lib/any.php', null];
+        yield 'not loaded' => [$plugin('Acme\Other', $own), $own, 'was not loaded'];
+        yield 'a package' => [$plugin('Acme\Plugin', null), '/p/vendor/acme/Plugin.php', 'was loaded from /p/vendor/acme/Plugin.php, which is not the code of this project'];
+        yield 'composer.json maps into a package' => [$plugin('Acme\Plugin', '/p/vendor/acme/Plugin.php'), '/p/vendor/acme/Plugin.php', 'not the code of this project'];
+        yield 'another copy in the project' => [$plugin('Acme\Plugin', $own), '/p/copy/Plugin.php', 'was loaded from /p/copy/Plugin.php'];
+        yield 'elsewhere' => [$plugin('Acme\Plugin', null), '/elsewhere/Plugin.php', 'was loaded from /elsewhere/Plugin.php'];
+        yield 'without a name' => [$plugin('', null), $own, 'no extra.psalm.pluginClass'];
     }
 
     private static function verify(RunPlan $plan, Evidence $evidence): SuiteResult
@@ -261,12 +266,12 @@ final class VerifierTest extends TestCase
      * @param list<string> $analyzed
      * @param array<string, array<int, non-empty-list<array{line: int, expected: ?string, actual: ?string, mismatch: ?string, suggested_type: ?string}>>> $calls
      */
-    private static function receipt(int $exitCode, array $issues = [], array $analyzed = [self::A, self::B], array $calls = [], ?string $policy = null): Receipt
+    private static function receipt(int $exitCode, array $issues = [], array $analyzed = [self::A, self::B], array $calls = [], ?string $policy = null, string $pluginFile = '/p/src/Plugin.php'): Receipt
     {
         // an expectation that is met
         $calls += [self::A => [900 => [['line' => 30, 'expected' => '1', 'actual' => '1', 'mismatch' => null, 'suggested_type' => '1']]]];
 
-        return new Receipt('7.54.0', $exitCode, ['Acme\Plugin'], $analyzed, $calls, $issues, $policy);
+        return new Receipt('7.54.0', $exitCode, ['Acme\Plugin' => $pluginFile], $analyzed, $calls, $issues, $policy);
     }
 
     private static function issue(string $type, string $file = self::A, int $from = 9, bool $isError = true, string $message = 'message'): Issue

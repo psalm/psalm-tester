@@ -29,7 +29,7 @@ final class RecordedRunTest extends TestCase
         $tester = new Tester(
             self::ROOT,
             new FixedProbe(['package acme/not-installed ^1.0' => 'it is not installed', 'package vimeo/psalm ' => null]),
-            new RecordedProducer(__DIR__ . '/../recorded/' . SuiteCases::slug((string) $this->dataName())),
+            new RecordedProducer(__DIR__ . '/../recorded/' . SuiteCases::slug((string) $this->dataName()), (string) \realpath(self::ROOT)),
         );
         $result = $tester->run(new RunRequest(
             $tester->select($case->paths === [] ? [$suite] : \array_map(static fn(string $path): string => $suite . '/' . $path, $case->paths), $case->wholeSuite),

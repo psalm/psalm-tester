@@ -9,16 +9,17 @@ use Psalm\Tester\Plan\ConfigCopy;
 
 /**
  * Evidence as two files, receipt.json and report.json. With PSALM_TESTER_RECORD=DIR in the environment each run leaves
- * its own in DIR/<suite>, with the paths of the suite replaced, for RecordedProducer.
+ * its own in DIR/<suite>, with the paths of the suite and the project replaced, for RecordedProducer.
  */
 final class EvidenceFiles
 {
     private const SUITE = '%SUITE%';
+    private const ROOT = '%ROOT%';
 
     /**
      * @throws \UnexpectedValueException
      */
-    public static function read(string $directory, string $suite): Evidence
+    public static function read(string $directory, string $suite, string $root): Evidence
     {
         $files = [];
 
@@ -29,7 +30,7 @@ final class EvidenceFiles
                 throw new \UnexpectedValueException(\sprintf('There is no %s in %s.', $name, $directory));
             }
 
-            $files[] = \str_replace(self::SUITE, self::encode($suite), $json);
+            $files[] = \str_replace([self::SUITE, self::ROOT], [self::encode($suite), self::encode($root)], $json);
         }
 
         $receipt = Receipt::fromJson($files[0]);
@@ -37,7 +38,7 @@ final class EvidenceFiles
         return Evidence::of($receipt, Issue::listFromJson($files[1]), $receipt->exitCode);
     }
 
-    public static function record(string $suite, string $receipt, string $report, ?ConfigCopy $config = null): void
+    public static function record(string $suite, string $root, string $receipt, string $report, ?ConfigCopy $config = null): void
     {
         $target = Machine::variable('PSALM_TESTER_RECORD');
 
@@ -50,7 +51,7 @@ final class EvidenceFiles
 
         foreach (['receipt.json' => $receipt, 'report.json' => $report] as $name => $json) {
             $json = $config === null ? $json : \str_replace(self::encode($config->path), self::encode($config->source), $json);
-            \file_put_contents($directory . '/' . $name, \str_replace([self::encode($suite), $suite], self::SUITE, $json));
+            \file_put_contents($directory . '/' . $name, \str_replace([self::encode($suite), $suite, self::encode($root), $root], [self::SUITE, self::SUITE, self::ROOT, self::ROOT], $json));
         }
     }
 

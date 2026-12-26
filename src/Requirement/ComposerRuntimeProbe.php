@@ -30,32 +30,8 @@ final readonly class ComposerRuntimeProbe implements RequirementProbe
     {
         $questions = \array_map(static fn(Requirement $requirement): array => [$requirement->kind, $requirement->name, $requirement->constraint], $requirements);
 
-        try {
-            return \array_combine(\array_keys($requirements), $this->ask(\array_values($questions)));
-        } catch (\UnexpectedValueException $e) {
-            throw new \RuntimeException('`requires` directives could not be answered ' . $e->getMessage(), previous: $e);
-        }
-    }
-
-    /**
-     * The real path of the file Psalm loads a plugin class from, null when it finds none.
-     *
-     * @throws \UnexpectedValueException when there is no answer
-     */
-    public function fileOfPlugin(string $class): ?string
-    {
-        return $this->ask([['plugin', $class, null]])[0] ?? null;
-    }
-
-    /**
-     * @param list<array{string, string, ?string}> $questions
-     * @return list<?string>
-     * @throws \UnexpectedValueException
-     */
-    private function ask(array $questions): array
-    {
         if ($this->autoloadFiles === []) {
-            throw new \UnexpectedValueException('without a Composer autoloader.');
+            throw new \RuntimeException('`requires` directives could not be answered without a Composer autoloader.');
         }
 
         $nonce = \bin2hex(\random_bytes(16));
@@ -65,10 +41,10 @@ final readonly class ComposerRuntimeProbe implements RequirementProbe
             [$exitCode, $output, $error] = $process->run(
                 [\PHP_BINARY, '-d', 'display_errors=stderr', __DIR__ . '/probe.php', $nonce],
                 $this->cwd,
-                input: \json_encode([$this->autoloadFiles, $questions], \JSON_THROW_ON_ERROR),
+                input: \json_encode([$this->autoloadFiles, \array_values($questions)], \JSON_THROW_ON_ERROR),
             );
         } catch (ProcessException $e) {
-            throw new \UnexpectedValueException('here: ' . $e->getMessage(), previous: $e);
+            throw new \RuntimeException('`requires` directives could not be answered: ' . $e->getMessage(), previous: $e);
         } finally {
             $process->dispose();
         }
@@ -76,8 +52,8 @@ final readonly class ComposerRuntimeProbe implements RequirementProbe
         $answers = self::decode($output, $nonce);
 
         if ($exitCode !== 0 || $answers === null || \count($answers) !== \count($questions)) {
-            throw new \UnexpectedValueException(\trim(\sprintf(
-                "with %s (exit code %d).\n%s\n%s",
+            throw new \RuntimeException(\trim(\sprintf(
+                "`requires` directives could not be answered with %s (exit code %d).\n%s\n%s",
                 \implode(' and ', $this->autoloadFiles),
                 $exitCode,
                 \trim($error),
@@ -85,7 +61,7 @@ final readonly class ComposerRuntimeProbe implements RequirementProbe
             )));
         }
 
-        return $answers;
+        return \array_combine(\array_keys($requirements), $answers);
     }
 
     /**

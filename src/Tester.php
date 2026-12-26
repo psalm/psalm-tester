@@ -13,7 +13,6 @@ use Psalm\Tester\Process\Interrupts;
 use Psalm\Tester\Produce\Evidence;
 use Psalm\Tester\Produce\NativeProducer;
 use Psalm\Tester\Produce\Producer;
-use Psalm\Tester\Produce\Receipt;
 use Psalm\Tester\Produce\Scheduler;
 use Psalm\Tester\Requirement\ComposerRuntimeProbe;
 use Psalm\Tester\Requirement\RequirementProbe;
@@ -24,8 +23,6 @@ use Psalm\Tester\Suite\SuiteLocator;
 use Psalm\Tester\Verdict\PluginUnderTest;
 use Psalm\Tester\Verdict\SuiteResult;
 use Psalm\Tester\Verdict\Verifier;
-
-use function Amp\async;
 
 /**
  * The whole run as a library: the CLI is a thin layer over it, and an adapter for a test framework can be one too.
@@ -85,24 +82,11 @@ final readonly class Tester
         $slots = $request->slots ?? Machine::slots();
         $producer = $this->producer ?? new NativeProducer($psalm, $this->root, $cancellation->getCancellation());
         $autoloadFiles = $psalm->autoloadFiles($project);
-        $probe = new ComposerRuntimeProbe($autoloadFiles, $this->root, $cancellation->getCancellation());
-        $probed = null;
-        // the class that ran, where the receipt tells; else the one that the same autoloaders find, asked once
-        $plugin = static function (Receipt $receipt) use ($project, $request, $autoloadFiles, $probe, &$probed): ?PluginUnderTest {
-            return PluginUnderTest::of($project, $request->plugin, $autoloadFiles, static function (string $class) use ($receipt, $probe, &$probed): ?string {
-                if ($receipt->pluginFiles !== null) {
-                    return \array_change_key_case($receipt->pluginFiles)[\strtolower($class)] ?? null;
-                }
-
-                $probed ??= async(static fn(): ?string => $probe->fileOfPlugin($class));
-
-                return $probed->await();
-            });
-        };
+        $plugin = PluginUnderTest::of($project, $request->plugin, $autoloadFiles);
         $plans = (new Planner($slots, $psalm->canFork, $request->threads))->plan(
             $request->selections,
             \array_map(static fn(Selection $selection): Snapshot => Snapshot::take($selection->suite), $request->selections),
-            $this->probe ?? $probe,
+            $this->probe ?? new ComposerRuntimeProbe($autoloadFiles, $this->root, $cancellation->getCancellation()),
         );
         $cache = null;
 
@@ -123,7 +107,7 @@ final readonly class Tester
                 $evidence,
                 $producer->name(),
                 $plan->snapshot->drift($plan->selection, Verifier::hasControl($plan, $evidence) ? null : $plan->control),
-                $evidence->receipt === null ? null : $plugin($evidence->receipt),
+                $plugin,
                 self::problemsOutside($plan, $evidence),
             );
             $onSuite === null || $onSuite($result);

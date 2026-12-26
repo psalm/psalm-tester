@@ -91,7 +91,7 @@ final readonly class NativeProducer implements Producer
 
         $receipt = (string) \file_get_contents($receipt);
         $report = (string) @\file_get_contents($report);
-        EvidenceFiles::record($plan->suite->directory, $receipt, $report, $config);
+        EvidenceFiles::record($plan->suite->directory, $this->root, $receipt, $report, $config);
 
         return Evidence::of(Receipt::fromJson($receipt, $config), Issue::listFromJson($report, $config), $exitCode, $seconds);
     }
