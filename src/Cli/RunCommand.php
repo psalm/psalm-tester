@@ -71,7 +71,7 @@ final class RunCommand extends Command
         $options = $input->getOptions();
         /** @var list<string> $paths */
         $paths = $input->getArgument('path');
-        $format = $options['format'] ?? (Machine::variable('GITHUB_ACTIONS') === null ? 'text' : 'github');
+        $format = $options['format'] ?? (Machine::variable('GITHUB_ACTIONS') === 'true' ? 'github' : 'text');
         $text = new TextReporter($output->isVerbose(), $this->program);
         $reporter = match ($format) {
             'text' => $text,

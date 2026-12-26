@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Psalm\Tester;
 
+use Fidry\CpuCoreCounter\CpuCoreCounter;
+
 /**
  * The machine and the environment the tester runs in.
  */
@@ -20,17 +22,10 @@ final class Machine
     public static function slots(): int
     {
         $memory = self::availableMemory();
-        $cores = self::cores();
+        // a CPU quota of a container counts
+        $cores = (new CpuCoreCounter())->getAvailableForParallelisation()->availableCpus;
 
         return $memory === null ? $cores : \max(1, \min($cores, \intdiv($memory, self::BYTES_PER_SLOT)));
-    }
-
-    /**
-     * @return positive-int
-     */
-    public static function cores(): int
-    {
-        return \max(1, (int) self::output(\PHP_OS_FAMILY === 'Darwin' ? 'sysctl -n hw.ncpu' : 'nproc'));
     }
 
     /**
@@ -39,7 +34,8 @@ final class Machine
     public static function availableMemory(): ?int
     {
         if (\PHP_OS_FAMILY === 'Darwin') {
-            return self::parseVmStat(self::output('vm_stat'));
+            /** @psalm-suppress ForbiddenCode a fixed command */
+            return self::parseVmStat((string) @\shell_exec('vm_stat 2>/dev/null'));
         }
 
         $available = self::parseMeminfo((string) @\file_get_contents('/proc/meminfo'));
@@ -84,11 +80,5 @@ final class Machine
         $value = \getenv($name);
 
         return $value === false || $value === '' ? null : $value;
-    }
-
-    private static function output(string $command): string
-    {
-        /** @psalm-suppress ForbiddenCode one of the fixed commands above */
-        return \trim((string) @\shell_exec($command . ' 2>/dev/null'));
     }
 }

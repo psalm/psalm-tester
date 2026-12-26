@@ -166,13 +166,13 @@ final class ReporterTest extends TestCase
     {
         $result = new RunResult('/p', '7.53.0', [self::suite('a', [
             "<?php\n::error::from a fixture" => [
-                new Finding('unexpected_issue', Verdict::Fail, "100% wrong:\nsee, there", 2, 7),
+                new Finding('unexpected_issue', Verdict::Fail, "100% wrong:\r\nsee, there", 2, 7),
                 new Finding('unexpected_info', null, 'an info', 2, 7),
             ],
             '<?php' => [new Finding('nothing_proved', Verdict::Unchecked, 'nothing')],
         ], [
             new Finding('no_evidence', Verdict::Unchecked, "Psalm crashed\n::error::from Psalm"),
-            new Finding('issue_outside', Verdict::Fail, 'A: b', 7, 1, ['file' => '/p/src/A,1.php', 'type' => 'A']),
+            new Finding('issue_outside', Verdict::Fail, 'A: b', 7, 1, ['file' => "/p/src/100%: A,1\r\n.php", 'type' => 'A']),
         ])]);
         $text = (new TextReporter())->render($result);
         $token = \hash('xxh128', $text);
@@ -180,8 +180,8 @@ final class ReporterTest extends TestCase
         self::assertSame(
             "::stop-commands::$token\n$text::$token::\n"
             . "::error file=a/psalm.xml::Psalm crashed%0A::error::from Psalm\n"
-            . "::error file=src/A%2C1.php,line=7,col=1::A: b\n"
-            . "::error file=a/fixtures/0.php,line=2,col=7::100%25 wrong:%0Asee, there\n",
+            . "::error file=src/100%25%3A A%2C1%0D%0A.php,line=7,col=1::A: b\n"
+            . "::error file=a/fixtures/0.php,line=2,col=7::100%25 wrong:%0D%0Asee, there\n",
             (new GithubReporter(new TextReporter()))->render($result),
         );
     }
