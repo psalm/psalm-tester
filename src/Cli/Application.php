@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Psalm\Tester\Cli;
 
 use Composer\InstalledVersions;
+use Psalm\Tester\Files;
 use Psalm\Tester\Interrupted;
 use Symfony\Component\Console\Application as ConsoleApplication;
 use Symfony\Component\Console\Command\Command;
@@ -13,6 +14,7 @@ use Symfony\Component\Console\Formatter\OutputFormatter;
 use Symfony\Component\Console\Input\InputInterface;
 use Symfony\Component\Console\Output\ConsoleOutputInterface;
 use Symfony\Component\Console\Output\OutputInterface;
+use Symfony\Component\Filesystem\Path;
 
 /**
  * Exit codes: 0 every fixture passes, 2 a mismatch, 255 something was not checked, 1 a usage error or a refusal.
@@ -25,6 +27,8 @@ final class Application extends ConsoleApplication
      */
     public function __construct(string $directory, string $program = 'vendor/bin/psalm-tester')
     {
+        // Composer's proxy and `composer exec` give an absolute path
+        $program = Files::relative(Path::canonicalize($program), $directory);
         parent::__construct('psalm-tester', InstalledVersions::getPrettyVersion('psalm/tester') ?? 'dev');
         $this->addCommands([
             new RunCommand($directory, $program),

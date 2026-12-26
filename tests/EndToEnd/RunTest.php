@@ -298,6 +298,7 @@ final class RunTest extends TestCase
 
         self::assertSame(2, $exitCode, $output);
         self::assertStringContainsString('scoped: 2 of 5 fixtures', $output);
+        self::assertStringContainsString('run `bin/psalm-tester run ' . $suite . '` before pushing', $output);
         self::assertStringContainsString($suite . '/shared/B.php:2', $output);
 
         unlink($suite . '/fixtures/links/B.php');
