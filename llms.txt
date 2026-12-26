@@ -1,0 +1,26 @@
+# psalm/tester
+
+> Tests what Psalm reports, for authors of Psalm plugins, stubs and configs. Fixtures are plain PHP files in `tests/psalm/<suite>/fixtures/`: expected errors are `// error: IssueType "text"` comments, expected types are `Psalm\Testing\assertType()` calls. `vendor/bin/psalm-tester run` checks them with `psalm --test`.
+
+Install with `composer require --dev psalm/tester`. It needs PHP 8.2 and Psalm 7.51 or later. Paths below are relative to this file, which is also at `vendor/psalm/tester/llms.txt`. Use `run --format=json` to read results in a program.
+
+## Docs
+
+- [README](README.md): install, quick start, all options, exit codes, cache and CI.
+- [Suites](README.md#suites): the layout, `psalm.xml`, namespaces and `support/`.
+- [Expectations](README.md#expectations): a short example, the title, the rules psalm/tester adds, and `requires` directives.
+- [Scoped runs](README.md#scoped-runs): what a run of single fixtures does not check.
+- [Exit codes](README.md#exit-codes): 0 pass, 2 mismatch, 255 not checked, 1 usage error.
+- [JSON report schema](docs/json-report.md): every key and every `kind` of `run --format=json`, version 1.
+- [Migrating a test suite](docs/migrating.md): conversion rules from Behat, Codeception, `.phpt` and PHPUnit, the pitfalls and the verification protocol.
+- [Upgrading from alies-dev/psalm-tester](UPGRADING.md): what maps to what, and what is gone.
+- [Psalm: testing what Psalm reports](https://psalm.dev/docs/running_psalm/command_line_usage/#testing-what-psalm-reports): the definition of `// error:` comments and `assertType()`.
+
+## Skills
+
+- [psalm-tester-write-fixtures](skills/psalm-tester-write-fixtures/SKILL.md): write, change and debug fixtures.
+- [psalm-tester-migrate](skills/psalm-tester-migrate/SKILL.md): replace an existing test suite, with proof.
+
+## Optional
+
+- [Changelog](CHANGELOG.md): changes by version.
