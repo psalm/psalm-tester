@@ -342,6 +342,7 @@ final class RunTest extends TestCase
     #[TestWith([\SIGINT, 1])]
     #[TestWith([\SIGTERM, 1])]
     #[TestWith([\SIGHUP, 4])]
+    #[TestWith([\SIGQUIT, 4])]
     // an image without ps
     #[TestWith([\SIGTERM, 4, '/nonexistent'])]
     public function testAnInterruptedRunLeavesNothingBehind(int $signal, int $jobs, ?string $path = null): void

@@ -66,7 +66,7 @@ final readonly class Tester
      * @param ?callable(SuiteResult): void $onSuite called for each suite when its run ends, in that order
      * @throws \InvalidArgumentException when the installed Psalm cannot run suites
      * @throws \RuntimeException when a file of a suite cannot be read
-     * @throws Interrupted on SIGINT, SIGTERM and SIGHUP, with ext-pcntl
+     * @throws Interrupted on SIGINT, SIGTERM, SIGHUP and SIGQUIT, with ext-pcntl
      */
     public function run(RunRequest $request, ?callable $onSuite = null): RunResult
     {
