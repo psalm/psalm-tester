@@ -40,25 +40,28 @@ jobs:
       - run: composer psalm -- --php-version=${{ matrix.php-version }} --output-format=github
 
   tests:
-    name: tests (PHP ${{ matrix.php }}, ${{ matrix.dependencies }} deps)
+    name: tests (PHP ${{ matrix.php }}, Psalm ${{ matrix.psalm }}, ${{ matrix.dependencies }} deps)
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
       matrix:
         php: [8.2, 8.3, 8.4, 8.5]
+        psalm: ['^7.54']
         dependencies: [highest]
         include:
+          - {php: 8.2, psalm: '^6.23', dependencies: highest}
+          - {php: 8.5, psalm: '^6.23', dependencies: highest}
           # on PHP 8.4 and later the workers of Psalm crash with the oldest amphp packages
-          - php: 8.2
-            dependencies: lowest
-          - php: 8.3
-            dependencies: lowest
+          - {php: 8.2, psalm: '^6.23', dependencies: lowest}
+          - {php: 8.2, psalm: '^7.54', dependencies: lowest}
+          - {php: 8.3, psalm: '^7.54', dependencies: lowest}
     steps:
       - uses: actions/checkout@v6
       - uses: shivammathur/setup-php@v2
         with:
           php-version: ${{ matrix.php }}
           coverage: none
+      - run: composer require --no-update --no-interaction 'vimeo/psalm:${{ matrix.psalm }}'
       - uses: ramsey/composer-install@v3
         with:
           dependency-versions: ${{ matrix.dependencies }}
@@ -67,7 +70,7 @@ jobs:
 
   # The suites of real plugins: the same report with a cold and a warm scan cache, one thread and many
   corpora:
-    name: corpora (${{ matrix.repository }})
+    name: corpora (${{ matrix.repository }}, Psalm ${{ matrix.psalm }})
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
@@ -76,12 +79,21 @@ jobs:
           - repository: psalm/psalm-plugin-phpunit
             ref: b99012fbb962f5c371ef1558f09366b6efa8ae09
             version: 1.99.0
+            psalm: 7.54.0
             composer: composer.json
           - repository: psalm/psalm-plugin-laravel
             ref: 3d06b76a2e36ee9e712d54f89ab8b7966e7f4466
             version: 4.99.0
+            psalm: 7.54.0
             # as the plugin runs its own suites
             composer: composer.fixture.json
+          # its last version for Psalm 6 has no suites: many of the newer ones fail with it, and have to in every run
+          - repository: psalm/psalm-plugin-phpunit
+            ref: 6e5ca7dd019e502f24824c138cb54fc8f485d2e2
+            suites: b99012fbb962f5c371ef1558f09366b6efa8ae09
+            version: 0.22.99
+            psalm: 6.23.0
+            composer: composer.json
     steps:
       - uses: actions/checkout@v6
       - uses: actions/checkout@v6
@@ -89,12 +101,18 @@ jobs:
           repository: ${{ matrix.repository }}
           ref: ${{ matrix.ref }}
           path: var/source
+      - if: matrix.suites
+        uses: actions/checkout@v6
+        with:
+          repository: ${{ matrix.repository }}
+          ref: ${{ matrix.suites }}
+          path: var/suites
       - uses: shivammathur/setup-php@v2
         with:
           php-version: 8.5
           coverage: none
       - uses: ramsey/composer-install@v3
-      - run: tests/oracle/prepare.sh var/source var/corpus ${{ matrix.version }} 7.54.0
+      - run: tests/oracle/prepare.sh var/source var/corpus ${{ matrix.version }} ${{ matrix.psalm }} ${{ matrix.suites && 'var/suites' }}
       - run: php tests/oracle/oracle.php var/corpus
         env:
           COMPOSER: ${{ matrix.composer }}
