@@ -4,11 +4,10 @@ declare(strict_types=1);
 
 namespace Psalm\Tester\Produce;
 
+use Amp\CancelledException;
 use Amp\DeferredCancellation;
 use Amp\Sync\LocalSemaphore;
-use Psalm\Tester\Interrupted;
 use Psalm\Tester\Plan\RunPlan;
-use Revolt\EventLoop;
 
 use function Amp\async;
 use function Amp\Future\awaitAll;
@@ -21,7 +20,7 @@ final readonly class Scheduler
 {
     /**
      * @param positive-int $slots
-     * @param DeferredCancellation $cancellation of what the tasks wait for: cancelled when one throws or a signal comes
+     * @param DeferredCancellation $cancellation of what the tasks wait for: cancelled when one throws
      */
     public function __construct(
         private int $slots,
@@ -35,27 +34,15 @@ final readonly class Scheduler
      * @param list<RunPlan> $plans
      * @param \Closure(RunPlan): T $task
      * @return list<T> in the order of $plans
-     * @throws Interrupted on SIGINT and SIGTERM, with ext-pcntl
+     * @throws CancelledException
      */
     public function run(array $plans, \Closure $task): array
     {
         $order = \array_map(static fn(RunPlan $plan): int => \count($plan->fixtures), $plans);
         \arsort($order);
         $semaphore = new LocalSemaphore($this->slots);
-        $signals = \function_exists('pcntl_signal') ? [\SIGINT, \SIGTERM] : [];
-        $handlers = [];
-        $callbacks = [];
-        $interrupted = null;
         $failure = null;
         $futures = [];
-
-        foreach ($signals as $signal) {
-            $handlers[$signal] = \pcntl_signal_get_handler($signal);
-            $callbacks[] = EventLoop::unreference(EventLoop::onSignal($signal, function (string $_, int $signal) use (&$interrupted): void {
-                $interrupted ??= new Interrupted($signal);
-                $this->cancellation->cancel();
-            }));
-        }
 
         foreach (\array_keys($order) as $i) {
             $locks = [];
@@ -86,19 +73,13 @@ final readonly class Scheduler
         }
 
         [, $results] = awaitAll($futures);
-        \array_map(EventLoop::cancel(...), $callbacks);
 
-        foreach ($handlers as $signal => $handler) {
-            \pcntl_signal($signal, \is_callable($handler) || \is_int($handler) ? $handler : \SIG_DFL);
+        if ($failure !== null) {
+            throw $failure;
         }
 
-        /** @var ?\Throwable $end */
-        $end = $interrupted ?? $failure;
-
-        if ($end !== null) {
-            throw $end;
-        }
-
+        // a signal came between two tasks
+        $this->cancellation->getCancellation()->throwIfRequested();
         \ksort($results);
 
         return \array_values($results);

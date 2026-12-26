@@ -295,6 +295,48 @@ final class RunTest extends TestCase
         self::assertStringNotContainsString($suites[1], $commands);
     }
 
+    #[RequiresPhpExtension('pcntl')]
+    public function testAnInterruptWhileRequirementsAreAsked(): void
+    {
+        $root = $this->pluginProject('src');
+        self::write($root, ['vendor/autoload.php' => "<?php file_put_contents(__DIR__ . '/started', getmypid()); sleep(30);"]);
+        self::write($root . '/tests/psalm/example', ['fixtures/A.php' => "<?php\n// psalm-tester: requires class A\n"]);
+        $process = \proc_open(
+            [\PHP_BINARY, self::ROOT . '/bin/psalm-tester', 'run', '--no-cache'],
+            [['file', '/dev/null', 'r'], ['file', '/dev/null', 'w'], ['file', '/dev/null', 'w']],
+            $pipes,
+            $root,
+        );
+        self::assertIsResource($process);
+
+        for ($i = 0; $i < 1000 && (string) @\file_get_contents($root . '/vendor/started') === ''; ++$i) {
+            \usleep(5_000);
+        }
+
+        $child = (int) \file_get_contents($root . '/vendor/started');
+        self::assertTrue(\posix_kill($child, 0));
+        \proc_terminate($process, \SIGTERM);
+
+        self::assertSame(128 + \SIGTERM, \proc_close($process));
+        self::assertFalse(\posix_kill($child, 0), 'the child process lives on');
+    }
+
+    /**
+     * A plugin can print the path of a file that is not the tester's.
+     */
+    public function testOnlyACrashReportOfTheRunIsMoved(): void
+    {
+        $directory = $this->directory();
+        self::write($directory, ['crash-mine.txt' => 'mine']);
+        self::write($directory . '/psalm', ['src/Psalm/Internal/Testing/TestRun.php' => '', 'psalm' => "#!/usr/bin/env php\n<?php if (in_array('--version', \$argv)) { exit('Psalm 7.53.0'); } echo 'See $directory/crash-mine.txt'; exit(9);"]);
+
+        [$exitCode, $output] = $this->psalmTester(['run', '--no-cache', '--psalm=' . $directory . '/psalm/psalm', $this->suite()]);
+
+        self::assertSame(255, $exitCode);
+        self::assertStringContainsString("See $directory/crash-mine.txt", $output);
+        self::assertFileExists($directory . '/crash-mine.txt');
+    }
+
     /**
      * ext-pcntl is optional: without it there are no worker threads and no cleanup after an interrupt.
      */

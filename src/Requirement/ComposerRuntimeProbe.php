@@ -4,6 +4,10 @@ declare(strict_types=1);
 
 namespace Psalm\Tester\Requirement;
 
+use Amp\Cancellation;
+use Amp\Process\ProcessException;
+use Psalm\Tester\Process\ChildProcess;
+
 /**
  * Asks one child PHP process that loads only the autoloader of the project, so that the tester's own classes and
  * packages never answer for it: Composer's InstalledVersions, the running PHP and its extensions, and class_exists()
@@ -18,6 +22,7 @@ final readonly class ComposerRuntimeProbe implements RequirementProbe
     public function __construct(
         private ?string $vendor,
         private string $cwd,
+        private Cancellation $cancellation,
     ) {}
 
     #[\Override]
@@ -27,30 +32,22 @@ final readonly class ComposerRuntimeProbe implements RequirementProbe
             throw new \RuntimeException('Psalm is not in one Composer vendor directory, so `requires` cannot be answered.');
         }
 
-        // files, not pipes: nothing the project prints can block either side
-        $input = \tmpfile();
-        $stdout = \tmpfile();
-        $stderr = \tmpfile();
+        $questions = \array_map(static fn(Requirement $requirement): array => [$requirement->kind, $requirement->name, $requirement->constraint], $requirements);
+        $nonce = \bin2hex(\random_bytes(16));
+        $process = new ChildProcess($this->cancellation);
 
-        if ($input === false || $stdout === false || $stderr === false) {
-            throw new \RuntimeException('Failed to create a temporary file.');
+        try {
+            [$exitCode, $output, $error] = $process->run(
+                [\PHP_BINARY, '-d', 'display_errors=stderr', __DIR__ . '/probe.php', $this->vendor . '/autoload.php', $nonce],
+                $this->cwd,
+                input: \json_encode(\array_values($questions), \JSON_THROW_ON_ERROR),
+            );
+        } catch (ProcessException $e) {
+            throw new \RuntimeException('`requires` directives could not be answered: ' . $e->getMessage(), previous: $e);
+        } finally {
+            $process->dispose();
         }
 
-        $questions = \array_map(static fn(Requirement $requirement): array => [$requirement->kind, $requirement->name, $requirement->constraint], $requirements);
-        \fwrite($input, \json_encode(\array_values($questions), \JSON_THROW_ON_ERROR));
-        \rewind($input);
-        $nonce = \bin2hex(\random_bytes(16));
-        $pipes = [];
-        $process = \proc_open(
-            [\PHP_BINARY, '-d', 'display_errors=stderr', __DIR__ . '/probe.php', $this->vendor . '/autoload.php', $nonce],
-            [$input, $stdout, $stderr],
-            $pipes,
-            $this->cwd,
-        );
-        $exitCode = $process === false ? -1 : \proc_close($process);
-        \rewind($stdout);
-        \rewind($stderr);
-        $output = (string) \stream_get_contents($stdout);
         $answers = self::decode($output, $nonce);
 
         if ($exitCode !== 0 || $answers === null || \count($answers) !== \count($requirements)) {
@@ -58,7 +55,7 @@ final readonly class ComposerRuntimeProbe implements RequirementProbe
                 "`requires` directives could not be answered with %s/autoload.php (exit code %d).\n%s\n%s",
                 $this->vendor,
                 $exitCode,
-                \trim((string) \stream_get_contents($stderr)),
+                \trim($error),
                 \trim($output),
             )));
         }

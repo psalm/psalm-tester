@@ -9,6 +9,7 @@ use Psalm\Tester\Plan\Capabilities;
 use Psalm\Tester\Plan\Planner;
 use Psalm\Tester\Plan\RunPlan;
 use Psalm\Tester\Plan\ScanCache;
+use Psalm\Tester\Process\Interrupts;
 use Psalm\Tester\Produce\Evidence;
 use Psalm\Tester\Produce\NativeProducer;
 use Psalm\Tester\Produce\Producer;
@@ -66,16 +67,25 @@ final readonly class Tester
      */
     public function run(RunRequest $request, ?callable $onSuite = null): RunResult
     {
+        $cancellation = new DeferredCancellation();
+
+        return Interrupts::during($cancellation, fn(): RunResult => $this->runAll($request, $onSuite, $cancellation));
+    }
+
+    /**
+     * @param ?callable(SuiteResult): void $onSuite
+     */
+    private function runAll(RunRequest $request, ?callable $onSuite, DeferredCancellation $cancellation): RunResult
+    {
         $project = new Project($this->root);
         $psalm = Capabilities::of($request->psalm ?? $project->vendorDirectory() . '/bin/psalm');
         $plugin = PluginUnderTest::of($project, $request->plugin);
         $slots = $request->slots ?? Machine::slots();
-        $cancellation = new DeferredCancellation();
         $producer = $this->producer ?? new NativeProducer($psalm, $this->root, $cancellation->getCancellation());
         $plans = (new Planner($slots, $psalm->canFork, $request->threads))->plan(
             $request->selections,
             \array_map(static fn(Selection $selection): Snapshot => Snapshot::take($selection->suite), $request->selections),
-            $this->probe ?? new ComposerRuntimeProbe($psalm->installation?->vendor, $this->root),
+            $this->probe ?? new ComposerRuntimeProbe($psalm->installation?->vendor, $this->root, $cancellation->getCancellation()),
         );
         $cache = null;
 

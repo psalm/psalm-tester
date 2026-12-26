@@ -9,6 +9,7 @@ use Amp\Process\ProcessException;
 use Psalm\Tester\Plan\Capabilities;
 use Psalm\Tester\Plan\ConfigCopy;
 use Psalm\Tester\Plan\RunPlan;
+use Psalm\Tester\Process\ChildProcess;
 
 /**
  * Runs `psalm --test`, which applies the expectations itself (Psalm 7.51 and later).
@@ -31,15 +32,22 @@ final readonly class NativeProducer implements Producer
         $started = \microtime(true);
 
         $process = null;
+        $copy = null;
 
         try {
-            $process = new PsalmProcess($this->cancellation);
+            $process = new ChildProcess($this->cancellation);
 
-            return $this->run($plan, $process, $started);
+
+            if ($plan->excludesFiles()) {
+                $copy = ConfigCopy::pathBeside($plan->suite->config->path);
+            }
+
+            return $this->run($plan, $copy === null ? null : ConfigCopy::write($plan, $copy), $process, $started);
         } catch (\RuntimeException|ProcessException $e) {
             return Evidence::missing($e->getMessage(), \microtime(true) - $started);
         } finally {
             $process?->dispose();
+            $copy === null || @\unlink($copy);
         }
     }
 
@@ -53,18 +61,11 @@ final readonly class NativeProducer implements Producer
      * @throws \RuntimeException
      * @throws ProcessException
      */
-    private function run(RunPlan $plan, PsalmProcess $process, float $started): Evidence
+    private function run(RunPlan $plan, ?ConfigCopy $config, ChildProcess $process, float $started): Evidence
     {
-        $config = null;
-
-        if ($plan->excludesFiles()) {
-            $process->configCopy = ConfigCopy::pathBeside($plan->suite->config->path);
-            $config = ConfigCopy::write($plan, $process->configCopy);
-        }
-
         $receipt = $process->directory . '/receipt.json';
         $report = $process->directory . '/report.json';
-        [$exitCode, $output] = $process->run(
+        [$exitCode, $output, $error] = $process->run(
             $this->psalm->command([
                 '-c',
                 $config->path ?? $plan->suite->config->path,
@@ -82,6 +83,7 @@ final readonly class NativeProducer implements Producer
             ['XDG_CACHE_HOME' => $plan->cacheDirectory ?? $process->directory],
         );
         $seconds = \microtime(true) - $started;
+        $output = self::keepCrashReports(\trim($error . "\n" . $output), $process->directory);
 
         // written last: a run that did not end as it should leaves none
         if (!\is_file($receipt)) {
@@ -93,6 +95,25 @@ final readonly class NativeProducer implements Producer
         EvidenceFiles::record($plan->suite->directory, $receipt, $report, $config);
 
         return Evidence::of(Receipt::fromJson($receipt, $config), Issue::listFromJson($report, $config), $exitCode, $seconds);
+    }
+
+    /**
+     * Moves the crash reports Psalm wrote into the private directory to one that outlives the run.
+     */
+    private static function keepCrashReports(string $output, string $directory): string
+    {
+        \preg_match_all('~\S*/(crash-[^/\s]+\.txt)~', $output, $matches, \PREG_SET_ORDER);
+
+        foreach ($matches as [$path, $name]) {
+            $kept = \sys_get_temp_dir() . '/psalm-tester-' . \bin2hex(\random_bytes(4)) . '-' . $name;
+
+            // any other path is one that something printed
+            if (\str_starts_with((string) \realpath($path), $directory . '/') && @\rename($path, $kept)) {
+                $output = \str_replace($path, $kept, $output);
+            }
+        }
+
+        return $output;
     }
 
     /**

@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace Psalm\Tester\Produce;
+namespace Psalm\Tester\Process;
 
 use Amp\Cancellation;
 use Amp\CancelledException;
@@ -13,19 +13,16 @@ use Psalm\Tester\Files;
 use function Amp\Process\escapeArgument;
 
 /**
- * One Psalm process with a private temporary directory, which also holds what it writes for the tester.
+ * A process with a private temporary directory, which also holds what it reads from and writes for the tester.
  */
-final class PsalmProcess
+final readonly class ChildProcess
 {
-    /** Removed with the process: a config copy beside a suite's psalm.xml */
-    public ?string $configCopy = null;
-
-    public readonly string $directory;
+    public string $directory;
 
     /**
      * @throws \RuntimeException
      */
-    public function __construct(private readonly Cancellation $cancellation)
+    public function __construct(private Cancellation $cancellation)
     {
         $this->directory = self::temporaryDirectory() . '/psalm-tester-' . \bin2hex(\random_bytes(6));
 
@@ -39,19 +36,24 @@ final class PsalmProcess
      *
      * @param non-empty-list<string> $command
      * @param array<string, string> $environment added to this process's own
-     * @return array{int, string} the exit code (128 + the signal that ended it) and what it printed, stderr first
+     * @return array{int, string, string} the exit code (128 + the signal that ended it), stdout and stderr
      * @throws CancelledException when the process is no more
      * @throws ProcessException
      */
-    public function run(array $command, string $cwd, array $environment = []): array
+    public function run(array $command, string $cwd, array $environment = [], string $input = ''): array
     {
-        $output = $this->directory . '/stdout';
-        $error = $this->directory . '/stderr';
+        // files, since nothing reads the output before the end
+        $files = [];
+
+        foreach (['stdin' => '<', 'stdout' => '>', 'stderr' => '2>'] as $name => $redirection) {
+            $files[] = $redirection . escapeArgument($this->directory . '/' . $name);
+        }
+
+        \file_put_contents($this->directory . '/stdin', $input);
         $temporary = $this->directory . '/tmp';
         \mkdir($temporary);
         $process = Process::start(
-            // files, since nothing reads the output before the end
-            \sprintf('exec %s </dev/null >%s 2>%s', \implode(' ', \array_map(escapeArgument(...), $command)), escapeArgument($output), escapeArgument($error)),
+            'exec ' . \implode(' ', [...\array_map(escapeArgument(...), $command), ...$files]),
             $cwd,
             // plugins that write there do not race
             $environment + ['TMPDIR' => $temporary, 'TMP' => $temporary, 'TEMP' => $temporary] + \getenv(),
@@ -66,7 +68,7 @@ final class PsalmProcess
             throw $e;
         }
 
-        return [$exitCode, $this->keepCrashReports(\trim((string) @\file_get_contents($error) . "\n" . (string) @\file_get_contents($output)))];
+        return [$exitCode, (string) @\file_get_contents($this->directory . '/stdout'), (string) @\file_get_contents($this->directory . '/stderr')];
     }
 
     /**
@@ -74,10 +76,6 @@ final class PsalmProcess
      */
     public function dispose(): void
     {
-        if ($this->configCopy !== null) {
-            @\unlink($this->configCopy);
-        }
-
         Files::remove($this->directory);
     }
 
@@ -90,26 +88,6 @@ final class PsalmProcess
         $directory = (string) \realpath(\sys_get_temp_dir());
 
         return \strlen($directory) > 30 && \is_writable('/tmp') ? (string) \realpath('/tmp') : $directory;
-    }
-
-    /**
-     * Moves the crash reports Psalm wrote into the private directory to one that outlives the run.
-     */
-    private function keepCrashReports(string $output): string
-    {
-        if (\preg_match_all('~\S*/(crash-[^/\s]+\.txt)~', $output, $matches, \PREG_SET_ORDER) === 0) {
-            return $output;
-        }
-
-        foreach ($matches as [$path, $name]) {
-            $kept = \sys_get_temp_dir() . '/psalm-tester-' . \bin2hex(\random_bytes(4)) . '-' . $name;
-
-            if (@\rename($path, $kept)) {
-                $output = \str_replace($path, $kept, $output);
-            }
-        }
-
-        return $output;
     }
 
     /**
