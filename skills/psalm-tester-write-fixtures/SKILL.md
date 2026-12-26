@@ -34,7 +34,7 @@ A fixture is a PHP file that Psalm analyses and never executes. It says which ty
 - The comment on the `<?php` line is the title. Say what Psalm has to do, not how.
 - Give each fixture that declares something its own namespace, equal to its path. All fixtures of a suite share one symbol table.
 - Use only the fixture's own declarations and those in `support/` of the suite.
-- `// error: Type` or `// error: Type "part of the message"` at the end of a line expects that error on the line. Alone on a line, it is about the next line of code. Separate several errors with commas. It must be exactly this form: no `/* */`, no line offsets, one item per error.
+- `// error: Type` or `// error: Type "part of the message"` at the end of a line expects that error on the line. Alone on a line, it is about the next line of code and the docblock before it. Separate several errors with commas. It must be exactly this form: no `/* */`, no line offsets, one item per error.
 - A comment expects errors only, never an issue at `info` level.
 - `assertType('T', $x)` compares the exact type. Call it by its name with a literal string.
 - Test the negative case too: the similar code that must not be reported. It needs no comment, since any unexpected error fails.

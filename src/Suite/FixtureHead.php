@@ -13,7 +13,7 @@ use Psalm\Tester\Requirement\Requirement;
  * description, and `// psalm-tester: requires ...` lines there are the requirements; `declare(...);` may come first.
  *
  * @psalm-type Problem = array{kind: non-empty-string, line: int, message: string}
- * @psalm-type Placeholder = array{line: int, offset: int, length: int, call: ?int}
+ * @psalm-type Placeholder = array{first_line: int, line: int, offset: int, length: int, call: ?int}
  */
 final readonly class FixtureHead
 {
@@ -24,7 +24,7 @@ final readonly class FixtureHead
      * @param list<Requirement> $requirements
      * @param bool $hasMarker it has an `error:` comment
      * @param list<array{line: int, type: string}> $wholeSuiteMarkers markers of kinds WHOLE_SUITE_ISSUE lists, at the line of their comment
-     * @param list<Placeholder> $placeholders the `?` of an `error: ?` comment, at the line of code it is about (0: none), and the `'?'` of an assertType() call, with the offset of the call
+     * @param list<Placeholder> $placeholders the `?` of an `error: ?` comment, at the line of code it is about (0: none) with the docblock before it, and the `'?'` of an assertType() call, with the offset of the call
      * @param list<Problem> $problems what is wrong with the source, whether it is analysed or not
      */
     public function __construct(
@@ -66,6 +66,12 @@ final readonly class FixtureHead
             }
 
             if ($token->is([\T_COMMENT, \T_DOC_COMMENT])) {
+                if ($token->id === \T_DOC_COMMENT) {
+                    foreach ($pending as $i => $placeholder) {
+                        $pending[$i]['first_line'] = $placeholder['first_line'] === 0 ? $token->line : $placeholder['first_line'];
+                    }
+                }
+
                 $isLine = !\str_starts_with($token->text, '/*');
 
                 if (\preg_match('~^(?://|#|/\*+)\s*psalm-tester:(.*)$~s', $token->text, $match) === 1) {
@@ -91,7 +97,8 @@ final readonly class FixtureHead
 
                     if (\trim($match[2]) === '?') {
                         $isAlone = \trim((string) \strrchr("\n" . \substr($contents, 0, $token->pos), "\n")) === '';
-                        $placeholder = ['line' => $isAlone ? 0 : $token->line, 'offset' => $token->pos + (int) \strrpos($token->text, '?'), 'length' => 1, 'call' => null];
+                        $line = $isAlone ? 0 : $token->line;
+                        $placeholder = ['first_line' => $line, 'line' => $line, 'offset' => $token->pos + (int) \strrpos($token->text, '?'), 'length' => 1, 'call' => null];
 
                         if ($isAlone) {
                             $pending[] = $placeholder;
@@ -110,7 +117,8 @@ final readonly class FixtureHead
 
             if ($token->id !== \T_INLINE_HTML) {
                 foreach ($pending as $placeholder) {
-                    $placeholders[] = ['line' => $token->line] + $placeholder;
+                    $firstLine = $placeholder['first_line'] === 0 ? $token->line : $placeholder['first_line'];
+                    $placeholders[] = ['first_line' => $firstLine, 'line' => $token->line] + $placeholder;
                 }
 
                 $pending = [];
@@ -144,7 +152,7 @@ final readonly class FixtureHead
         // most fixtures have none, and need no parser
         foreach (\preg_match('/[\'"]\?[\'"]/', $contents) === 1 ? AssertTypeCalls::find($contents) : [] as ['line' => $line, 'offset' => $call, 'placeholder' => $placeholder]) {
             if ($placeholder !== null) {
-                $placeholders[] = $placeholder + ['line' => $line, 'call' => $call];
+                $placeholders[] = $placeholder + ['first_line' => $line, 'line' => $line, 'call' => $call];
             }
         }
 

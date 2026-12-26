@@ -194,7 +194,7 @@ Scoped runs and runs with skipped fixtures write a copy of `psalm.xml` beside it
 
 ### `bless FIXTURE ... [--local]`
 
-Replaces `assertType('?', $x)` with the type Psalm infers and `// error: ?` with the errors of that line that no other comment takes. It runs the whole suite, prints the diff, writes the files and runs the suite again. `--no-cache`, `--psalm` and `--plugin` work as for `run`.
+Replaces `assertType('?', $x)` with the type Psalm infers and `// error: ?` with the errors that the comment is about and no other comment takes. It runs the whole suite, prints the diff, writes the files and runs the suite again. `--no-cache`, `--psalm` and `--plugin` work as for `run`.
 
 It writes nothing and exits with 1 when a `?` cannot be filled, when something in the suite was not checked, when a file changed since Psalm read it, and in CI. Agents and some terminals set the variable `CI` on a developer's machine: pass `--local` there.
 

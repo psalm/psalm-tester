@@ -28,7 +28,7 @@ final class Blesser
         $lines = \array_count_values(\array_column(\array_filter($file->head->placeholders, static fn(array $placeholder): bool => $placeholder['call'] === null), 'line'));
 
         foreach ($file->head->placeholders as $placeholder) {
-            ['line' => $line, 'call' => $call] = $placeholder;
+            ['first_line' => $firstLine, 'line' => $line, 'call' => $call] = $placeholder;
 
             if ($call === null && ($lines[$line] ?? 0) > 1) {
                 $problems[$line] = 'several `error: ?` comments are about this line, which cannot tell their errors apart: leave one';
@@ -40,7 +40,7 @@ final class Blesser
                 $edits[] = new Edit(
                     $placeholder['offset'],
                     $placeholder['length'],
-                    $call === null ? self::items($suite, $file->file, $line) : self::type($suite, $file->file, $call),
+                    $call === null ? self::items($suite, $file->file, $firstLine, $line) : self::type($suite, $file->file, $call),
                 );
             } catch (\DomainException $e) {
                 $problems[$line] = $e->getMessage();
@@ -78,10 +78,10 @@ final class Blesser
     /**
      * @throws \DomainException why there are no items to write
      */
-    private static function items(SuiteResult $suite, string $file, int $line): string
+    private static function items(SuiteResult $suite, string $file, int $firstLine, int $line): string
     {
         $errors = \array_filter($suite->issues, static fn(ReportedIssue $reported): bool => $reported->match === 'unexpected' && $reported->isError
-            && $reported->issue->file === $file && $reported->issue->line === $line);
+            && $reported->issue->file === $file && $reported->issue->line >= $firstLine && $reported->issue->line <= $line);
 
         if ($errors === []) {
             throw new \DomainException('Psalm reports no error for this `error: ?` comment');

@@ -37,6 +37,10 @@ final class SuiteCases
 
         yield 'a trait two classes use' => new SuiteCase(['fixtures/A.php' => self::traitOf('int')], 0);
 
+        yield 'errors inside a docblock' => new SuiteCase([
+            'fixtures/A.php' => "<?php\ninterface Documented {\n    // error: UndefinedDocblockClass \"Missing\", UndefinedDocblockClass \"Other\"\n    /**\n     * @param Missing \$a\n     * @return Other\n     */\n    public function a(\$a);\n}\n",
+        ], 0);
+
         yield 'a marker in another project file' => new SuiteCase([
             'psalm.xml' => self::config('<file name="Extra.php"/>'),
             'Extra.php' => self::USE . "assertType('42', example_answer());\n\$_ = example_forbidden(); // error: ExampleForbiddenCall\n",

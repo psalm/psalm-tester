@@ -63,6 +63,17 @@ final class BlesserTest extends TestCase
         self::assertSame($type, $literal);
     }
 
+    public function testTheDocblockBelowACommentIsItsToo(): void
+    {
+        $contents = "<?php\n/** @var X */\n// error: ?\n/**\n * @return B\n */\n/** @see C */\nfunction f() {}\n";
+        $issues = [self::error('A', 2, 'a'), self::error('B', 5, 'b'), self::error('C', 7, 'c'), self::error('D', 8, 'd')];
+
+        self::assertSame(
+            [\str_replace('?' . "\n/**", 'B "b", C "c", D "d"' . "\n/**", $contents), []],
+            self::bless($contents, issues: $issues),
+        );
+    }
+
     public function testOnlyTheErrorsNoMarkerTakes(): void
     {
         $contents = "<?php\n// error: ?\nf(); // error: B\n";
