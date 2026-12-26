@@ -4,88 +4,48 @@ declare(strict_types=1);
 
 namespace Psalm\Tester\Cli;
 
+use Composer\InstalledVersions;
+use Symfony\Component\Console\Application as ConsoleApplication;
+use Symfony\Component\Console\Command\Command;
+use Symfony\Component\Console\Exception\ExceptionInterface;
+use Symfony\Component\Console\Formatter\OutputFormatter;
+use Symfony\Component\Console\Input\InputInterface;
+use Symfony\Component\Console\Output\ConsoleOutputInterface;
+use Symfony\Component\Console\Output\OutputInterface;
+
 /**
- * The command line: picks the command and turns what stops it into an exit code.
+ * Exit codes: 0 every fixture passes, 2 a mismatch, 255 something was not checked, 1 a usage error.
  */
-final readonly class Application
+final class Application extends ConsoleApplication
 {
-    private const USAGE = <<<'TXT'
-        Usage:
-          psalm-tester run [options] [PATH ...]
-
-        Checks what Psalm reports in the suites of tests/psalm/, or in the given suite directories, fixtures or
-        directories inside fixtures/. A path inside fixtures/ makes a scoped run: Psalm analyses only these fixtures
-        and support/, and what needs the whole suite is listed as not checked.
-
-          --whole-suite     analyse the whole suite of each path and only show the given fixtures
-          --jobs=N          how many Psalm processes and worker threads run at once (default: what the cores and the
-                            free memory allow)
-          --threads=N       worker threads per suite (default: the free jobs, for large suites)
-          --no-cache        run cold: do not keep Psalm's scan cache between runs. By default the second run after a
-                            change of the plugin fills it
-          --format=FORMAT   text (default) or json
-          --psalm=PATH      the Psalm to run (default: vendor/bin/psalm)
-          --plugin=CLASS    the plugin under test (default: extra.psalm.pluginClass of composer.json)
-          -v, --verbose     also show what passed, the skipped fixtures and the infos
-          -h, --help        show this text
-
-        Exit codes: 0 every fixture passes, 2 a mismatch, 255 something was not checked, 1 a usage error.
-
-        TXT;
-
     /**
-     * @param resource $out
-     * @param resource $err
+     * @param string $directory of the project
      * @param string $program how the developer called psalm-tester
      */
-    public function __construct(
-        private string $directory,
-        private mixed $out,
-        private mixed $err,
-        private string $program = 'vendor/bin/psalm-tester',
-    ) {}
-
-    public static function main(): int
+    public function __construct(string $directory, string $program = 'vendor/bin/psalm-tester')
     {
-        /**
-         * The developer who runs a local tool typed these.
-         *
-         * @psalm-taint-escape input
-         */
-        $arguments = $_SERVER['argv'] ?? [];
-        $program = \array_shift($arguments);
-
-        return (new self((string) \getcwd(), \STDOUT, \STDERR, $program ?? 'psalm-tester'))->run($arguments);
+        parent::__construct('psalm-tester', InstalledVersions::getPrettyVersion('psalm/tester') ?? 'dev');
+        $this->addCommands([
+            new RunCommand($directory, $program),
+        ]);
+        // not the list of commands, which would end a CI step without a command with 0
+        $this->setDefaultCommand('run');
     }
 
-    /**
-     * @param list<string> $arguments without the program
-     */
-    public function run(array $arguments): int
+    #[\Override]
+    protected function doRunCommand(Command $command, InputInterface $input, OutputInterface $output): int
     {
-        if (\in_array('--help', $arguments, true) || \in_array('-h', $arguments, true)) {
-            \fwrite($this->out, self::USAGE);
-
-            return 0;
-        }
-
-        $command = \array_shift($arguments);
-
         try {
-            return match ($command) {
-                'run' => (new RunCommand($this->directory, $this->out, $this->err, $this->program))->run(Options::parse($arguments, RunCommand::OPTIONS, RunCommand::FLAGS)),
-                null => throw new \InvalidArgumentException('No command given.'),
-                default => throw new \InvalidArgumentException(\sprintf('Unknown command %s.', $command)),
-            };
-        } catch (\InvalidArgumentException $e) {
-            \fwrite($this->err, $e->getMessage() . "\nSee " . $this->program . " --help\n");
+            return parent::doRunCommand($command, $input, $output);
+        } catch (ExceptionInterface $e) {
+            // shown with the usage of the command; the exit code is 1
+            throw $e;
+        } catch (\Exception $e) {
+            $error = $output instanceof ConsoleOutputInterface ? $output->getErrorOutput() : $output;
+            $error->writeln('<error>' . OutputFormatter::escape($e->getMessage()) . '</error>');
 
-            return 1;
-        } catch (\RuntimeException $e) {
-            // a file of a suite that cannot be read: nothing was checked
-            \fwrite($this->err, $e->getMessage() . "\n");
-
-            return 255;
+            // anything but a wrong path means that something was not checked
+            return $e instanceof \InvalidArgumentException ? 1 : 255;
         }
     }
 }

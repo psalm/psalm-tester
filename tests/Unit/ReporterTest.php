@@ -8,7 +8,9 @@ use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Psalm\Tester\Plan\RunPlan;
 use Psalm\Tester\Produce\Receipt;
+use Psalm\Tester\Report\GithubReporter;
 use Psalm\Tester\Report\JsonReporter;
+use Psalm\Tester\Report\JunitReporter;
 use Psalm\Tester\Report\TextReporter;
 use Psalm\Tester\RunResult;
 use Psalm\Tester\Suite\FixtureHead;
@@ -158,6 +160,72 @@ final class ReporterTest extends TestCase
         self::assertStringContainsString("PASS  a/fixtures/0.php\n", $text);
         self::assertStringContainsString("    1 | <?php f();\n      |       ^ info: A: b\n", $text);
         self::assertStringContainsString("PASS  a/fixtures/1.php\n", $text);
+    }
+
+    public function testGithub(): void
+    {
+        $result = new RunResult('/p', '7.53.0', [self::suite('a', [
+            "<?php\n::error::from a fixture" => [
+                new Finding('unexpected_issue', Verdict::Fail, "100% wrong:\nsee, there", 2, 7),
+                new Finding('unexpected_info', null, 'an info', 2, 7),
+            ],
+            '<?php' => [new Finding('nothing_proved', Verdict::Unchecked, 'nothing')],
+        ], [
+            new Finding('no_evidence', Verdict::Unchecked, "Psalm crashed\n::error::from Psalm"),
+            new Finding('issue_outside', Verdict::Fail, 'A: b', 7, 1, ['file' => '/p/src/A,1.php', 'type' => 'A']),
+        ])]);
+        $text = (new TextReporter())->render($result);
+        $token = \hash('xxh128', $text);
+
+        self::assertSame(
+            "::stop-commands::$token\n$text::$token::\n"
+            . "::error file=a/psalm.xml::Psalm crashed%0A::error::from Psalm\n"
+            . "::error file=src/A%2C1.php,line=7,col=1::A: b\n"
+            . "::error file=a/fixtures/0.php,line=2,col=7::100%25 wrong:%0Asee, there\n",
+            (new GithubReporter(new TextReporter()))->render($result),
+        );
+    }
+
+    public function testJunit(): void
+    {
+        $result = new RunResult('/p', '7.53.0', [
+            self::suite('a', [
+                '<?php' => [],
+                '<?php ' => [new Finding('skipped', Verdict::Skipped, 'requires x', 2)],
+                '<?php  ' => [new Finding('assert_type', Verdict::Fail, 'expected "a<b>"', 3, 2), new Finding('malformed_marker', Verdict::Fail, "bad \x01\xFF byte", 4, 2)],
+                '<?php   ' => [new Finding('assert_type', Verdict::Fail, 'x', 3), new Finding('assert_type_not_analysed', Verdict::Unchecked, 'y', 4)],
+            ]),
+            self::suite('b', ['<?php' => [new Finding('nothing_proved', Verdict::Unchecked, 'The run proved nothing')]], [new Finding('no_evidence', Verdict::Unchecked, 'Psalm crashed')]),
+        ]);
+
+        self::assertSame(<<<XML
+            <?xml version="1.0" encoding="UTF-8"?>
+            <testsuites>
+              <testsuite name="a" tests="4" failures="1" errors="1" skipped="1" time="0.310">
+                <testcase name="a/fixtures/0.php" classname="a" file="a/fixtures/0.php"/>
+                <testcase name="a/fixtures/1.php" classname="a" file="a/fixtures/1.php">
+                  <skipped message="a/fixtures/1.php:2: requires x"/>
+                </testcase>
+                <testcase name="a/fixtures/2.php" classname="a" file="a/fixtures/2.php">
+                  <failure message="a/fixtures/2.php:3: expected &quot;a&lt;b&gt;&quot;" type="fail">a/fixtures/2.php:3: expected "a&lt;b&gt;"
+            a/fixtures/2.php:4: bad \u{FFFD}\u{FFFD} byte</failure>
+                </testcase>
+                <testcase name="a/fixtures/3.php" classname="a" file="a/fixtures/3.php">
+                  <error message="a/fixtures/3.php:3: x" type="unchecked">a/fixtures/3.php:3: x
+            a/fixtures/3.php:4: y</error>
+                </testcase>
+              </testsuite>
+              <testsuite name="b" tests="2" failures="0" errors="2" skipped="0" time="0.310">
+                <testcase name="b" classname="b" file="b">
+                  <error message="b: Psalm crashed" type="unchecked">b: Psalm crashed</error>
+                </testcase>
+                <testcase name="b/fixtures/0.php" classname="b" file="b/fixtures/0.php">
+                  <error message="b/fixtures/0.php: The run proved nothing" type="unchecked">b/fixtures/0.php: The run proved nothing</error>
+                </testcase>
+              </testsuite>
+            </testsuites>
+
+            XML, (new JunitReporter())->render($result));
     }
 
     /** The parts a program reads, whose change needs a new version of the report. */

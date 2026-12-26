@@ -4,65 +4,131 @@ declare(strict_types=1);
 
 namespace Psalm\Tester\Cli;
 
+use Psalm\Tester\Machine;
+use Psalm\Tester\Report\GithubReporter;
 use Psalm\Tester\Report\JsonReporter;
+use Psalm\Tester\Report\JunitReporter;
 use Psalm\Tester\Report\TextReporter;
 use Psalm\Tester\RunRequest;
 use Psalm\Tester\Tester;
+use Symfony\Component\Console\Attribute\AsCommand;
+use Symfony\Component\Console\Command\Command;
+use Symfony\Component\Console\Exception\InvalidOptionException;
+use Symfony\Component\Console\Input\InputArgument;
+use Symfony\Component\Console\Input\InputInterface;
+use Symfony\Component\Console\Input\InputOption;
+use Symfony\Component\Console\Output\ConsoleOutputInterface;
+use Symfony\Component\Console\Output\OutputInterface;
+use Symfony\Component\Filesystem\Filesystem;
+use Symfony\Component\Filesystem\Path;
 
 /**
  * @internal
  */
-final readonly class RunCommand
+#[AsCommand('run', 'Check what Psalm reports in suites of fixtures')]
+final class RunCommand extends Command
 {
-    public const OPTIONS = ['--jobs', '--threads', '--format', '--psalm', '--plugin'];
-    public const FLAGS = ['--whole-suite' => '--whole-suite', '--no-cache' => '--no-cache', '--verbose' => '--verbose', '-v' => '--verbose'];
+    private const FORMATS = ['text', 'json', 'github'];
 
-    /**
-     * @param resource $out
-     * @param resource $err
-     */
     public function __construct(
-        private string $directory,
-        private mixed $out,
-        private mixed $err,
-        private string $program,
-    ) {}
+        private readonly string $directory,
+        private readonly string $program,
+    ) {
+        parent::__construct();
+    }
 
-    /**
-     * @throws \InvalidArgumentException a usage error
-     * @throws \RuntimeException
-     */
-    public function run(Options $options): int
+    #[\Override]
+    protected function configure(): void
     {
-        $format = $options->get('--format') ?? 'text';
+        $this
+            ->addArgument('path', InputArgument::IS_ARRAY, 'Suite directories, fixtures or directories inside fixtures/ (default: every suite in tests/psalm/)')
+            ->addOption('whole-suite', null, InputOption::VALUE_NONE, 'Analyse the whole suite of each path and only show the given fixtures')
+            ->addOption('jobs', null, InputOption::VALUE_REQUIRED, 'How many Psalm processes and worker threads run at once (default: what the cores and the free memory allow)')
+            ->addOption('threads', null, InputOption::VALUE_REQUIRED, 'Worker threads per suite (default: the free jobs, for large suites)')
+            ->addOption('no-cache', null, InputOption::VALUE_NONE, 'Run cold: do not keep Psalm\'s scan cache between runs')
+            ->addOption('format', null, InputOption::VALUE_REQUIRED, 'text, json or github (default: github under GitHub Actions, else text)', null, self::FORMATS)
+            ->addOption('log-junit', null, InputOption::VALUE_REQUIRED, 'Also write a JUnit XML report to this file')
+            ->addOption('psalm', null, InputOption::VALUE_REQUIRED, 'The Psalm to run (default: vendor/bin/psalm)')
+            ->addOption('plugin', null, InputOption::VALUE_REQUIRED, 'The class of the plugin under test (default: extra.psalm.pluginClass of composer.json)')
+            ->setHelp(<<<'TXT'
+                A path inside fixtures/ makes a scoped run: Psalm analyses only these fixtures and support/, and what
+                needs the whole suite is listed as not checked.
+
+                The first run after a change of the plugin, the config or the installed packages is cold, the second
+                one fills Psalm's scan cache, and later runs use it. <info>--no-cache</info> always runs cold.
+
+                <info>--format=github</info> prints the text and an annotation per mistake. <info>--log-junit</info> writes a test case per fixture.
+                <info>-v</info> also shows what passed, the skipped fixtures and the infos.
+
+                Exit codes: 0 every fixture passes, 2 a mismatch, 255 something was not checked, 1 a usage error.
+                TXT);
+    }
+
+    #[\Override]
+    protected function execute(InputInterface $input, OutputInterface $output): int
+    {
+        /** @var array{jobs: ?string, threads: ?string, format: ?string, log-junit: ?string, psalm: ?string, plugin: ?string, whole-suite: bool, no-cache: bool, ...} $options */
+        $options = $input->getOptions();
+        /** @var list<string> $paths */
+        $paths = $input->getArgument('path');
+        $format = $options['format'] ?? (Machine::variable('GITHUB_ACTIONS') === null ? 'text' : 'github');
+        $text = new TextReporter($output->isVerbose(), $this->program);
         $reporter = match ($format) {
-            'text' => new TextReporter($options->has('--verbose'), $this->program),
+            'text' => $text,
+            'github' => new GithubReporter($text),
             'json' => new JsonReporter(),
-            default => throw new \InvalidArgumentException(\sprintf('Unknown format %s: use text or json.', $format)),
+            default => throw new InvalidOptionException(\sprintf('--format takes %s, not %s.', \implode(', ', self::FORMATS), $format)),
         };
         $tester = new Tester($this->directory);
-        $selections = $tester->select($options->paths, $options->has('--whole-suite'));
-        $psalm = $options->get('--psalm');
-        $total = \count($selections);
-        $done = 0;
-        $isTerminal = \stream_isatty($this->err);
-        $progress = function () use ($total, $isTerminal, &$done): void {
-            if ($isTerminal) {
-                // cleared by the last one
-                \fwrite($this->err, ++$done === $total ? "\r\033[K" : \sprintf("\r%d of %d suites", $done, $total));
-            }
-        };
-
+        $selections = $tester->select($paths, $options['whole-suite']);
         $result = $tester->run(new RunRequest(
             $selections,
-            $options->positive('--jobs'),
-            $options->positive('--threads'),
-            !$options->has('--no-cache'),
-            $psalm === null || \str_starts_with($psalm, '/') ? $psalm : $this->directory . '/' . $psalm,
-            $options->get('--plugin'),
-        ), $progress);
-        \fwrite($this->out, $reporter->render($result));
+            self::positive('jobs', $options['jobs']),
+            self::positive('threads', $options['threads']),
+            !$options['no-cache'],
+            $options['psalm'] === null ? null : Path::makeAbsolute($options['psalm'], $this->directory),
+            $options['plugin'],
+        ), self::progress(\count($selections), $output));
+        $output->write($reporter->render($result), false, OutputInterface::OUTPUT_RAW);
+
+        if ($options['log-junit'] !== null) {
+            (new Filesystem())->dumpFile(Path::makeAbsolute($options['log-junit'], $this->directory), (new JunitReporter())->render($result));
+        }
 
         return $result->verdict()->exitCode();
+    }
+
+    /**
+     * @return \Closure(): void to call for each suite that has ended; shows how many on a terminal
+     */
+    private static function progress(int $total, OutputInterface $output): \Closure
+    {
+        $error = $output instanceof ConsoleOutputInterface ? $output->getErrorOutput() : null;
+        $done = 0;
+
+        return static function () use ($total, $error, &$done): void {
+            if ($error?->isDecorated() === true) {
+                // cleared by the last one
+                $error->write(++$done === $total ? "\r\033[K" : \sprintf("\r%d of %d suites", $done, $total), false, OutputInterface::OUTPUT_RAW);
+            }
+        };
+    }
+
+    /**
+     * @return ?positive-int
+     */
+    private static function positive(string $option, ?string $value): ?int
+    {
+        if ($value === null) {
+            return null;
+        }
+
+        $number = \preg_match('/^[1-9]\d{0,8}$/', $value) === 1 ? (int) $value : 0;
+
+        if ($number < 1) {
+            throw new InvalidOptionException(\sprintf('--%s takes a whole number from 1 up, not %s.', $option, $value));
+        }
+
+        return $number;
     }
 }

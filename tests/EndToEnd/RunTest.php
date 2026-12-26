@@ -7,6 +7,7 @@ namespace Psalm\Tester\Tests\EndToEnd;
 use PHPUnit\Framework\Attributes\RequiresPhpExtension;
 use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;
+use Psalm\Tester\Tests\RunsCommands;
 use Psalm\Tester\Tests\RunsSuites;
 use Psalm\Tester\Tests\SuiteCases;
 
@@ -15,21 +16,27 @@ use Psalm\Tester\Tests\SuiteCases;
  */
 final class RunTest extends TestCase
 {
+    use RunsCommands;
     use RunsSuites;
 
     private const CALLS = "<?php\nuse function Psalm\\Testing\\assertType;\n";
 
-    #[TestWith([[], 'No command given.'])]
-    #[TestWith([['walk'], 'Unknown command walk.'])]
-    #[TestWith([['run', '--fast'], 'Unknown option --fast.'])]
+    /**
+     * @param list<string> $arguments
+     */
+    #[TestWith([['walk'], 'Command "walk" is not defined.'])]
+    #[TestWith([['tests/Suites/example'], 'Command "tests/Suites/example" is not defined.'])]
+    #[TestWith([['run', '--fast'], 'The "--fast" option does not exist.'])]
+    #[TestWith([['run', '--local'], 'The "--local" option does not exist.'])]
     #[TestWith([['run', '--jobs=0', 'tests/Suites/example'], '--jobs takes a whole number from 1 up, not 0.'])]
-    #[TestWith([['run', '--psalm'], '--psalm needs a value.'])]
-    #[TestWith([['run', '--format=xml', 'tests/Suites/example'], 'Unknown format xml'])]
+    #[TestWith([['run', '--threads=x', 'tests/Suites/example'], '--threads takes a whole number from 1 up, not x.'])]
+    #[TestWith([['run', '--psalm'], 'The "--psalm" option requires a value.'])]
+    #[TestWith([['run', '--format=xml', 'tests/Suites/example'], '--format takes text, json, github, not xml.'])]
     #[TestWith([['run', '--psalm=nowhere', 'tests/Suites/example'], 'Psalm not found at'])]
     #[TestWith([['run', 'tests/Suites'], 'is not inside a suite'])]
     public function testAUsageErrorIsExitCode1(array $arguments, string $message): void
     {
-        [$exitCode, $output, $error] = $this->psalmTester($arguments);
+        [$exitCode, $output, $error] = $this->command($arguments);
 
         self::assertStringContainsString($message, $error);
         self::assertSame([1, ''], [$exitCode, $output]);
@@ -127,7 +134,7 @@ final class RunTest extends TestCase
     #[TestWith(['vendor/acme', 255, 'which is not the code of this project'])]
     public function testThePluginComesFromTheProject(string $directory, int $expectedExitCode, string $expected): void
     {
-        $root = $this->project($directory);
+        $root = $this->pluginProject($directory);
 
         [$exitCode, $output] = $this->psalmTester(['run', '--no-cache'], [], $root);
 
@@ -137,7 +144,7 @@ final class RunTest extends TestCase
 
     public function testAPluginThatIsNotLoadedIsUnchecked(): void
     {
-        $root = $this->project('src');
+        $root = $this->pluginProject('src');
         // Psalm reports what the fixtures expect without the plugin as well
         self::write($root . '/tests/psalm/example', [
             'psalm.xml' => (string) \preg_replace('~<plugins>.*</plugins>~s', '', SuiteCases::config()),
@@ -173,7 +180,7 @@ final class RunTest extends TestCase
 
     public function testAProjectWhoseAutoloaderFailsAnswersNothing(): void
     {
-        $root = $this->project('src');
+        $root = $this->pluginProject('src');
         self::write($root, ['vendor/autoload.php' => "<?php throw new Exception('no classes today');"]);
         self::write($root . '/tests/psalm/example', ['fixtures/A.php' => "<?php\n// psalm-tester: requires class A\n"]);
 
@@ -198,6 +205,52 @@ final class RunTest extends TestCase
         [$exitCode, $output] = $this->psalmTester(['run', '--no-cache', $suite . '/fixtures/A.php']);
         self::assertSame(0, $exitCode, $output);
         self::assertStringContainsString('not checked in a scoped run: Type coverage ', $output);
+    }
+
+    /**
+     * A CI step that forgot the command must not pass without a check.
+     */
+    public function testWithoutACommandItRuns(): void
+    {
+        $root = $this->pluginProject('src');
+        self::write($root . '/tests/psalm/example', ['fixtures/Answer.php' => "<?php\n"  . "\$_ = example_forbidden();\n"]);
+
+        self::assertSame(2, $this->psalmTester([], [], $root)[0]);
+    }
+
+    public function testASuiteThatCannotBeReadIsExitCode255(): void
+    {
+        $suite = $this->suite();
+        \chmod($suite . '/fixtures/Answer.php', 0);
+
+        if (\is_readable($suite . '/fixtures/Answer.php')) {
+            self::markTestSkipped('This user can read every file.');
+        }
+
+        [$exitCode, , $error] = $this->command(['run', $suite]);
+
+        self::assertSame(255, $exitCode, $error);
+        self::assertStringContainsString('Answer.php', $error);
+    }
+
+    public function testGithubActionsAndJunit(): void
+    {
+        $suite = $this->suite(['fixtures/A.php' => "<?php\n\$_ = example_forbidden();\n"]);
+        $junit = $this->directory() . '/new/junit.xml';
+
+        [$exitCode, $output] = $this->psalmTester(['run', '--no-cache', '--log-junit=' . $junit, $suite], ['GITHUB_ACTIONS' => 'true']);
+
+        self::assertSame(2, $exitCode);
+        self::assertStringContainsString("\n::error file=" . $suite . '/fixtures/A.php,line=2,col=6::unexpected ExampleForbiddenCall: example_forbidden() must not be called' . "\n", $output);
+        $xml = new \DOMDocument();
+        self::assertTrue($xml->load($junit));
+        $element = $xml->getElementsByTagName('testsuite')->item(0);
+        self::assertSame(['4', '1', '0'], \array_map(static fn(string $name): ?string => $element?->getAttribute($name), ['tests', 'failures', 'errors']));
+
+        [$exitCode, $output] = $this->psalmTester(['run', '--no-cache', '--format=text', $suite], ['GITHUB_ACTIONS' => 'true']);
+
+        self::assertSame(2, $exitCode);
+        self::assertStringNotContainsString('::', $output);
     }
 
     #[RequiresPhpExtension('pcntl')]
@@ -229,37 +282,6 @@ final class RunTest extends TestCase
     }
 
     /**
-     * A project of its own with the example plugin as Acme\Plugin, whose vendor/ uses the packages of this one.
-     *
-     * @param string $directory where the plugin lies
-     */
-    private function project(string $directory): string
-    {
-        $root = $this->directory();
-        $vendor = (string) \realpath(self::ROOT . '/vendor');
-        $rename = static fn(string $file): string => \str_replace('Psalm\Tester\Tests\Plugin', 'Acme', (string) \file_get_contents($file));
-        $files = [];
-
-        foreach (['Plugin', 'Hooks', 'ExampleForbiddenCall'] as $class) {
-            $files[$directory . '/' . $class . '.php'] = $rename(self::ROOT . '/tests/Plugin/' . $class . '.php');
-        }
-
-        foreach (['support/functions.php', 'fixtures/Answer.php', 'fixtures/Forbidden.php', 'fixtures/Nested/Scope.php', 'psalm.xml'] as $file) {
-            $files['tests/psalm/example/' . $file] = $rename(self::ROOT . '/tests/Suites/example/' . $file);
-        }
-
-        self::write($root, $files + [
-            'composer.json' => '{"autoload": {"psr-4": {"Acme\\\\": "src"}}, "extra": {"psalm": {"pluginClass": "Acme\\\\Plugin"}}}',
-            'vendor/autoload.php' => \sprintf('<?php $loader = require %s; $loader->addPsr4("Acme\\\\", %s); return $loader;', \var_export($vendor . '/autoload.php', true), \var_export($root . '/' . $directory, true)),
-            'vendor/bin/psalm' => \sprintf('<?php require %s;', \var_export($vendor . '/vimeo/psalm/psalm', true)),
-            'vendor/composer/installed.php' => \sprintf('<?php return require %s;', \var_export($vendor . '/composer/installed.php', true)),
-            'vendor/composer/autoload_psr4.php' => \sprintf('<?php return ["Acme\\\\" => %s];', \var_export($root . '/' . $directory, true)),
-        ]);
-
-        return $root;
-    }
-
-    /**
      * @param list<string> $arguments
      * @param array<string, string> $environment
      * @param ?string $directory a project; null for this package, whose plugin under test is the example plugin
@@ -277,7 +299,7 @@ final class RunTest extends TestCase
             [['file', '/dev/null', 'r'], ['file', $files[0], 'w'], ['file', $files[1], 'w']],
             $pipes,
             $directory ?? self::ROOT,
-            $environment + \getenv(),
+            $environment + \array_diff_key(\getenv(), ['GITHUB_ACTIONS' => true]),
         );
         self::assertIsResource($process);
 

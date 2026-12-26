@@ -26,5 +26,4 @@ use Psalm\Tester\Cli\Application;
     exit(1);
 })();
 
-/** @psalm-suppress ForbiddenCode the exit code is the result of the command */
-exit(Application::main());
+(new Application((string) \getcwd(), $argv[0] ?? 'psalm-tester'))->run();

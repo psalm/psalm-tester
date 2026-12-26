@@ -57,6 +57,37 @@ trait RunsSuites
     }
 
     /**
+     * A project of its own with the example plugin as Acme\Plugin, whose vendor/ uses the packages of this one.
+     *
+     * @param string $directory where the plugin lies
+     */
+    private function pluginProject(string $directory): string
+    {
+        $root = $this->directory();
+        $vendor = (string) \realpath(self::ROOT . '/vendor');
+        $rename = static fn(string $file): string => \str_replace('Psalm\Tester\Tests\Plugin', 'Acme', (string) \file_get_contents($file));
+        $files = [];
+
+        foreach (['Plugin', 'Hooks', 'ExampleForbiddenCall'] as $class) {
+            $files[$directory . '/' . $class . '.php'] = $rename(self::ROOT . '/tests/Plugin/' . $class . '.php');
+        }
+
+        foreach (['support/functions.php', 'fixtures/Answer.php', 'fixtures/Forbidden.php', 'fixtures/Nested/Scope.php', 'psalm.xml'] as $file) {
+            $files['tests/psalm/example/' . $file] = $rename(self::ROOT . '/tests/Suites/example/' . $file);
+        }
+
+        self::write($root, $files + [
+            'composer.json' => '{"autoload": {"psr-4": {"Acme\\\\": "src"}}, "extra": {"psalm": {"pluginClass": "Acme\\\\Plugin"}}}',
+            'vendor/autoload.php' => \sprintf('<?php $loader = require %s; $loader->addPsr4("Acme\\\\", %s); return $loader;', \var_export($vendor . '/autoload.php', true), \var_export($root . '/' . $directory, true)),
+            'vendor/bin/psalm' => \sprintf('<?php require %s;', \var_export($vendor . '/vimeo/psalm/psalm', true)),
+            'vendor/composer/installed.php' => \sprintf('<?php return require %s;', \var_export($vendor . '/composer/installed.php', true)),
+            'vendor/composer/autoload_psr4.php' => \sprintf('<?php return ["Acme\\\\" => %s];', \var_export($root . '/' . $directory, true)),
+        ]);
+
+        return $root;
+    }
+
+    /**
      * @param array<string, string> $files
      */
     private static function write(string $directory, array $files): void
