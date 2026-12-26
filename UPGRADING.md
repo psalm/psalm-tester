@@ -18,7 +18,7 @@ composer remove --dev alies-dev/psalm-tester
 | PHPUnit 11, 12 or 13 | No test framework |
 | `AliesDev\PsalmTester\` | `Psalm\Tester\` |
 | `vendor/bin/phpunit` | `vendor/bin/psalm-tester run` |
-| `phpunit --filter name` | `psalm-tester run tests/psalm/<suite>/fixtures/Name.php` |
+| `phpunit --filter name` | `psalm-tester run --filter name` |
 | `tests/.../*.phpt` | `tests/psalm/<suite>/fixtures/**/*.php` |
 | `--EXPECT--`, `--EXPECTF--` | `// error: IssueType "part of the message"` on the line of the error |
 | `@psalm-check-type-exact` | `assertType()`, which fails or is unchecked where Psalm ignored the tag |

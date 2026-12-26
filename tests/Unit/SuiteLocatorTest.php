@@ -19,9 +19,10 @@ final class SuiteLocatorTest extends TestCase
     /**
      * @param list<string> $paths
      * @param list<string> $expected
+     * @param list<string> $filters
      */
     #[DataProvider('providePaths')]
-    public function testLocate(array $paths, bool $wholeSuite, array $expected): void
+    public function testLocate(array $paths, bool $wholeSuite, array $expected, array $filters = []): void
     {
         $root = $this->project();
 
@@ -30,11 +31,11 @@ final class SuiteLocatorTest extends TestCase
             Files::relative($selection->suite->directory, $root),
             \count($selection->fixtures),
             $selection->scope !== null ? ' scoped' : ($selection->displayed !== null ? ' narrowed' : ''),
-        ), (new SuiteLocator($root))->locate($paths, $wholeSuite)));
+        ), (new SuiteLocator($root))->locate($paths, $wholeSuite, $filters)));
     }
 
     /**
-     * @return iterable<string, array{list<string>, bool, list<string>}>
+     * @return iterable<string, array{0: list<string>, 1: bool, 2: list<string>, 3?: list<string>}>
      */
     public static function providePaths(): iterable
     {
@@ -50,6 +51,13 @@ final class SuiteLocatorTest extends TestCase
         yield 'a fixture and its suite' => [[$a . '/fixtures/One.php', $a], false, [$a . ' 3']];
         yield 'two suites, sorted' => [['tests/psalm/b', $a . '/fixtures/One.php'], false, [$a . ' 1 scoped', 'tests/psalm/b 1']];
         yield 'a suite elsewhere' => [['other'], false, ['other 1']];
+        yield 'a filter over all suites' => [[], false, [$a . ' 1 scoped', 'tests/psalm/b 1'], ['two']];
+        yield 'one of two filters' => [[], false, [$a . ' 2 scoped'], ['^One', '^Sub/T.+E\.php$']];
+        yield 'a filter for a title' => [[], false, ['tests/psalm/b 1'], ['returns ~ a number']];
+        yield 'a filter for the whole of a suite' => [[$a], false, [$a . ' 3'], ['php']];
+        yield 'a filter and a directory' => [[$a . '/fixtures/Sub', 'other'], false, [$a . ' 1 scoped'], ['two']];
+        yield 'a filter, shown alone' => [[], true, [$a . ' 3 narrowed', 'tests/psalm/b 1 narrowed'], ['two']];
+        yield 'a filter and a directory, shown alone' => [[$a . '/fixtures/Sub'], true, [$a . ' 3 narrowed'], ['one', 'two']];
     }
 
     #[TestWith(['tests/psalm/a/fixtures/Empty', 'selects no fixture'])]
@@ -64,6 +72,18 @@ final class SuiteLocatorTest extends TestCase
         $this->expectExceptionMessage($message);
 
         $locator->locate([$path]);
+    }
+
+    #[TestWith([['Four', 'psalm/a'], 'No fixture has a path or title that matches Four or psalm/a.'])]
+    #[TestWith([['.', '(Two'], 'The filter (Two is not a valid regular expression: preg_match(): Compilation failed: missing closing parenthesis at offset 4.'])]
+    public function testAFilterThatFindsNothingIsAnError(array $filters, string $message): void
+    {
+        $locator = new SuiteLocator($this->project());
+
+        $this->expectException(\InvalidArgumentException::class);
+        $this->expectExceptionMessage($message);
+
+        $locator->locate([], false, $filters);
     }
 
     public function testALinkedFixtureBelongsToTheSuiteWithTheLink(): void
@@ -112,7 +132,7 @@ final class SuiteLocatorTest extends TestCase
             'tests/psalm/a/fixtures/Empty/README.md' => '',
             'tests/psalm/b/psalm.xml' => '<psalm><fileExtensions><extension name=".inc"/></fileExtensions></psalm>',
             'tests/psalm/b/fixtures/One.php' => '',
-            'tests/psalm/b/fixtures/Two.inc' => '',
+            'tests/psalm/b/fixtures/Two.inc' => '<?php // It returns ~ a number',
             'other/psalm.xml' => '<psalm/>',
             'other/fixtures/One.php' => '',
         ]);

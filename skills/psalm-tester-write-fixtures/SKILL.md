@@ -27,7 +27,7 @@ A fixture is a PHP file that Psalm analyses and never executes. It says which ty
 
 3. Run it: `vendor/bin/psalm-tester run --format=json tests/psalm/default/fixtures/Count/NeverNegative.php`.
 4. Prove that it tests something: break or disable the code under test and check that the fixture fails. Then restore it.
-5. Run everything once: `vendor/bin/psalm-tester run`. A run with a path leaves out what needs the whole suite.
+5. Run everything once: `vendor/bin/psalm-tester run`. A run with a path or `--filter` leaves out what needs the whole suite.
 
 ## Rules
 

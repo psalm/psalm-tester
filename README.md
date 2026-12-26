@@ -162,11 +162,12 @@ A directive is a `//` or `#` line before the first statement (`declare(strict_ty
 
 ### `run [options] [PATH ...]`
 
-A path is a suite directory, its `psalm.xml`, a fixture, or a directory inside `fixtures/`.
+A path is a suite directory, its `psalm.xml`, a fixture, or a directory inside `fixtures/`. A path that selects no fixture is a usage error, and so are filters that match none of the selected fixtures.
 
 | Option | |
 |---|---|
-| `--whole-suite` | Analyse the whole suite of each path and only show the given fixtures |
+| `--filter=PATTERN` | Only the fixtures whose path inside `fixtures/` or [title](#expectations) matches this regular expression, in upper or lower case. With several `--filter`, one of them has to match |
+| `--whole-suite` | Analyse the whole suite of each path or filter and only show the given fixtures |
 | `--jobs=N` | How many Psalm processes and worker threads run at once. Default: what the cores and the free memory allow |
 | `--threads=N` | Worker threads per suite, never more than `--jobs`. Default: the free jobs, for large suites |
 | `--no-cache` | Run [cold](#cache) |
@@ -180,7 +181,7 @@ The verdicts and the JSON report are the same for any `--jobs` and `--threads`.
 
 #### Scoped runs
 
-A fixture or a directory inside `fixtures/` makes a scoped run: Psalm analyses only these fixtures and `support/`, and the exit code covers only them. Issues that need the whole suite and issues in other files are listed and do not count:
+A fixture, a directory inside `fixtures/` or a `--filter` makes a scoped run of its suite, unless that is every fixture of the suite: Psalm analyses only these fixtures and `support/`, and the exit code covers only them. Issues that need the whole suite and issues in other files are listed and do not count:
 
 ```text
   not checked in a scoped run: 1 issue of a kind that needs the whole suite (ClassMustBeFinal 1)

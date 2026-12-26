@@ -34,6 +34,8 @@ final class RunTest extends TestCase
     #[TestWith([['run', '--format=xml', 'tests/Suites/example'], '--format takes text, json, github, not xml.'])]
     #[TestWith([['run', '--psalm=nowhere', 'tests/Suites/example'], 'Psalm not found at'])]
     #[TestWith([['run', 'tests/Suites'], 'is not inside a suite'])]
+    #[TestWith([['run', '--filter=Nothing', 'tests/Suites/example'], 'No fixture has a path or title that matches Nothing.'])]
+    #[TestWith([['run', '--filter=(', 'tests/Suites/example'], 'is not a valid regular expression'])]
     #[TestWith([['bless'], 'Not enough arguments (missing: "fixture").'])]
     #[TestWith([['bless', 'tests/Suites/example/psalm.xml'], 'is not a fixture'])]
     #[TestWith([['bless', 'tests/Suites/example/fixtures'], 'is not a fixture'])]
@@ -293,6 +295,37 @@ final class RunTest extends TestCase
         [$exitCode, $output] = $this->psalmTester(['run', '--no-cache', $suite . '/fixtures/A.php']);
         self::assertSame(0, $exitCode, $output);
         self::assertStringContainsString('not checked in a scoped run: Type coverage ', $output);
+    }
+
+    public function testAFilterRunsWhatItFindsInEachSuite(): void
+    {
+        $wrong = "<?php\n\$_ = example_forbidden();\n";
+        $titled = "<?php // Finds a needle\n\$_ = example_forbidden(); // error: ExampleForbiddenCall\n";
+        $suites = [
+            $this->suite(['fixtures/Needle.php' => $wrong, 'fixtures/Wrong.php' => $wrong], 'a'),
+            $this->suite(['fixtures/Titled.php' => $titled, 'fixtures/Other.php' => $titled], 'b'),
+            $this->suite(['fixtures/Wrong.php' => $wrong], 'c'),
+        ];
+
+        [$exitCode, $output, $error] = $this->command(['run', '--format=json', '--filter=^needle\.php$', '--filter=a NEEDLE', $suites[0], $suites[1] . '/fixtures/Titled.php', $suites[2]]);
+
+        self::assertSame(2, $exitCode, $error);
+        /** @var array{suites: list<array{scope: array{fixtures: int}, files: list<array{file: string, kind: string, verdict: string}>}>} $report */
+        $report = \json_decode($output, true);
+        self::assertSame([1, 1], \array_column(\array_column($report['suites'], 'scope'), 'fixtures'));
+        $verdicts = [];
+
+        foreach (\array_merge(...\array_column($report['suites'], 'files')) as $file) {
+            if ($file['kind'] === 'fixture') {
+                $verdicts[\basename($file['file'])] = $file['verdict'];
+            }
+        }
+
+        \ksort($verdicts);
+        self::assertSame(
+            ['Needle.php' => 'fail', 'Titled.php' => 'pass'],
+            $verdicts,
+        );
     }
 
     /**

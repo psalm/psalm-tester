@@ -9,7 +9,7 @@ The first release of `psalm/tester`, which replaces `alies-dev/psalm-tester`. It
 ### Added
 
 - `psalm-tester run` checks suites of plain PHP fixtures (`tests/psalm/<suite>/`) with `psalm --test`. Exit code 0 when everything passes, 2 for a mismatch, 255 when something was not checked.
-- Scoped runs: a fixture or a directory inside `fixtures/` analyses only these fixtures and `support/`. `--whole-suite` analyses the whole suite and narrows the output.
+- Scoped runs: a fixture, a directory inside `fixtures/` or `--filter=PATTERN` analyses only these fixtures and `support/`. `--whole-suite` analyses the whole suite and narrows the output.
 - `// psalm-tester: requires` directives skip a fixture whose package, PHP version, extension or class is missing.
 - Suites run beside each other, with worker threads for large ones. `--jobs` and `--threads` set the limits.
 - Suites that take Psalm 3 seconds or more keep its scan cache between runs, while nothing but fixtures changes. `--no-cache` turns this off.

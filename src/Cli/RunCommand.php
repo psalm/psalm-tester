@@ -42,7 +42,8 @@ final class RunCommand extends Command
     {
         $this
             ->addArgument('path', InputArgument::IS_ARRAY, 'Suite directories, fixtures or directories inside fixtures/ (default: every suite in tests/psalm/)')
-            ->addOption('whole-suite', null, InputOption::VALUE_NONE, 'Analyse the whole suite of each path and only show the given fixtures')
+            ->addOption('filter', null, InputOption::VALUE_REQUIRED | InputOption::VALUE_IS_ARRAY, 'Only the fixtures whose path inside fixtures/ or title matches this regular expression, in any case. Several: one of them has to match')
+            ->addOption('whole-suite', null, InputOption::VALUE_NONE, 'Analyse the whole suite of each path or filter and only show the given fixtures')
             ->addOption('jobs', null, InputOption::VALUE_REQUIRED, 'How many Psalm processes and worker threads run at once (default: what the cores and the free memory allow)')
             ->addOption('threads', null, InputOption::VALUE_REQUIRED, 'Worker threads per suite, at most as many as jobs (default: the free jobs, for large suites)')
             ->addOption('no-cache', null, InputOption::VALUE_NONE, 'Run cold: do not keep Psalm\'s scan cache between runs')
@@ -51,7 +52,7 @@ final class RunCommand extends Command
             ->addOption('psalm', null, InputOption::VALUE_REQUIRED, 'The Psalm to run (default: vendor/bin/psalm)')
             ->addOption('plugin', null, InputOption::VALUE_REQUIRED, 'The class of the plugin under test (default: extra.psalm.pluginClass of composer.json)')
             ->setHelp(<<<'TXT'
-                A path inside fixtures/ makes a scoped run: Psalm analyses only these fixtures and support/, and what
+                A path inside fixtures/ or a <info>--filter</info> makes a scoped run: Psalm analyses only these fixtures and support/, and what
                 needs the whole suite is listed as not checked.
 
                 A suite that takes Psalm 3 seconds or more has a scan cache. The first run after a change of a file is cold, the second
@@ -67,7 +68,7 @@ final class RunCommand extends Command
     #[\Override]
     protected function execute(InputInterface $input, OutputInterface $output): int
     {
-        /** @var array{jobs: ?string, threads: ?string, format: ?string, log-junit: ?string, psalm: ?string, plugin: ?string, whole-suite: bool, no-cache: bool, ...} $options */
+        /** @var array{jobs: ?string, threads: ?string, format: ?string, log-junit: ?string, psalm: ?string, plugin: ?string, filter: list<string>, whole-suite: bool, no-cache: bool, ...} $options */
         $options = $input->getOptions();
         /** @var list<string> $paths */
         $paths = $input->getArgument('path');
@@ -81,7 +82,7 @@ final class RunCommand extends Command
         };
         $tester = new Tester($this->directory);
         $junit = $options['log-junit'] === null ? null : Path::makeAbsolute($options['log-junit'], $this->directory);
-        $selections = $tester->select($paths, $options['whole-suite']);
+        $selections = $tester->select($paths, $options['whole-suite'], $options['filter']);
         $result = $tester->run(new RunRequest(
             $selections,
             self::positive('jobs', $options['jobs']),
@@ -93,7 +94,7 @@ final class RunCommand extends Command
         ), self::progress(\count($selections), $output));
         $output->write($reporter->render($result), false, OutputInterface::OUTPUT_RAW);
 
- if ($junit !== null) {
+        if ($junit !== null) {
             (new Filesystem())->dumpFile($junit, (new JunitReporter())->render($result));
         }
 

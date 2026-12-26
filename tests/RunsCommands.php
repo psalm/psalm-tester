@@ -50,7 +50,7 @@ trait RunsCommands
         foreach ($arguments as $argument) {
             if (\str_starts_with($argument, '--')) {
                 [$option, $value] = \explode('=', $argument, 2) + [1 => null];
-                $input[$option] = $value;
+                $input[$option] = $option === '--filter' ? [...$input[$option] ?? [], $value] : $value;
             } else {
                 $input[$command === 'bless' ? 'fixture' : 'path'][] = $argument;
             }

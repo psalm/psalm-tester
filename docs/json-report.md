@@ -110,7 +110,7 @@ A problem in the source of such a file has one of the kinds that `details` uses 
 | `kind` | `fixture` or `support` |
 | `title`, `description` | From the comments at the top of the file, `""` when there are none |
 | `verdict` | `pass`, `fail`, `unchecked` or `skipped` |
-| `displayed` | `false` for the fixtures that `--whole-suite` with a path does not show |
+| `displayed` | `false` for the fixtures that `--whole-suite` with a path or a filter does not show |
 | `reasons`, `notes` | Texts: why it does not pass, and infos |
 | `details` | The same as data: `file`, `kind`, `line` (or `null`), `column` (or `null`), `message`, and the keys below |
 

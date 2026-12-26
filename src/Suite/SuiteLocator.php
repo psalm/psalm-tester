@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Psalm\Tester\Suite;
 
+use Psalm\Tester\Files;
 use Symfony\Component\Filesystem\Path;
 
 /**
@@ -22,10 +23,12 @@ final readonly class SuiteLocator
      *
      * @param list<string> $paths absolute or relative to the project directory
      * @param bool $wholeSuite analyse the whole suite of each path and only narrow what is printed
+     * @param list<string> $filters of what the paths select, only the fixtures that one of these regular expressions finds
      * @return non-empty-list<Selection> sorted by suite directory
      * @throws \InvalidArgumentException
+     * @throws \RuntimeException when a file of a suite cannot be read
      */
-    public function locate(array $paths, bool $wholeSuite = false): array
+    public function locate(array $paths, bool $wholeSuite = false, array $filters = []): array
     {
         /** @var array<string, Suite> $suites by directory */
         $suites = [];
@@ -78,7 +81,59 @@ final readonly class SuiteLocator
             };
         }
 
-        return $selections;
+        return $filters === [] ? $selections : $this->filter($selections, $wholeSuite, $filters);
+    }
+
+    /**
+     * @param list<Selection> $selections
+     * @param non-empty-list<string> $filters
+     * @return non-empty-list<Selection>
+     */
+    private function filter(array $selections, bool $wholeSuite, array $filters): array
+    {
+        foreach ($filters as $filter) {
+            // also one that no text would get to
+            self::isFound([$filter], '');
+        }
+
+        $filtered = [];
+
+        foreach ($selections as $selection) {
+            $suite = $selection->suite;
+            $contents = Snapshot::take($suite)->contents;
+            $found = \array_values(\array_filter($selection->fixtures, fn(string $fixture): bool => $selection->displays($fixture) && (
+                // a linked file is known by the name in the reports
+                self::isFound($filters, Files::relative(Files::relative($fixture, $suite->directory . '/fixtures'), $this->root))
+                || self::isFound($filters, FixtureHead::parse($contents[$fixture])->title)
+            )));
+
+            if ($found !== []) {
+                $filtered[] = $wholeSuite ? Selection::whole($suite, $found) : Selection::scoped($suite, $found);
+            }
+        }
+
+        return $filtered === [] ? throw new \InvalidArgumentException(\sprintf('No fixture has a path or title that matches %s.', \implode(' or ', $filters))) : $filtered;
+    }
+
+    /**
+     * @param non-empty-list<string> $filters
+     */
+    private static function isFound(array $filters, string $text): bool
+    {
+        foreach ($filters as $filter) {
+            // a delimiter that nobody types
+            $found = @\preg_match("\x01" . $filter . "\x01i", $text);
+
+            if ($found === false) {
+                throw new \InvalidArgumentException(\sprintf('The filter %s is not a valid regular expression: %s.', $filter, \error_get_last()['message'] ?? \preg_last_error_msg()));
+            }
+
+            if ($found === 1) {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     /**

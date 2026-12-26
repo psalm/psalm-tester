@@ -51,12 +51,14 @@ final readonly class Tester
     /**
      * @param list<string> $paths suite directories, their psalm.xml, fixtures or directories inside fixtures/; none for every tests/psalm/<suite>/psalm.xml
      * @param bool $wholeSuite analyse the whole suite of each path and only narrow what is displayed
+     * @param list<string> $filters regular expressions without delimiters, in any case: of what the paths select, only the fixtures whose path inside fixtures/ or title one of them finds
      * @return non-empty-list<Selection>
-     * @throws \InvalidArgumentException when a path selects nothing
+     * @throws \InvalidArgumentException when a path or all filters select nothing
+     * @throws \RuntimeException when a file of a suite cannot be read
      */
-    public function select(array $paths = [], bool $wholeSuite = false): array
+    public function select(array $paths = [], bool $wholeSuite = false, array $filters = []): array
     {
-        return (new SuiteLocator($this->root))->locate($paths, $wholeSuite);
+        return (new SuiteLocator($this->root))->locate($paths, $wholeSuite, $filters);
     }
 
     /**
