@@ -263,7 +263,10 @@ final class RunTest extends TestCase
     public function testAnInterruptedRunLeavesNothingBehind(int $signal, int $jobs): void
     {
         // scoped runs write a copy of psalm.xml; with one job the second suite never starts
-        $suites = [$this->suite([], 'a'), $this->suite([], 'b')];
+        $files = ['psalm.xml' => SuiteCases::config('', 'autoloader="slow.php"'), 'slow.php' => '<?php sleep(30);'];
+        $suites = [$this->suite($files, 'a'), $this->suite($files, 'b')];
+        // they run in the order of their paths
+        \sort($suites);
         $isStarted = static fn(string $suite): bool => \glob($suite . '/.psalm-tester-*') !== [];
         $temporary = $this->directory();
         $process = \proc_open(
@@ -281,9 +284,11 @@ final class RunTest extends TestCase
 
         \usleep(200_000);
         self::assertSame([true, $jobs > 1], \array_map($isStarted, $suites));
+        $interrupted = \microtime(true);
         \proc_terminate($process, $signal);
 
         self::assertSame(128 + $signal, \proc_close($process));
+        self::assertLessThan(10, \microtime(true) - $interrupted, 'it waited for Psalm');
         self::assertSame([false, false], \array_map($isStarted, $suites));
         $commands = (string) \shell_exec('ps -A -o command=');
         self::assertStringNotContainsString($suites[0], $commands);
