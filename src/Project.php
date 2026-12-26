@@ -45,14 +45,6 @@ final readonly class Project
         return \is_string($class) ? ltrim($class, '\\') : null;
     }
 
-    public function name(): ?string
-    {
-        /** @var mixed $name */
-        $name = $this->composer['name'] ?? null;
-
-        return \is_string($name) ? $name : null;
-    }
-
     /**
      * What Composer calls the kind of the package, such as `library` or `psalm-plugin`.
      */

@@ -78,40 +78,10 @@ final class InitCiCommand extends Command
             throw new \RuntimeException(\sprintf('Failed to read %s.', self::TEMPLATE));
         }
 
-        (new Filesystem())->dumpFile($path, strtr($template, ["__ENV__\n" => $this->environment($project), '__PHP_VERSION__' => self::lowestPhp($project->phpConstraint()), '__SOURCES__' => self::patterns($project)]));
+        (new Filesystem())->dumpFile($path, strtr($template, ['__PHP_VERSION__' => self::lowestPhp($project->phpConstraint()), '__SOURCES__' => self::patterns($project)]));
         $output->writeln(['Wrote ' . self::WORKFLOW, 'It runs on pull requests. Its comments tell how to add pushes to the main branch and a matrix of dependencies.']);
 
         return 0;
-    }
-
-    /**
-     * The version of a package that Psalm itself requires, such as psalm/plugin-phpunit: a CI job has no branch to take
-     * it from, and Composer refuses to install a Psalm that this package does not fit.
-     */
-    private function environment(Project $project): string
-    {
-        /** @var mixed $psalm */
-        $psalm = json_decode((string) @file_get_contents($project->vendorDirectory() . '/vimeo/psalm/composer.json'), true);
-
-        if (!\is_array($psalm) || !\is_array($psalm['require'] ?? null) || !isset($psalm['require'][(string) $project->name()])) {
-            return '';
-        }
-
-        $branch = $this->git('refs/remotes/origin/HEAD') ?? $this->git('HEAD') ?? 'main';
-
-        return "    env:\n      # Psalm requires this package: Composer has to know its version, and cannot tell it in CI\n"
-            . '      COMPOSER_ROOT_VERSION: dev-' . (string) preg_replace('~^origin/~', '', $branch) . "\n";
-    }
-
-    /**
-     * The branch that a symbolic ref names.
-     */
-    private function git(string $ref): ?string
-    {
-        /** @psalm-suppress ForbiddenCode a fixed command in the directory of the developer */
-        $branch = trim((string) shell_exec('git -C ' . escapeshellarg($this->directory) . ' symbolic-ref --short ' . $ref . ' 2>/dev/null'));
-
-        return $branch === '' ? null : $branch;
     }
 
     /**

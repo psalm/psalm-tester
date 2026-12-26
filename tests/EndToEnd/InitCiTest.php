@@ -90,30 +90,6 @@ final class InitCiTest extends TestCase
         self::assertSame(['pull_request' => null, 'push' => ['branches' => ['main']]], $on);
     }
 
-    /**
-     * Composer cannot install such a package in CI without knowing its version.
-     *
-     * @param list<string> $git
-     */
-    #[TestWith([['init -q -b trunk', 'symbolic-ref refs/remotes/origin/HEAD refs/remotes/origin/master'], 'psalm/plugin-acme', 'dev-master'])]
-    #[TestWith([['init -q -b trunk'], 'psalm/plugin-acme', 'dev-trunk'])]
-    #[TestWith([[], 'psalm/plugin-acme', 'dev-main'])]
-    #[TestWith([['init -q -b trunk'], 'acme/plugin', null])]
-    public function testTheRootVersionOfAPackageThatPsalmRequires(array $git, string $package, ?string $expected): void
-    {
-        $root = $this->directory();
-        self::write($root, ['composer.json' => '{"name": "' . $package . '"}', 'vendor/vimeo/psalm/composer.json' => '{"require": {"psalm/plugin-acme": "^1.3"}}']);
-
-        foreach ($git as $command) {
-            exec('git -C ' . escapeshellarg($root) . ' ' . $command);
-        }
-
-        self::assertSame(0, $this->command(['init-ci'], $root)[0]);
-        $workflow = Yaml::parseFile($root . self::WORKFLOW);
-        self::assertSame($expected === null ? null : ['COMPOSER_ROOT_VERSION' => $expected], $workflow['jobs']['psalm-tester']['env'] ?? null);
-        self::assertCount(4, self::steps($root));
-    }
-
     public function testAWorkflowThatExistsIsKept(): void
     {
         $root = $this->directory();

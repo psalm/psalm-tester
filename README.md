@@ -307,6 +307,7 @@ jobs:
   psalm-tester:
     name: psalm-tester
     runs-on: ubuntu-latest
+    # env: { COMPOSER_ROOT_VERSION: dev-master }  # when vimeo/psalm itself requires this package; use your branch alias, e.g. 4.x-dev
     # To test the oldest and the newest dependencies, use a matrix and `composer update` below:
     # strategy:
     #   matrix:
@@ -347,7 +348,7 @@ jobs:
 
 Under GitHub Actions `run` annotates the pull request. For other services, `--log-junit=FILE` writes a report that most of them can show.
 
-In the repository of a package that Psalm itself requires, such as `psalm/plugin-phpunit`, the workflow also sets `COMPOSER_ROOT_VERSION`. Without it, Composer cannot install Psalm there.
+In the repository of a package that Psalm itself requires, Composer cannot install Psalm without `COMPOSER_ROOT_VERSION`. Uncomment the line in the workflow and set the version that your branch stands for: `dev-master` for `psalm/plugin-phpunit`, `4.x-dev` for `psalm/plugin-laravel`.
 
 On PHP 8.4 and later, the oldest dependencies of Psalm crash its worker processes. Test the lowest versions on PHP 8.2 or 8.3.
 
