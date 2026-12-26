@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Psalm\Tester\Tests\Unit;
 
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;
 use Psalm\Tester\Plan\RunPlan;
 use Psalm\Tester\Produce\Receipt;
@@ -178,6 +179,20 @@ final class ReporterTest extends TestCase
         $result = new RunResult('/p', '7.54.0', [self::suite('a', ["<?php /* \e */ f();" => [new Finding('unexpected_issue', Verdict::Fail, 'A: b', 1, 15)]])]);
 
         self::assertStringContainsString("    1 | <?php /* \\x1B */ f();\n      |                  ^ A: b\n", (new TextReporter())->render($result));
+    }
+
+    /**
+     * Bytes that look like the start of a UTF-8 character and are none.
+     */
+    #[TestWith(["\xED\xA0\x9B", "\xED\xA0\\x9B"])]
+    #[TestWith(["\xF4\x90\x80\x9B", "\xF4\\x90\\x80\\x9B"])]
+    #[TestWith(["\xFF", "\xFF"])]
+    public function testInvalidUtf8BeforeTheColumn(string $bytes, string $shown): void
+    {
+        $source = '<?php /* ' . $bytes . ' */ f();';
+        $result = new RunResult('/p', '7.54.0', [self::suite('a', [$source => [new Finding('unexpected_issue', Verdict::Fail, 'A: b', 1, 1 + (int) strpos($source, 'f()'))]])]);
+
+        self::assertStringContainsString('    1 | <?php /* ' . $shown . " */ f();\n      | " . str_repeat(' ', \strlen('<?php /* ' . $shown . ' */ ')) . "^ A: b\n", (new TextReporter())->render($result));
     }
 
     public function testGithub(): void
