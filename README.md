@@ -373,8 +373,8 @@ Fastest of several runs with Psalm 7.53 on a 16 core M4 that was also doing othe
 
 | Suites | Cold | Filling the cache | Warm |
 |---|---|---|---|
-| psalm-plugin-phpunit: 13 suites, 483 fixtures | 3.2 s | 6.0 s | 2.7 s |
-| psalm-plugin-laravel: 5 suites, 1,099 fixtures | 9.9 s | 13.4 s | 6.0 s |
+| psalm-plugin-phpunit: 13 suites, 483 fixtures | 3.3 s | 4.5 s | 2.5 s |
+| psalm-plugin-laravel: 5 suites, 1,099 fixtures | 10.2 s | 15.3 s | 6.3 s |
 
 - Every suite starts Psalm and boots the plugin once more. Add a fixture to an existing suite when its config fits.
 - A run takes at least as long as its slowest suite. Large suites get worker threads, one more per 48 fixtures and at most 8.
