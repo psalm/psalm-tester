@@ -192,27 +192,22 @@ final readonly class ConfigCopy
                 continue;
             }
 
-            if ($child->localName === 'directory' && $plan->isScoped() && self::isElsewhere($child, $plan, $base)) {
-                $project->removeChild($child);
-
-                continue;
-            }
-
             // Psalm analyses a <file> also when <ignoreFiles> names it
-            $files = $child->localName === 'directory' ? null : self::files($child->getAttribute('name'), $base, $omitted);
-            $left = \array_filter($files ?? [], static fn(string $file): bool => $plan->isScoped() ? isset($wanted[$file]) : !isset($omitted[$file]));
+            $paths = $child->localName === 'directory'
+                ? ($plan->isScoped() ? self::directories($child->getAttribute('name'), $base, $plan->suite->directory) : null)
+                : self::files($child->getAttribute('name'), $base, $plan->isScoped() ? $wanted : null, $omitted);
 
-            if ($files === null || $files === $left) {
+            if ($paths === null) {
                 $isEmpty = false;
 
                 continue;
             }
 
-            foreach ($left as $file) {
+            foreach ($paths as $path) {
                 $isEmpty = false;
                 $copy = $child->cloneNode(true);
                 \assert($copy instanceof \DOMElement);
-                $copy->setAttribute('name', $file);
+                $copy->setAttribute('name', $path);
                 $project->insertBefore($copy, $child);
             }
 
@@ -235,52 +230,78 @@ final readonly class ConfigCopy
     }
 
     /**
-     * Whether a directory of the project has nothing to do with the suite, as that of the plugin's own code.
+     * What a `<directory>` of the project has in common with fixtures/ and support/.
+     *
+     * @return ?list<string> null when it lies in them, or when it is not there, which Psalm reports
+     * @throws \RuntimeException
      */
-    private static function isElsewhere(\DOMElement $directory, RunPlan $plan, string $base): bool
+    private static function directories(string $name, string $base, string $suite): ?array
     {
-        $name = $directory->getAttribute('name');
-        $path = \realpath(Path::makeAbsolute($name, $base));
+        // a wildcard for any depth means nothing at the end, as in Psalm
+        $path = Path::makeAbsolute((string) \preg_replace('~(?:/\*\*)+/?$~', '', $name), $base);
 
-        // what a wildcard or a link leads to is left to Psalm
-        if ($path === false || \str_contains($name, '*') || $directory->hasAttribute('resolveSymlinks')) {
-            return false;
+        if (\str_contains($path, '**')) {
+            throw self::cannotNarrow('directory', $name);
         }
 
-        foreach ([$plan->suite->directory . '/fixtures', $plan->suite->directory . '/support', ...$plan->fixtures] as $wanted) {
-            if (\str_starts_with($wanted . '/', $path . '/') || \str_starts_with($path . '/', $wanted . '/')) {
-                return false;
+        $found = \str_contains($path, '*') ? \glob($path, \GLOB_ONLYDIR) : [$path];
+        $directories = \array_values(\array_filter(\array_map('realpath', $found === false ? [] : $found)));
+        $common = [];
+        $isInside = $directories !== [];
+
+        foreach ($directories as $directory) {
+            foreach ([$suite . '/fixtures', $suite . '/support'] as $own) {
+                if (\str_starts_with($directory . '/', $own . '/')) {
+                    $common[] = $directory;
+
+                    continue 2;
+                }
+            }
+
+            $isInside = false;
+
+            foreach ([$suite . '/fixtures', $suite . '/support'] as $own) {
+                if (\str_starts_with($own . '/', $directory . '/') && \is_dir($own)) {
+                    $common[] = $own;
+                }
             }
         }
 
-        return true;
+        return $isInside || $directories === [] ? null : $common;
     }
 
     /**
-     * The files that a `<file>` of the project names.
+     * The files that a `<file>` of the project names and the run does not leave out.
      *
+     * @param ?array<string, true> $wanted the only files of a scoped run, by path
      * @param array<string, mixed> $omitted by path
-     * @return ?list<string> null when there is nothing to leave out of it, or nothing at all, which Psalm reports
+     * @return ?list<string> null for all of them, or when there is none, which Psalm reports
      * @throws \RuntimeException
      */
-    private static function files(string $name, string $base, array $omitted): ?array
+    private static function files(string $name, string $base, ?array $wanted, array $omitted): ?array
     {
         $path = Path::makeAbsolute($name, $base);
 
-        if (!\str_contains($name, '**')) {
-            $files = \str_contains($name, '*') ? \glob($path) : [$path];
-            $files = \array_values(\array_filter(\array_map('realpath', $files === false ? [] : $files)));
-
-            return $files === [] ? null : $files;
-        }
-
-        foreach (\array_keys($omitted) as $file) {
-            if (\fnmatch(\str_replace('**/', '*', $path), $file)) {
-                throw new \RuntimeException(\sprintf('psalm.xml names the fixtures as <file name="%s"/>, out of which no single one can be left: use a <directory>, or run the whole suite.', $name));
+        if (\str_contains($name, '**')) {
+            foreach (\array_keys($omitted) as $file) {
+                if ($wanted !== null || \fnmatch(\str_replace('**/', '*', $path), $file)) {
+                    throw self::cannotNarrow('file', $name);
+                }
             }
+
+            return null;
         }
 
-        return null;
+        $files = \str_contains($name, '*') ? \glob($path) : [$path];
+        $files = \array_values(\array_filter(\array_map('realpath', $files === false ? [] : $files)));
+        $left = \array_values(\array_filter($files, static fn(string $file): bool => $wanted === null ? !isset($omitted[$file]) : isset($wanted[$file])));
+
+        return $files === $left ? null : $left;
+    }
+
+    private static function cannotNarrow(string $element, string $name): \RuntimeException
+    {
+        return new \RuntimeException(\sprintf('psalm.xml names <%s name="%s"/>, of which no part can be left out: name directories without `**`, or run the whole suite.', $element, $name));
     }
 
     /**

@@ -62,6 +62,7 @@ final class ConfigCopyTest extends TestCase
             'psalm.xml' => '<psalm xmlns="https://getpsalm.org/schema/config" ' . $attributes . '><projectFiles>' . $project . '</projectFiles></psalm>',
             'Extra.php' => '<?php',
             'fixtures/strict/A.php' => '<?php',
+            'data/D.php' => '<?php',
         ]);
         $suite = Suite::load($directory);
         $selection = Selection::scoped($suite, [$directory . '/fixtures/Answer.php']);
@@ -83,14 +84,21 @@ final class ConfigCopyTest extends TestCase
             $directories . '<directory name="support"/><ignoreFiles allowMissingFiles="true"><file name="x"/></ignoreFiles>',
             $directories . '<directory name="support"/><ignoreFiles allowMissingFiles="true"><file name="x"/>UNSELECTED</ignoreFiles>',
         ];
-        yield 'a directory around the suite' => ['<directory name=".."/>', '<directory name=".."/><ignoreFiles>UNSELECTED</ignoreFiles>'];
+        yield 'a directory around the suite' => ['<directory name=".."/>', '<directory name="SUITE/fixtures"/><directory name="SUITE/support"/><ignoreFiles>UNSELECTED</ignoreFiles>'];
+        yield 'a directory around the suite with attributes' => [
+            '<directory name="." useStrictTypes="true" resolveSymlinks="true"/>',
+            '<directory name="SUITE/fixtures" useStrictTypes="true" resolveSymlinks="true"/><directory name="SUITE/support" useStrictTypes="true" resolveSymlinks="true"/><ignoreFiles>UNSELECTED</ignoreFiles>',
+        ];
+        yield 'directories with a wildcard' => ['<directory name="*" ignoreTypeStats="true"/>', '<directory name="SUITE/fixtures" ignoreTypeStats="true"/><directory name="SUITE/support" ignoreTypeStats="true"/><ignoreFiles>UNSELECTED</ignoreFiles>'];
+        yield 'any depth at the end of a directory' => ['<directory name="fixtures/**"/>', '<directory name="fixtures/**"/><ignoreFiles>UNSELECTED</ignoreFiles>'];
         yield 'code elsewhere goes' => ['<directory name="/usr"/><file name="Extra.php"/><directory name="fixtures"/>', '<directory name="fixtures"/><ignoreFiles>UNSELECTED</ignoreFiles>'];
         yield 'files with a wildcard' => ['<file name="fixtures/*.php"/>', '<file name="SUITE/fixtures/Answer.php"/><ignoreFiles>UNSELECTED</ignoreFiles>'];
         yield 'one file' => ['<file name="fixtures/Answer.php"/>', '<file name="fixtures/Answer.php"/><ignoreFiles>UNSELECTED</ignoreFiles>'];
         yield 'paths relative to the project' => ['<file name="Answer.php"/><file name="Forbidden.php"/>', '<file name="Answer.php"/><ignoreFiles>UNSELECTED</ignoreFiles>', 'resolveFromConfigFile="false"'];
     }
 
-    #[TestWith(['<file name="fixtures/**/*.php"/>', 'use a <directory>, or run the whole suite'])]
+    #[TestWith(['<file name="fixtures/**/*.php"/>', 'of which no part can be left out'])]
+    #[TestWith(['<directory name="../**/fixtures"/>', 'of which no part can be left out'])]
     #[TestWith(['<file name="fixtures/Forbidden.php"/>', 'None of the selected files is in <projectFiles>'])]
     public function testAProjectThatCannotBeNarrowed(string $project, string $message): void
     {

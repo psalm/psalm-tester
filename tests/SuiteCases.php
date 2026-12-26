@@ -321,6 +321,17 @@ final class SuiteCases
             ['fixtures/Answer.php'],
         );
 
+        yield 'a fixture that uses another file of the project' => new SuiteCase(
+            [
+                'psalm.xml' => \str_replace(['<directory name="fixtures"/>', '<directory name="support"/>'], ['<directory name="."/>', ''], self::config()),
+                'Other.php' => "<?php\nfunction of_other(): int { return 1; }\n",
+                'fixtures/A.php' => self::USE . "assertType('int', of_other());\n",
+            ],
+            2,
+            ['fail fixtures/A.php: assert_type@3, unexpected_issue@3'],
+            ['fixtures/A.php'],
+        );
+
         yield 'issues that need the whole suite' => new SuiteCase(
             [
                 'psalm.xml' => self::config('', 'findUnusedIssueHandlerSuppression="true"', '<issueHandlers><UndefinedFunction><errorLevel type="suppress"><file name="fixtures/Forbidden.php"/></errorLevel></UndefinedFunction></issueHandlers>'),

@@ -186,7 +186,7 @@ A fixture or a directory inside `fixtures/` makes a scoped run: Psalm analyses o
   not checked in a scoped run: 1 issue of a kind that needs the whole suite (ClassMustBeFinal 1)
 ```
 
-Psalm still reads the whole `<projectFiles>`: a selected fixture keeps the attributes of its `<directory>`, and one that the config leaves out is unchecked.
+A selected fixture keeps the attributes of its `<directory>` in `<projectFiles>`, and one that the config leaves out is unchecked. So is the run when a name with `**` cannot be narrowed to the selection.
 
 A comment that expects such an issue (unused code, `ClassMustBeFinal`) leaves its fixture unchecked. Use `--whole-suite` for it.
 
