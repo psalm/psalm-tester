@@ -28,6 +28,7 @@ final class Application extends ConsoleApplication
         $this->addCommands([
             new RunCommand($directory, $program),
             new BlessCommand($directory, $program),
+            new InitCommand($directory, $program),
         ]);
         // not the list of commands, which would end a CI step without a command with 0
         $this->setDefaultCommand('run');
