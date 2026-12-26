@@ -200,6 +200,19 @@ final class ProjectTest extends TestCase
         self::assertDirectoryDoesNotExist($root . '/cache/gone');
     }
 
+    #[TestWith(['{"extra": {"psalm": {"pluginClass": "Acme\\\Plugin"}},}'])]
+    #[TestWith([''])]
+    #[TestWith(['"text"'])]
+    public function testAnInvalidComposerJsonIsAnError(string $composer): void
+    {
+        $root = $this->project(['composer.json' => $composer]);
+
+        $this->expectException(\InvalidArgumentException::class);
+        $this->expectExceptionMessage($root . '/composer.json is not a JSON object');
+
+        new Project($root);
+    }
+
     public function testACommitOfTheProjectIsNoNewWorld(): void
     {
         $installed = static fn(string $root, string $psalm): array => ['vendor/composer/installed.php' => '<?php return ["versions" => ["acme/plugin" => ["reference" => "' . $root . '", "install_path" => __DIR__ . "/../.."], "vimeo/psalm" => ["pretty_version" => "7.54.0", "reference" => "' . $psalm . '", "install_path" => __DIR__ . "/../vimeo/psalm"]]];'];

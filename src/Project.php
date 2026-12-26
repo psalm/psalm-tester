@@ -18,13 +18,20 @@ final readonly class Project
 
     /**
      * @param string $root real path
+     * @throws \InvalidArgumentException when composer.json cannot be read, which would leave the plugin unknown
      */
     public function __construct(public string $root)
     {
         // the file itself: COMPOSER may name another one for the plugin's own use
+        $file = $root . '/composer.json';
         /** @var mixed $composer */
-        $composer = json_decode((string) @file_get_contents($root . '/composer.json'), true);
-        $this->composer = \is_array($composer) ? $composer : [];
+        $composer = file_exists($file) ? json_decode((string) @file_get_contents($file), true) : [];
+
+        if (!\is_array($composer)) {
+            throw new \InvalidArgumentException(\sprintf('%s is not a JSON object, or cannot be read.', $file));
+        }
+
+        $this->composer = $composer;
     }
 
     /**
