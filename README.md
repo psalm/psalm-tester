@@ -239,7 +239,7 @@ FAIL  tests/psalm/default/fixtures/Forbidden.php
       |                 ^ Psalm reported no AcmeForbiddenCall "must not be called" on line 5
 ```
 
-If the line has that error with another message, the finding says so: `the message differs: expected a part "may not be called", Psalm reported "acme_forbidden() must not be called"`.
+If the line has that error with another message, the finding says so: `the message differs: expected a part "may not be called", Psalm reported "acme_forbidden() must not be called"`. If the error is an `info` there, it says that too: `Psalm reported AcmeForbiddenCall as info on line 5, and a marker takes errors only`.
 
 An unchecked fixture:
 
@@ -273,7 +273,7 @@ Exit code 0.
 | 0 | Every fixture passes. Skipped fixtures do not count |
 | 2 | A mismatch: a wrong type, a missing or an unexpected error, a malformed comment, an unfilled `?`, type coverage below `minTypeCoverage` |
 | 255 | Something was not checked, so it is not known to pass: a file or call Psalm did not analyse, a crash, a plugin that was not loaded, a suite without any expectation, a file that changed during the run |
-| 1 | A usage error, such as an unknown option or a path that selects no fixture, or a refused `bless` |
+| 1 | A usage error, such as an unknown option or a path that selects no fixture, or a refused `bless` or `init` |
 
 255 wins over 2, and 2 over 0, across all suites.
 

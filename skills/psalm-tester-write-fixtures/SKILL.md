@@ -65,5 +65,5 @@ vendor/bin/psalm-tester run --format=json | jq -r '.suites[] | .problems[].messa
 ```
 
 - `whole_suite_marker`: the fixture expects an issue such as `UnusedClass`. Run it with `--whole-suite`.
-- An error that you expect but that is missing can have the level `info`: `run -v` shows it.
+- `Psalm reported X as info on line N`: raise X to an error in the `psalm.xml` of a suite, see the rules above.
 - The report format is in `vendor/psalm/tester/docs/json-report.md`, and what comments and `assertType()` accept is in [Psalm's documentation](https://psalm.dev/docs/running_psalm/command_line_usage/#testing-what-psalm-reports).
