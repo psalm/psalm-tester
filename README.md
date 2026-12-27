@@ -12,7 +12,7 @@ composer require --dev psalm/tester
 
 | | 0.2 |
 |---|---|
-| Psalm | `^6.23.2` or `^7.54`, the first versions with all of `psalm --test` that psalm/tester needs. See [Psalm 6](#psalm-6) |
+| Psalm | `^6.24` or `^7.55`, the first versions with all of `psalm --test` that psalm/tester needs. See [Psalm 6](#psalm-6) |
 | PHP | `^8.2` |
 | Systems | Linux and macOS, with `ext-posix`: the package installs without it, as on Windows, but runs no suite there. `ext-pcntl` is optional: without it there are no worker threads, and after Ctrl+C the Psalm processes go on to their end and temporary files stay |
 
@@ -177,7 +177,7 @@ A path is a suite directory, its `psalm.xml`, a fixture, or a directory inside `
 | `--whole-suite` | Analyse the whole suite of each path or filter and only show the given fixtures |
 | `--jobs=N` | How many Psalm processes and worker threads run at once. Default: what the cores and the free memory allow |
 | `--threads=N` | Worker threads per suite, never more than `--jobs`. Default: the free jobs, for large suites |
-| `--memory-limit=SIZE` | Memory of each Psalm process and worker thread, such as `512M` or `8G`. Default: `4G`. A suite that needs more is unchecked. The limit is not one of the whole run, which can take it once per job. `-1` for no limit |
+| `--memory-limit=SIZE` | Memory of each Psalm process and worker thread, such as `512M` or `8G`. Default: Psalm's own variable [`PSALM_MEMORY_LIMIT`](https://psalm.dev/docs/running_psalm/command_line_usage/#memory-limit), else `4G`. A suite that needs more is unchecked. The limit is not one of the whole run, which can take it once per job. `-1` for no limit |
 | `--no-cache` | Run [cold](#cache) |
 | `--format=FORMAT` | `text`, [`json`](docs/json-report.md) or `github` (the text and an annotation per mistake). Default: `github` in GitHub Actions, else `text` |
 | `--log-junit=FILE` | Also write a JUnit XML report, with one test case per fixture |
@@ -385,7 +385,7 @@ Psalm scans a changed fixture again, but not the others. If your plugin reads on
 
 ## Psalm 6
 
-Suites work the same on Psalm 6.23.2 and later. Versions 6.23.0 and 6.23.1 are not supported: they can pass although there is an error in code that they skipped. One suite can run on both majors, and `// psalm-tester: requires vimeo/psalm ^7` limits a fixture to one. What is different on Psalm 6:
+Suites work the same on Psalm 6.24 and later. One suite can run on both majors, and `// psalm-tester: requires vimeo/psalm ^7` limits a fixture to one. What is different on Psalm 6:
 
 - **Code after an error.** Psalm 6 stops at some errors, such as `NullReference`, and skips the rest of the block. That is unchecked (255), also when a comment expects the error. Put such an error at the end of its function, or into a fixture of its own. The rest of the same expression is not analysed either, and nothing tells you: when `$x` is `null`, `$x->go(missing()); // error: NullReference` passes, while Psalm 7 reports `missing()` too. Give such arguments a statement of their own. An `assertType()` in that place is unchecked (255).
 - **Taint analysis.** With `runTaintAnalysis="true"`, Psalm 6 does not report unused variables, `foreach` values and parameters, `ComplexFunction` and `ComplexMethod`. A comment that expects one fails, and one that no comment expects stays unseen. Test them in another suite.

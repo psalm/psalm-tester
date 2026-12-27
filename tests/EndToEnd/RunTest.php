@@ -29,7 +29,6 @@ final class RunTest extends TestCase
     #[TestWith([['run', '--local'], 'The "--local" option does not exist.'])]
     #[TestWith([['run', '--jobs=0', 'tests/Suites/example'], '--jobs takes a whole number from 1 up, not 0.'])]
     #[TestWith([['run', '--threads=x', 'tests/Suites/example'], '--threads takes a whole number from 1 up, not x.'])]
-    #[TestWith([['run', '--memory-limit=lots', 'tests/Suites/example'], '--memory-limit takes a size such as 512M or 8G, or -1, not lots.'])]
     #[TestWith([['run', '--psalm'], 'The "--psalm" option requires a value.'])]
     #[TestWith([['run', '--format=xml', 'tests/Suites/example'], '--format takes text, json, github, not xml.'])]
     #[TestWith([['run', '--psalm=nowhere', 'tests/Suites/example'], 'Psalm not found at'])]
@@ -506,7 +505,7 @@ final class RunTest extends TestCase
     public function testTheFullOutputOfACrashIsOnlyForThisUser(): void
     {
         $directory = $this->directory();
-        self::write($directory, ['src/Psalm/Internal/Testing/TestRun.php' => "'selection'", 'psalm' => "#!/usr/bin/env php\n<?php if (in_array('--version', \$argv)) { exit('Psalm 7.54.0'); } echo str_repeat(\"line\\n\", 30); exit(9);"]);
+        self::write($directory, ['src/Psalm/Internal/CliUtils.php' => "'PSALM_MEMORY_LIMIT'", 'psalm' => "#!/usr/bin/env php\n<?php if (in_array('--version', \$argv)) { exit('Psalm 7.54.0'); } echo str_repeat(\"line\\n\", 30); exit(9);"]);
 
         [, $output] = $this->psalmTester(['run', '--no-cache', '--psalm=' . $directory . '/psalm', $this->suite()], ['TMPDIR' => $directory]);
 
@@ -593,15 +592,21 @@ final class RunTest extends TestCase
         self::assertStringNotContainsString($suites[1], $commands);
     }
 
-    public function testAPluginThatTakesAllMemoryIsUnchecked(): void
+    /**
+     * @param list<string> $options
+     */
+    #[TestWith([['--memory-limit=300M'], '', 'Allowed memory size of 314572800 bytes exhausted'])]
+    #[TestWith([[], '300M', 'Allowed memory size of 314572800 bytes exhausted'], 'the variable of Psalm')]
+    #[TestWith([['--memory-limit=300M'], '1G', 'Allowed memory size of 314572800 bytes exhausted'], 'the option wins')]
+    #[TestWith([['--memory-limit=lots'], '', 'cannot set the memory limit to "lots"'], 'a limit that PHP cannot read')]
+    public function testAPluginThatTakesAllMemoryIsUnchecked(array $options, string $variable, string $expected): void
     {
         $suite = $this->suite(['fixtures/Endless.php' => "<?php\n\$_ = example_endless();\n", 'support/endless.php' => "<?php\nfunction example_endless(): int { return 1; }\n"]);
 
-        [$exitCode, $output] = $this->psalmTester(['run', '--no-cache', '--memory-limit=300M', $suite]);
+        [$exitCode, $output] = $this->psalmTester(['run', '--no-cache', ...$options, $suite], ['PSALM_MEMORY_LIMIT' => $variable]);
 
         self::assertSame(255, $exitCode, $output);
-        self::assertStringContainsString('Allowed memory size of 314572800 bytes exhausted', $output);
-        self::assertStringContainsString('pass --memory-limit', $output);
+        self::assertStringContainsString($expected, $output);
     }
 
     #[RequiresPhpExtension('pcntl')]
@@ -674,7 +679,7 @@ final class RunTest extends TestCase
     {
         $directory = $this->directory();
         self::write($directory, ['crash-mine.txt' => 'mine']);
-        self::write($directory . '/psalm', ['src/Psalm/Internal/Testing/TestRun.php' => "'selection'", 'psalm' => "#!/usr/bin/env php\n<?php if (in_array('--version', \$argv)) { exit('Psalm 7.54.0'); } echo 'See {$directory}/crash-mine.txt'; exit(9);"]);
+        self::write($directory . '/psalm', ['src/Psalm/Internal/CliUtils.php' => "'PSALM_MEMORY_LIMIT'", 'psalm' => "#!/usr/bin/env php\n<?php if (in_array('--version', \$argv)) { exit('Psalm 7.54.0'); } echo 'See {$directory}/crash-mine.txt'; exit(9);"]);
 
         [$exitCode, $output] = $this->psalmTester(['run', '--no-cache', '--psalm=' . $directory . '/psalm/psalm', $this->suite()]);
 

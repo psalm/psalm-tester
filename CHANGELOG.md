@@ -11,6 +11,9 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Ste
 
 ### Changed
 
+- Psalm 6.24 or 7.55 is the lowest version, the first ones that read `PSALM_MEMORY_LIMIT`.
+- `PSALM_MEMORY_LIMIT` sets the memory limit of Psalm when `--memory-limit` does not. The default of 4 GB overrode it.
+
 Some runs that passed fail now, since a part of them was never checked:
 
 - A `.php` fixture without `<?php` fails. All of it is text to PHP, so Psalm read none of its expectations.
