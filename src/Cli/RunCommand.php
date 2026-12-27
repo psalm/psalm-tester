@@ -42,7 +42,7 @@ final class RunCommand extends Command
     {
         $this
             ->addArgument('path', InputArgument::IS_ARRAY, 'Suite directories, fixtures or directories inside fixtures/ (default: every suite in tests/psalm/)')
-            ->addOption('filter', null, InputOption::VALUE_REQUIRED | InputOption::VALUE_IS_ARRAY, 'Only the fixtures whose path inside fixtures/ or title matches this regular expression, in any case. Several: one of them has to match')
+            ->addOption('filter', null, InputOption::VALUE_REQUIRED | InputOption::VALUE_IS_ARRAY, 'Only the fixtures whose path inside fixtures/ or title matches this regular expression, in any case. Several: those that one of them matches')
             ->addOption('whole-suite', null, InputOption::VALUE_NONE, 'Analyse the whole suite of each path or filter and only show the given fixtures')
             ->addOption('jobs', null, InputOption::VALUE_REQUIRED, 'How many Psalm processes and worker threads run at once (default: what the cores and the free memory allow)')
             ->addOption('threads', null, InputOption::VALUE_REQUIRED, 'Worker threads per suite, at most as many as jobs (default: the free jobs, for large suites)')

@@ -57,7 +57,7 @@ final class SuiteLocatorTest extends TestCase
         yield 'a filter for the whole of a suite' => [[$a], false, [$a . ' 3'], ['php']];
         yield 'a filter and a directory' => [[$a . '/fixtures/Sub', 'other'], false, [$a . ' 1 scoped'], ['two']];
         yield 'a filter, shown alone' => [[], true, [$a . ' 3 narrowed', 'tests/psalm/b 1 narrowed'], ['two']];
-        yield 'a filter and a directory, shown alone' => [[$a . '/fixtures/Sub'], true, [$a . ' 3 narrowed'], ['one', 'two']];
+        yield 'a filter and a directory, shown alone' => [[$a . '/fixtures/Sub'], true, [$a . ' 3 narrowed'], ['two', 'three']];
     }
 
     #[TestWith(['tests/psalm/a/fixtures/Empty', 'selects no fixture'])]
@@ -75,6 +75,7 @@ final class SuiteLocatorTest extends TestCase
     }
 
     #[TestWith([['Four', 'psalm/a'], 'No fixture has a path or title that matches Four or psalm/a.'])]
+    #[TestWith([['One', 'Tow'], 'No fixture has a path or title that matches Tow.'])]
     #[TestWith([['.', '(Two'], 'The filter (Two is not a valid regular expression: preg_match(): Compilation failed: missing closing parenthesis at offset 4.'])]
     public function testAFilterThatFindsNothingIsAnError(array $filters, string $message): void
     {

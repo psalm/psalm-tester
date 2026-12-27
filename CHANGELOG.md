@@ -12,6 +12,7 @@ Some runs that passed fail now, since a part of them was never checked:
 - A fixture that calls another function named `assertType()`, such as the one of PHPStan, fails. It passed with any type where that function exists. The message names the missing import.
 - `requires php 8.3` and `requires vendor/package <=2` fail. Composer reads them as 8.3.0 and 2.0.0, so the fixture was skipped on 8.3.1 or 2.1. Write `8.3.*` or `<3`, or all three numbers for one exact version.
 - A stub that `psalm.xml` names and that has a syntax error, or no `<?php`, fails. Psalm leaves out what it cannot read in a stub and says nothing. The stubs that a plugin adds itself are not looked at.
+- Each `--filter` has to match a fixture, or the run ends with exit code 1. A misspelled one was passed over beside one that matched.
 
 ## 0.2.0 (2026-12-27)
 
