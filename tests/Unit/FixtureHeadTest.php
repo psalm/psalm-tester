@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Psalm\Tester\Tests\Unit;
 
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;
 use Psalm\Tester\Requirement\Requirement;
 use Psalm\Tester\Suite\FixtureHead;
@@ -75,6 +76,41 @@ final class FixtureHeadTest extends TestCase
         yield 'an unknown word' => ['// psalm-tester: needs a/b'];
         yield 'php without a constraint' => ['// psalm-tester: requires php'];
         yield 'no constraint of Composer' => ['// psalm-tester: requires a/b ~~1'];
+    }
+
+    #[TestWith(['8.3', 'Composer reads `8.3` as `8.3.0`, which does not hold on the versions after 8.3.0: write `8.3.*`, or `8.3.0` if you mean that version'])]
+    #[TestWith(['=8', 'reads `=8` as `8.0.0`, which does not hold on the versions after 8.0.0: write `8.*`, or `8.0.0`'])]
+    #[TestWith(['^6 || 7', 'reads `7` as `7.0.0`, which does not hold on the versions after 7.0.0: write `7.*`'])]
+    #[TestWith(['>=8.2 <= 8.3', 'reads `<=8.3` as `<=8.3.0`, which does not hold on the versions after 8.3.0: write `<8.4`, or `<=8.3.0`'])]
+    #[TestWith(['<=12', 'write `<13`, or `<=12.0.0`'])]
+    #[TestWith(['8.1 - 8.2 || 8.3', 'reads `8.3` as'])]
+    #[TestWith(['8.3|8.4.*', 'reads `8.3` as'])]
+    #[TestWith(['>8,v9.1', 'reads `v9.1` as `9.1.0`'])]
+    public function testAConstraintThatHoldsForOnePatchVersionOnly(string $constraint, string $message): void
+    {
+        $head = FixtureHead::parse("<?php\n// psalm-tester: requires a/b " . $constraint);
+
+        self::assertSame([], $head->requirements);
+        self::assertStringContainsString($message, $head->problems[0]['message'] ?? '');
+    }
+
+    #[TestWith(['8.3.1'])]
+    #[TestWith(['<=8.3.1'])]
+    #[TestWith(['8.3.*'])]
+    #[TestWith(['~8.3'])]
+    #[TestWith(['^6 || ^7'])]
+    #[TestWith(['>= 8.2 <8.4'])]
+    #[TestWith(['>8.2,<9'])]
+    #[TestWith(['8.2 - 8.3'])]
+    #[TestWith(['8 - 9 || ^11'])]
+    #[TestWith(['!=8.3'])]
+    #[TestWith(['8.3-dev'])]
+    #[TestWith(['8.3.x-dev'])]
+    #[TestWith(['dev-main'])]
+    #[TestWith(['<12.60 || >=13 <13.10'])]
+    public function testOtherConstraints(string $constraint): void
+    {
+        self::assertSame([], FixtureHead::parse("<?php\n// psalm-tester: requires a/b " . $constraint)->problems);
     }
 
     public function testAWordAboutTheTesterIsNoDirective(): void

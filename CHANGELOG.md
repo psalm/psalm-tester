@@ -10,6 +10,7 @@ Some runs that passed fail now, since a part of them was never checked:
 
 - A `.php` fixture without `<?php` fails. All of it is text to PHP, so Psalm read none of its expectations.
 - A fixture that calls another function named `assertType()`, such as the one of PHPStan, fails. It passed with any type where that function exists. The message names the missing import.
+- `requires php 8.3` and `requires vendor/package <=2` fail. Composer reads them as 8.3.0 and 2.0.0, so the fixture was skipped on 8.3.1 or 2.1. Write `8.3.*` or `<3`, or all three numbers for one exact version.
 
 ## 0.2.0 (2026-12-27)
 
