@@ -29,6 +29,7 @@ final class RunTest extends TestCase
     #[TestWith([['run', '--local'], 'The "--local" option does not exist.'])]
     #[TestWith([['run', '--jobs=0', 'tests/Suites/example'], '--jobs takes a whole number from 1 up, not 0.'])]
     #[TestWith([['run', '--threads=x', 'tests/Suites/example'], '--threads takes a whole number from 1 up, not x.'])]
+    #[TestWith([['run', '--memory-limit=lots', 'tests/Suites/example'], '--memory-limit takes a size such as 512M or 8G, or -1, not lots.'])]
     #[TestWith([['run', '--psalm'], 'The "--psalm" option requires a value.'])]
     #[TestWith([['run', '--format=xml', 'tests/Suites/example'], '--format takes text, json, github, not xml.'])]
     #[TestWith([['run', '--psalm=nowhere', 'tests/Suites/example'], 'Psalm not found at'])]
@@ -529,6 +530,17 @@ final class RunTest extends TestCase
         $commands = (string) shell_exec('ps -A -o command=');
         self::assertStringNotContainsString($suites[0], $commands);
         self::assertStringNotContainsString($suites[1], $commands);
+    }
+
+    public function testAPluginThatTakesAllMemoryIsUnchecked(): void
+    {
+        $suite = $this->suite(['fixtures/Endless.php' => "<?php\n\$_ = example_endless();\n", 'support/endless.php' => "<?php\nfunction example_endless(): int { return 1; }\n"]);
+
+        [$exitCode, $output] = $this->psalmTester(['run', '--no-cache', '--memory-limit=300M', $suite]);
+
+        self::assertSame(255, $exitCode, $output);
+        self::assertStringContainsString('Allowed memory size of 314572800 bytes exhausted', $output);
+        self::assertStringContainsString('pass --memory-limit', $output);
     }
 
     #[RequiresPhpExtension('pcntl')]
