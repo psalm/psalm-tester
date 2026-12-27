@@ -14,8 +14,8 @@ use Psalm\Type;
 use Psalm\Type\Union;
 
 /**
- * example_answer() returns 42, a call to example_forbidden() is an error, one to example_crash() crashes Psalm, and one
- * to example_rewrite() changes the analysed file.
+ * example_answer() returns 42, a call to example_forbidden() is an error, one to example_crash() crashes Psalm, one to
+ * example_endless() takes all memory, and one to example_rewrite() changes the analysed file.
  */
 final class Hooks implements FunctionReturnTypeProviderInterface, AfterFunctionCallAnalysisInterface
 {
@@ -42,6 +42,9 @@ final class Hooks implements FunctionReturnTypeProviderInterface, AfterFunctionC
             case 'example_exit':
                 echo '[]';
                 exit(0);
+            case 'example_endless':
+                for ($all = [];; $all[] = str_repeat('x', 1_000_000));
+
             case 'example_rewrite':
                 file_put_contents($source->getFilePath(), "\n", FILE_APPEND);
 

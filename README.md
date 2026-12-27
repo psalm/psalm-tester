@@ -169,6 +169,7 @@ A path is a suite directory, its `psalm.xml`, a fixture, or a directory inside `
 | `--whole-suite` | Analyse the whole suite of each path or filter and only show the given fixtures |
 | `--jobs=N` | How many Psalm processes and worker threads run at once. Default: what the cores and the free memory allow |
 | `--threads=N` | Worker threads per suite, never more than `--jobs`. Default: the free jobs, for large suites |
+| `--memory-limit=SIZE` | Memory of each Psalm process and worker thread, such as `512M` or `8G`. Default: `4G`. A suite that needs more is unchecked. The limit is not one of the whole run, which can take it once per job. `-1` for no limit |
 | `--no-cache` | Run [cold](#cache) |
 | `--format=FORMAT` | `text`, [`json`](docs/json-report.md) or `github` (the text and an annotation per mistake). Default: `github` in GitHub Actions, else `text` |
 | `--log-junit=FILE` | Also write a JUnit XML report, with one test case per fixture |
@@ -188,7 +189,7 @@ A run of a whole suite with skipped fixtures writes a copy of `psalm.xml` beside
 
 ### `bless FIXTURE ... [--local]`
 
-Replaces `assertType('?', $x)` with the type Psalm infers and `// error: ?` with the errors that the comment is about and no other comment takes. It runs the whole suite, prints the diff, writes the files and runs the suite again. `--no-cache`, `--psalm` and `--plugin` work as for `run`.
+Replaces `assertType('?', $x)` with the type Psalm infers and `// error: ?` with the errors that the comment is about and no other comment takes. It runs the whole suite, prints the diff, writes the files and runs the suite again. `--no-cache`, `--memory-limit`, `--psalm` and `--plugin` work as for `run`.
 
 It writes nothing and exits with 1 when a `?` cannot be filled, when something in the suite was not checked, when a file changed since Psalm read it, and in CI. Agents and some terminals set the variable `CI` on a developer's machine: pass `--local` there.
 

@@ -82,7 +82,7 @@ final readonly class Tester
         $project = new Project($this->root);
         $psalm = Capabilities::of($request->psalm ?? $project->vendorDirectory() . '/bin/psalm');
         $slots = $request->slots ?? Machine::slots();
-        $producer = $this->producer ?? new NativeProducer($psalm, $this->root, $cancellation->getCancellation());
+        $producer = $this->producer ?? new NativeProducer($psalm, $this->root, $cancellation->getCancellation(), $request->memoryLimit);
         $autoloadFiles = $psalm->autoloadFiles($project);
         $plugin = PluginUnderTest::of($project, $request->plugin, $autoloadFiles);
         $plans = (new Planner($slots, $psalm->canFork, $request->threads))->plan(
