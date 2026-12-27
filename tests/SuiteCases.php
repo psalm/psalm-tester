@@ -132,6 +132,16 @@ final class SuiteCases
             ['fail fixtures/A.php: placeholder_assert_type@3, unexpected_issue@4, placeholder_marker@4'],
         );
 
+        yield 'a function of another tool with the name assertType' => new SuiteCase(
+            [
+                'support/more.php' => "<?php\nnamespace PHPStan\\Testing;\nfunction assertType(string \$type, mixed \$value): void { echo \$type, gettype(\$value); }\nfunction f(): void { assertType('int', 1); \\PHPStan\\Testing\\assertType('int', 1); }\n",
+                'fixtures/A.php' => "<?php\nuse function PHPStan\\Testing\\assertType;\nassertType('int', example_answer());\n",
+                'fixtures/B.php' => "<?php\nuse function PHPStan\\Testing\\assertType as other;\nother('int', example_answer());\n",
+            ],
+            2,
+            ['fail fixtures/A.php: other_assert_type@3'],
+        );
+
         yield 'a call through a string' => new SuiteCase(
             ['fixtures/A.php' => "<?php\n\$check = 'Psalm\\Testing\\assertType';\n\$check('int', example_answer());\n"],
             2,

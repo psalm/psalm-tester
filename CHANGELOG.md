@@ -9,6 +9,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Ste
 Some runs that passed fail now, since a part of them was never checked:
 
 - A `.php` fixture without `<?php` fails. All of it is text to PHP, so Psalm read none of its expectations.
+- A fixture that calls another function named `assertType()`, such as the one of PHPStan, fails. It passed with any type where that function exists. The message names the missing import.
 
 ## 0.2.0 (2026-12-27)
 

@@ -8,6 +8,7 @@ use Psalm\Tester\Plan\RunPlan;
 use Psalm\Tester\Produce\Evidence;
 use Psalm\Tester\Produce\Issue;
 use Psalm\Tester\Produce\Receipt;
+use Psalm\Tester\Suite\AssertTypeCalls;
 use Psalm\Tester\Suite\FixtureHead;
 
 /**
@@ -184,6 +185,10 @@ final class Verifier
         // another extension can have a scanner of its own, for templates
         if (!$isSupport && !$head->hasCode && strtolower(pathinfo($file, PATHINFO_EXTENSION)) === 'php') {
             $findings[] = new Finding('no_code', Verdict::Fail, 'The file has no `<?php`, so all of it is text and nothing in it is checked. Start it with `<?php`, or move it out of fixtures/ if it is no test');
+        }
+
+        foreach ($isSupport ? [] : AssertTypeCalls::others($plan->snapshot->contents[$file] ?? '') as $line => $name) {
+            $findings[] = new Finding('other_assert_type', Verdict::Fail, \sprintf('This calls %s(), which checks nothing here: add `use function Psalm\Testing\assertType;`. If you mean the other function, import it under another name', $name), $line);
         }
 
         foreach ($isSupport ? $head->requirements : [] as $requirement) {
