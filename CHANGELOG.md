@@ -7,11 +7,13 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Ste
 ### Added
 
 - Psalm 6.23.1 and later is supported, beside Psalm 7.54 and later. 6.23.0 is not, since its `psalm --test` hid errors. See [what is different on Psalm 6](README.md#psalm-6).
+- The [JSON report](docs/json-report.md) has the kind `code_not_analysed`: Psalm 6 skipped the code after an error, which makes the run unchecked (exit code 255).
 
 ### Changed
 
 - One scan cache is kept per suite, not two, which halves the disk space.
 - `// psalm-tester requires ...` without the colon, or with a space before it, fails. It was read as a part of the description, so the fixture ran everywhere.
+- When a scoped run misses an error that a comment in `support/` or another project file expects, the message suggests `--whole-suite`: a fixture that is not selected may cause it.
 
 ### Fixed
 
