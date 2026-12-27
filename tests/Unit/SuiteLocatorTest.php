@@ -87,6 +87,32 @@ final class SuiteLocatorTest extends TestCase
         $locator->locate([], false, $filters);
     }
 
+    public function testADirectoryIsNotOneThatStartsWithItsName(): void
+    {
+        $root = $this->project();
+        self::write($root, ['tests/psalm/a/fixtures/Subject/A.php' => "<?php\n"]);
+
+        self::assertCount(2, (new SuiteLocator($root))->locate(['tests/psalm/a/fixtures/Sub'])[0]->fixtures);
+    }
+
+    public function testADirectoryThatCannotBeEnteredIsNoReasonToPass(): void
+    {
+        $root = $this->project();
+        chmod($root . '/tests/psalm/b', 0o600);
+
+        if (is_executable($root . '/tests/psalm/b')) {
+            self::markTestSkipped('This user can enter every directory.');
+        }
+
+        try {
+            $this->expectException(\RuntimeException::class);
+            $this->expectExceptionMessage('tests/psalm/b cannot be entered');
+            (new SuiteLocator($root))->locate([]);
+        } finally {
+            chmod($root . '/tests/psalm/b', 0o700);
+        }
+    }
+
     public function testALinkedFixtureBelongsToTheSuiteWithTheLink(): void
     {
         $root = $this->project();

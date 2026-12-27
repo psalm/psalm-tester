@@ -176,6 +176,22 @@ final class RunTest extends TestCase
     }
 
     /**
+     * Something went wrong after Psalm wrote that all is well.
+     */
+    public function testAPsalmThatEndsOtherwiseThanItsReceiptSaysIsUnchecked(): void
+    {
+        $suite = $this->suite([
+            'boot.php' => '<?php final class Last { public function __destruct() { exit(3); } } $GLOBALS["last"] = new Last();',
+            'psalm.xml' => SuiteCases::config('', 'autoloader="boot.php"'),
+        ]);
+
+        [$exitCode, $output] = $this->psalmTester(['run', '--no-cache', $suite]);
+
+        self::assertSame(255, $exitCode, $output);
+        self::assertStringContainsString('Psalm ended with exit code 3, its receipt says 0', $output);
+    }
+
+    /**
      * The selected fixture has no expectation, so its verdict rests on the one that is left out.
      */
     public function testAControlLeftOutThatChangesDuringTheRunIsUnchecked(): void
@@ -266,6 +282,19 @@ final class RunTest extends TestCase
         self::assertStringContainsString('1 skipped: requires vimeo/psalm <6, installed ', $output);
         self::assertStringContainsString("1 skipped: requires class Acme\\Nothing, which does not exist here\n", $output);
         self::assertStringContainsString("1 skipped: requires class Psalm\\Plugin\\PluginEntryPointInterface, which is an interface here\n", $output);
+    }
+
+    /**
+     * That cache is in no world: nothing would notice a change of the plugin.
+     */
+    public function testACacheDirectoryOfTheConfigIsNotUsed(): void
+    {
+        $suite = $this->suite(['psalm.xml' => SuiteCases::config('', 'cacheDirectory="psalm-cache"')]);
+
+        [$exitCode, $output] = $this->psalmTester(['run', '-v', $suite], ['XDG_CACHE_HOME' => $this->directory()]);
+
+        self::assertSame(0, $exitCode, $output);
+        self::assertSame([], glob($suite . '/psalm-cache/*'));
     }
 
     public function testAProjectWhoseAutoloaderFailsAnswersNothing(): void

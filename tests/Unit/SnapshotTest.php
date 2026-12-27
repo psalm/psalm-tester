@@ -30,6 +30,16 @@ final class SnapshotTest extends TestCase
         );
     }
 
+    public function testASuiteThatIsGoneIsDrift(): void
+    {
+        $directory = $this->suite();
+        $suite = Suite::load($directory);
+        $before = Snapshot::take($suite);
+        unlink($directory . '/psalm.xml');
+
+        self::assertSame([$directory . ' is not a suite: it needs psalm.xml and fixtures/.'], $before->drift(Selection::whole($suite)));
+    }
+
     public function testAScopedRunIsAboutItsFixturesAndSupport(): void
     {
         $directory = $this->suite();

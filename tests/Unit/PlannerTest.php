@@ -92,6 +92,18 @@ final class PlannerTest extends TestCase
         self::assertSame(['/s/fixtures/A'], $plan->paths());
     }
 
+    /**
+     * Psalm would analyse a skipped fixture of a directory it is given.
+     */
+    public function testAScopeWithASkippedFixtureNamesTheOthers(): void
+    {
+        $fixtures = ['Sub/A' => '<?php', 'Sub/B' => self::NEEDS_X, 'C' => '<?php'];
+
+        self::assertSame(['/s/fixtures/Sub/A'], self::plan($fixtures, ['package acme/x ' => 'no x'], ['Sub'])->paths());
+        self::assertSame(['/s/fixtures/Sub'], self::plan($fixtures, ['package acme/x ' => null], ['Sub'])->paths());
+        self::assertSame([], self::plan($fixtures, ['package acme/x ' => 'no x'], null)->paths());
+    }
+
     public function testASelectionOfEveryFixtureIsTheWholeSuite(): void
     {
         self::assertFalse(self::plan(['A' => '<?php', 'B' => '<?php'], [], ['A', 'B'])->isScoped());
