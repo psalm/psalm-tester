@@ -2,6 +2,13 @@
 
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Steps between versions are in [UPGRADING.md](UPGRADING.md).
 
+## Unreleased
+
+### Changed
+
+- Psalm 6.24 or 7.55 is the lowest version, the first ones that read `PSALM_MEMORY_LIMIT`.
+- `PSALM_MEMORY_LIMIT` sets the memory limit of Psalm when `--memory-limit` does not. The default of 4 GB overrode it.
+
 ## 0.2.0 (2026-12-27)
 
 ### Added

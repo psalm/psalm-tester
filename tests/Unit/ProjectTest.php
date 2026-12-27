@@ -41,22 +41,6 @@ final class ProjectTest extends TestCase
         self::assertSame($expected, $plugin === null ? null : $plugin->class . ' ' . Files::relative((string) $plugin->file, $root));
     }
 
-    /**
-     * They can pass although there is an error in code that they skipped.
-     */
-    #[TestWith(['6.23.0'])]
-    #[TestWith(['6.23.1'])]
-    #[TestWith(['v6.23.1'])]
-    public function testTheFirstReleasesOfPsalm623AreRefused(string $version): void
-    {
-        $root = $this->project(self::installedPsalm('"pretty_version" => "' . $version . '", "version" => "' . ltrim($version, 'v') . '.0"'));
-
-        $this->expectException(\InvalidArgumentException::class);
-        $this->expectExceptionMessage('is Psalm ' . $version . ', which psalm-tester cannot read: it needs Psalm 6.23.2 or later');
-
-        Capabilities::of($root . '/vendor/bin/psalm');
-    }
-
     public function testWhatPsalmCanDo(): void
     {
         $root = $this->project();
@@ -66,10 +50,10 @@ final class ProjectTest extends TestCase
         self::assertSame(['7.54.0', $root . '/vendor/vimeo/psalm'], [$capabilities->version, $capabilities->source]);
         self::assertSame([PHP_BINARY, $binary, '--test'], $capabilities->command(['--test']));
 
-        // as in Psalm 7.53
-        self::write($root, ['vendor/vimeo/psalm/src/Psalm/Internal/Testing/TestRun.php' => '<?php']);
+        // as in Psalm 7.54
+        self::write($root, ['vendor/vimeo/psalm/src/Psalm/Internal/CliUtils.php' => '<?php']);
         $this->expectException(\InvalidArgumentException::class);
-        $this->expectExceptionMessage('which psalm-tester cannot read: it needs Psalm 6.23.2 or later, or 7.54 or later');
+        $this->expectExceptionMessage('which psalm-tester cannot read: it needs Psalm 6.24 or later, or 7.55 or later');
 
         Capabilities::of($binary);
     }
@@ -109,7 +93,7 @@ final class ProjectTest extends TestCase
         $root = $this->project(self::installedPsalm($package));
 
         $this->expectException(\InvalidArgumentException::class);
-        $this->expectExceptionMessage('is Psalm ' . $version . ', which may be Psalm 6 or 7: pass --psalm=PATH with Psalm 6.23.2 or later, or 7.54 or later');
+        $this->expectExceptionMessage('is Psalm ' . $version . ', which may be Psalm 6 or 7: pass --psalm=PATH with Psalm 6.24 or later, or 7.55 or later');
 
         Capabilities::of($root . '/vendor/bin/psalm');
     }
@@ -130,7 +114,7 @@ final class ProjectTest extends TestCase
         self::write($checkout, [
             'composer.json' => '{"extra": {"branch-alias": {"dev-master": "7.x-dev", "dev-next": "6.x-dev"}}}',
             'psalm' => "#!/usr/bin/env php\n<?php exit('Psalm {$version}');",
-            'src/Psalm/Internal/Testing/TestRun.php' => "<?php 'selection';",
+            'src/Psalm/Internal/CliUtils.php' => "<?php 'PSALM_MEMORY_LIMIT';",
         ]);
 
         if ($isPsalm6 === null) {
@@ -154,7 +138,7 @@ final class ProjectTest extends TestCase
             'app/vendor/autoload.php' => '<?php',
             'tools/vendor/autoload.php' => '<?php',
             'tools/vendor/vimeo/psalm/psalm' => "#!/usr/bin/env php\n<?php exit('Psalm {$version}');",
-            'tools/vendor/vimeo/psalm/src/Psalm/Internal/Testing/TestRun.php' => "<?php 'selection';",
+            'tools/vendor/vimeo/psalm/src/Psalm/Internal/CliUtils.php' => "<?php 'PSALM_MEMORY_LIMIT';",
         ]);
 
         $files = Capabilities::of($base . '/tools/vendor/vimeo/psalm/psalm')->autoloadFiles(new Project($base . '/app/vendor/acme/pkg'));
@@ -400,7 +384,7 @@ final class ProjectTest extends TestCase
             'vendor/bin/psalm' => "#!/usr/bin/env php\n<?php",
             'vendor/lib/Plugin.php' => '<?php namespace Lib; class Plugin {}',
             'vendor/composer/installed.php' => '<?php return ["versions" => ["vimeo/psalm" => ["pretty_version" => "7.54.0", "install_path" => __DIR__ . "/../vimeo/psalm"]]];',
-            'vendor/vimeo/psalm/src/Psalm/Internal/Testing/TestRun.php' => "<?php 'selection';",
+            'vendor/vimeo/psalm/src/Psalm/Internal/CliUtils.php' => "<?php 'PSALM_MEMORY_LIMIT';",
             ...$files,
         ]);
 
