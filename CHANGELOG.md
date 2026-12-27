@@ -4,8 +4,14 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Ste
 
 ## Unreleased
 
+### Added
+
+- Every report shows the versions of PHP and of the libraries beside that of Psalm. In the [JSON report](docs/json-report.md#versions) they are `versions`, in JUnit the properties of each suite.
+
 ### Changed
 
+- `init-ci` writes a workflow that tests the lowest and the highest versions for pull requests and every night, and the next Psalm every night. It wrote one job with the lowest PHP and `composer install`. Run `init-ci --force` to replace a workflow that you did not change.
+- `init-ci` sets `COMPOSER_ROOT_VERSION` for plugins that Psalm requires itself. Without it Composer can install an old Psalm there.
 - Psalm 6.24 or 7.55 is the lowest version, the first ones that read `PSALM_MEMORY_LIMIT`.
 - `PSALM_MEMORY_LIMIT` sets the memory limit of Psalm when `--memory-limit` does not. The default of 4 GB overrode it.
 

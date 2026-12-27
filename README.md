@@ -57,7 +57,7 @@ composer require --dev psalm/tester
     ```
 
     ```text
-    psalm-tester 0.2.0, Psalm 7.54.0, 1 suite, 2 fixtures
+    psalm-tester 0.2.0, Psalm 7.54.0, PHP 8.5.1, 1 suite, 2 fixtures
 
     tests/psalm/default  2 passed  0.7 s
 
@@ -203,7 +203,7 @@ Writes the first suite, see [Quick start](#quick-start). It writes nothing when 
 
 ### `init-ci [--force]`
 
-Writes a workflow for GitHub Actions, see [Continuous integration](#continuous-integration).
+Writes a workflow for GitHub Actions that tests the lowest, the highest and the next versions, see [Continuous integration](#continuous-integration).
 
 ### Shell completion
 
@@ -217,12 +217,19 @@ eval "$(/path/to/project/vendor/bin/psalm-tester completion zsh)"  # ~/.zshrc, a
 
 ## Output
 
-Everything that is not a pass, then a line per suite.
+The tested versions, everything that is not a pass, then a line per suite.
+
+```text
+psalm-tester 0.2.0, Psalm 7.54.0, PHP 8.5.1, 5 suites, 1099 fixtures
+With laravel/framework v13.49.0, orchestra/testbench-core v11.8.1, symfony/mime v8.2.2
+```
+
+A result holds for these versions only. The second line has the packages that a fixture [requires](#requirements), and the libraries that `composer.json` has in `require-dev` and also limits in `conflict`. The JSON and JUnit reports list all installed packages that `composer.json` requires. A development version has its commit, as in `dev-master@39c83fe`.
 
 A wrong type:
 
 ```text
-psalm-tester 0.2.0, Psalm 7.54.0, 1 suite, 2 fixtures
+psalm-tester 0.2.0, Psalm 7.54.0, PHP 8.5.1, 1 suite, 2 fixtures
 
 FAIL  tests/psalm/default/fixtures/Count.php
       acme_count() never returns a negative number
@@ -264,7 +271,7 @@ NOT CHECKED: 2 passed, 1 unchecked. Exit code 255: what was not checked is not k
 A scoped run:
 
 ```text
-psalm-tester 0.2.0, Psalm 7.54.0, scoped: 1 of 2 fixtures of tests/psalm/default
+psalm-tester 0.2.0, Psalm 7.54.0, PHP 8.5.1, scoped: 1 of 2 fixtures of tests/psalm/default
 
 tests/psalm/default  1 passed  0.7 s
 
@@ -289,13 +296,39 @@ Exit code 0.
 vendor/bin/psalm-tester init-ci
 ```
 
-This writes `.github/workflows/psalm-tester.yml`, unless it exists (`--force` overwrites it). It uses the lowest PHP version that `composer.json` allows. A step that keeps the [cache](#cache) between runs is there as a comment. For a package with `"php": "^8.2"` and its code in `src/`:
+This writes `.github/workflows/psalm-tester.yml`, unless it exists (`--force` overwrites it). It runs your suites in three jobs:
+
+| Job | What it installs | When |
+|---|---|---|
+| `lowest` | The lowest PHP and the oldest packages that `composer.json` allows. It fails when you allow a version that your plugin does not work with | Pull requests, every night |
+| `highest` | The newest releases, on the newest PHP that all installed packages allow | Pull requests, every night |
+| `vimeo/psalm:7.x-dev` | The code of the next Psalm, and the newest releases of the rest. It fails before your users see the problem | Every night, so it blocks no pull request |
+
+The jobs use `composer update`, so a `composer.lock` has no effect on them. To test another version, add an entry to a matrix:
+
+```yaml
+          # to `include` of the job psalm-tester: a version between the lowest and the highest
+          - versions: Laravel 12
+            php: '8.2'
+            update: --with=laravel/framework:^12
+
+          # to `package` of the job development: the next release of a library
+          - 'laravel/framework:13.x-dev'
+```
+
+GitHub tells whoever changed the schedule last when a nightly run fails. In a public repository it stops the schedule after 60 days without activity.
+
+For a package with `"php": "^8.2"` and its code in `src/`, the workflow is:
 
 ```yaml
 name: Psalm tests
 
 on:
   pull_request: null
+  workflow_dispatch: null
+  # Every night, since new versions of Psalm and of the libraries come without a commit here
+  schedule:
+    - cron: '19 3 * * *'
   # Run on push to the main branch as well:
   # push:
   #   branches:
@@ -305,37 +338,43 @@ permissions:
   contents: read
 
 jobs:
+  # Tests what Psalm reports for the files in tests/psalm/, with the oldest and with the newest versions
   psalm-tester:
-    name: psalm-tester
+    name: psalm-tester (${{ matrix.versions }})
     runs-on: ubuntu-latest
-    # env: { COMPOSER_ROOT_VERSION: dev-master }  # when vimeo/psalm itself requires this package; use your branch alias, e.g. 4.x-dev
-    # To test the oldest and the newest dependencies, use a matrix and `composer update` below:
-    # strategy:
-    #   matrix:
-    #     dependencies: ['--prefer-lowest --prefer-stable', '']
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          # The oldest versions of PHP and of all packages that composer.json allows
+          - versions: lowest
+            php: '8.2'
+            update: --prefer-lowest
+          # The newest releases, on the newest PHP that all installed packages allow
+          - versions: highest
+            php: '8.6'
+            update: ''
     steps:
       - uses: actions/checkout@v7
 
-      # The lowest PHP version that composer.json allows
       - uses: shivammathur/setup-php@v2
         with:
-          php-version: '8.2'
+          php-version: ${{ matrix.php }}
           coverage: none
 
-      # With the matrix: composer update --no-interaction --no-progress --prefer-dist ${{ matrix.dependencies }}
       - name: Install dependencies
-        run: composer install --no-interaction --no-progress --prefer-dist
+        run: composer update --no-interaction --no-progress --prefer-stable ${{ matrix.update }}
 
       # Psalm's scan cache pays only between runs that change nothing but fixtures, and saves little with many small suites.
-      # Runs of main fill it for pull requests too, so add the push above. Each run saves its own entry, since one of
-      # actions/cache never changes:
+      # The nightly runs fill it for pull requests too. Each run saves its own entry, since one of actions/cache never
+      # changes:
       # - uses: actions/cache@v6
       #   with:
       #     path: ~/.cache/psalm-tester
-      #     key: psalm-tester-${{ runner.os }}-8.2-${{ hashFiles('composer.lock') }}-${{ hashFiles('composer.json', 'src/**') }}-${{ github.run_id }}
+      #     key: psalm-tester-${{ runner.os }}-${{ matrix.php }}-${{ hashFiles('composer.lock') }}-${{ hashFiles('composer.json', 'src/**') }}-${{ github.run_id }}
       #     restore-keys: |
-      #       psalm-tester-${{ runner.os }}-8.2-${{ hashFiles('composer.lock') }}-${{ hashFiles('composer.json', 'src/**') }}-
-      #       psalm-tester-${{ runner.os }}-8.2-${{ hashFiles('composer.lock') }}-
+      #       psalm-tester-${{ runner.os }}-${{ matrix.php }}-${{ hashFiles('composer.lock') }}-${{ hashFiles('composer.json', 'src/**') }}-
+      #       psalm-tester-${{ runner.os }}-${{ matrix.php }}-${{ hashFiles('composer.lock') }}-
 
       # Under GitHub Actions it annotates the pull request with each mistake.
       #
@@ -345,11 +384,37 @@ jobs:
       #  - Composer ends a run after 5 minutes: for a longer one, set the variable COMPOSER_PROCESS_TIMEOUT to 0
       - name: Run psalm-tester
         run: composer exec -- psalm-tester run
+
+  # The same with code that is not released yet, to see what the next release breaks. It does not run for pull requests,
+  # so it blocks none
+  development:
+    name: psalm-tester (${{ matrix.package }})
+    if: github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        # A package and its branch, as Packagist names it. Each one gets a job, so add those of your libraries
+        package:
+          - 'vimeo/psalm:7.x-dev'
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.6'
+          coverage: none
+
+      - name: Install dependencies
+        run: composer update --no-interaction --no-progress --prefer-stable --with='${{ matrix.package }}'
+
+      - name: Run psalm-tester
+        run: composer exec -- psalm-tester run
 ```
 
 Under GitHub Actions `run` annotates the pull request. For other services, `--log-junit=FILE` writes a report that most of them can show.
 
-In the repository of a package that Psalm itself requires, Composer cannot install Psalm without `COMPOSER_ROOT_VERSION`. Uncomment the line in the workflow and set the version that your branch stands for: `dev-master` for `psalm/plugin-phpunit`, `4.x-dev` for `psalm/plugin-laravel`.
+Psalm requires some plugins itself, such as `psalm/plugin-laravel ^4.22`. In a checkout of such a plugin, Composer does not know that the branch is version 4, and installs an old Psalm that did not require the plugin yet, or none. The variable `COMPOSER_ROOT_VERSION` tells it. `init-ci` sets it for these plugins, to `4.x-dev` for example. Change it when your branch becomes another major version.
 
 On PHP 8.4 and later, the oldest dependencies of Psalm crash its worker processes. Test the lowest versions on PHP 8.2 or 8.3.
 

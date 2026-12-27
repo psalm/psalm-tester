@@ -10,6 +10,14 @@ There is no report when the command ends with a usage error (exit code 1) or can
 {
     "version": 1,
     "exit": 2,
+    "versions": {
+        "php": "8.5.1",
+        "packages": {
+            "acme/library": "1.6.15",
+            "psalm/tester": "0.2.0",
+            "vimeo/psalm": "7.54.0"
+        }
+    },
     "suites": [
         {
             "suite": "tests/psalm/default",
@@ -61,6 +69,13 @@ There is no report when the command ends with a usage error (exit code 1) or can
     ]
 }
 ```
+
+## Versions
+
+| Key | Value |
+|---|---|
+| `php` | The PHP that ran Psalm |
+| `packages` | The installed versions by package name: Psalm, what `composer.json` requires, also for development, and what a fixture [requires](../README.md#requirements). A development version has its commit: `dev-master@39c83fe`. For a package that another one replaces or provides, it is the version that the other one names |
 
 ## Suites
 
