@@ -73,7 +73,14 @@ use Composer\Semver\VersionParser;
                 'enum' => enum_exists($name),
                 default => class_exists($name),
             };
-            $answers[] = $exists ? null : sprintf('requires %s %s, which does not exist here', $kind, $name);
+            $other = match (true) {
+                $exists => null,
+                interface_exists($name) => 'an interface',
+                trait_exists($name) => 'a trait',
+                class_exists($name) => 'a class',
+                default => null,
+            };
+            $answers[] = $exists ? null : sprintf('requires %s %s, which %s', $kind, $name, $other === null ? 'does not exist here' : 'is ' . $other . ' here');
         }
     }
 

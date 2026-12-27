@@ -14,6 +14,10 @@ Some runs that passed fail now, since a part of them was never checked:
 - A stub that `psalm.xml` names and that has a syntax error, or no `<?php`, fails. Psalm leaves out what it cannot read in a stub and says nothing. The stubs that a plugin adds itself are not looked at.
 - Each `--filter` has to match a fixture, or the run ends with exit code 1. A misspelled one was passed over beside one that matched.
 
+### Fixed
+
+- Some messages say what to change now: a comment on another line than its error, a type name that is relative to the namespace, a comment that expects a `ParseError`, a path without the command `run`, and `requires class` for an interface.
+
 ## 0.2.0 (2026-12-27)
 
 ### Added

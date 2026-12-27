@@ -24,7 +24,7 @@ final class RunTest extends TestCase
      * @param list<string> $arguments
      */
     #[TestWith([['walk'], 'Command "walk" is not defined.'])]
-    #[TestWith([['tests/Suites/example'], 'Command "tests/Suites/example" is not defined.'])]
+    #[TestWith([['tests/Suites/example'], 'tests/Suites/example is no command. Add `run` before the path.'])]
     #[TestWith([['run', '--fast'], 'The "--fast" option does not exist.'])]
     #[TestWith([['run', '--local'], 'The "--local" option does not exist.'])]
     #[TestWith([['run', '--jobs=0', 'tests/Suites/example'], '--jobs takes a whole number from 1 up, not 0.'])]
@@ -254,16 +254,18 @@ final class RunTest extends TestCase
             'fixtures/Extension.php' => "<?php\n// psalm-tester: requires ext-nothing ^1\n",
             'fixtures/Package.php' => "<?php\n// psalm-tester: requires vimeo/psalm <6\n",
             'fixtures/Type.php' => "<?php\n// psalm-tester: requires class Acme\\Nothing\n",
+            'fixtures/Kind.php' => "<?php\n// psalm-tester: requires class Psalm\\Plugin\\PluginEntryPointInterface\n",
         ]);
 
         [$exitCode, $output] = $this->psalmTester(['run', '--no-cache', $suite]);
 
         self::assertSame(0, $exitCode, $output);
-        self::assertStringContainsString('4 passed, 4 skipped', $output);
+        self::assertStringContainsString('4 passed, 5 skipped', $output);
         self::assertStringContainsString('1 skipped: requires php <8.2, running ' . PHP_VERSION . "\n", $output);
         self::assertStringContainsString("1 skipped: requires ext-nothing ^1, which is not loaded\n", $output);
         self::assertStringContainsString('1 skipped: requires vimeo/psalm <6, installed ', $output);
         self::assertStringContainsString("1 skipped: requires class Acme\\Nothing, which does not exist here\n", $output);
+        self::assertStringContainsString("1 skipped: requires class Psalm\\Plugin\\PluginEntryPointInterface, which is an interface here\n", $output);
     }
 
     public function testAProjectWhoseAutoloaderFailsAnswersNothing(): void
