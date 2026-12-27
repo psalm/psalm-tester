@@ -108,6 +108,7 @@ A problem in the source of such a file has one of the kinds that `details` uses 
 | `kind` | |
 |---|---|
 | `unread_comment` | A comment that Psalm takes for prose |
+| `unread_file` | A PHP file with an expectation that no suite of the run reads. For several fixtures, their directory or the `psalm.xml` beside it |
 
 ## Files
 

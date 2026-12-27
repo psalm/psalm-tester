@@ -20,8 +20,10 @@ use Psalm\Tester\Suite\FixtureHead;
 use Psalm\Tester\Suite\Selection;
 use Psalm\Tester\Suite\Snapshot;
 use Psalm\Tester\Suite\Stubs;
+use Psalm\Tester\Suite\Suite;
 use Psalm\Tester\Suite\SuiteLocator;
 use Psalm\Tester\Suite\UnreadComments;
+use Psalm\Tester\Suite\UnreadFiles;
 use Psalm\Tester\Verdict\Finding;
 use Psalm\Tester\Verdict\PluginUnderTest;
 use Psalm\Tester\Verdict\SuiteResult;
@@ -132,7 +134,7 @@ final readonly class Tester
     }
 
     /**
-     * What looks like an expectation in the files that the run shows.
+     * What looks like an expectation in the files that the run shows, and in those beside them that nothing read.
      *
      * @param non-empty-list<SuiteResult> $suites
      * @return list<Finding> sorted by place
@@ -140,12 +142,34 @@ final readonly class Tester
     private function unread(array $suites): array
     {
         $unread = [];
+        $read = [];
+        $directories = [];
+        $isWhole = true;
 
         foreach ($suites as $suite) {
             foreach ($suite->files as $file) {
                 foreach ($suite->displays($file) ? UnreadComments::lines($suite->plan->snapshot->contents[$file->file] ?? '') : [] as $line) {
                     $unread[$file->file . ':' . $line] = new Finding('unread_comment', null, 'Psalm reads no expectation in this comment. To expect an error, write `// error: IssueType "text"` with nothing before it', $line, data: ['file' => $file->file]);
                 }
+            }
+
+            $own = $suite->plan->suite;
+            $directories[] = $own->directory;
+            $read += array_fill_keys([$own->config->path, ...$own->fixtures, ...$own->support, ...array_map(static fn(string $path): string => (string) realpath($path), $suite->receipt->analyzed ?? [])], true);
+            // else it is not known which other files the run was to read
+            $isWhole = $isWhole && $suite->receipt !== null && !$suite->plan->isScoped() && $suite->plan->selection->displayed === null;
+        }
+
+        if ($isWhole) {
+            $parent = $this->root . '/tests/psalm';
+            $elsewhere = array_values(array_filter($directories, static fn(string $directory): bool => !str_starts_with($directory, $parent . '/')));
+            $left = array_filter(Files::in($parent), static fn(string $directory): bool => Suite::isSuite($directory) && !\in_array(realpath($directory), $directories, true));
+
+            // as a run without paths, which finds all suites there
+            $isAll = $left === [] && $elsewhere !== $directories;
+
+            foreach (UnreadFiles::find($isAll ? $elsewhere : $directories, $isAll ? $parent : null, $read) as $file => $why) {
+                $unread[$file] = new Finding('unread_file', null, $why, data: ['file' => $file]);
             }
         }
 

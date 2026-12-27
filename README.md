@@ -137,6 +137,7 @@ psalm/tester adds rules that `psalm --test` does not have. Each one only makes a
 A run also names what looks like an expectation and was not checked, under `NOTE` before the last line, and as a warning in GitHub Actions. This does not change the exit code, since you can have a reason for it:
 
 - A comment that Psalm takes for prose, such as `// a string, error: InvalidArgument` or `// expect: InvalidArgument`.
+- A PHP file with an expectation that is no fixture and that no `psalm.xml` of the run names: beside `fixtures/`, with an extension such as `.inc` or, in a run of all suites, in a directory without a `psalm.xml` or a level too deep. A file that ends in `.php.dist` is left alone. A [scoped run](#scoped-runs) does not look for such files.
 
 ### Requirements
 
