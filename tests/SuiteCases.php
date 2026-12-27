@@ -147,6 +147,17 @@ final class SuiteCases
             onPsalm6: [2, ['fail fixtures/A.php: assert_type_in_string@2, assert_type_in_string@4']],
         );
 
+        yield 'a fixture without an open tag' => new SuiteCase(
+            [
+                'psalm.xml' => self::config('', '', '<fileExtensions><extension name=".php"/><extension name=".html"/></fileExtensions>'),
+                'fixtures/A.php' => "use function Psalm\\Testing\\assertType;\nassertType('int', example_answer());\n",
+                'fixtures/B.php' => "<p><?= 'a template' ?></p>\n",
+                'fixtures/C.html' => "<p>A template</p>\n",
+            ],
+            2,
+            ['fail fixtures/A.php: no_code'],
+        );
+
         yield 'one call, two types' => new SuiteCase(['fixtures/A.php' => self::traitOf('float')], 2, ['fail fixtures/A.php: assert_type_conflict@3']);
 
         yield 'an error in support/' => new SuiteCase(['support/more.php' => "<?php\n\$_ = example_forbidden();\n"], 2, ['fail support/more.php: unexpected_issue@2']);

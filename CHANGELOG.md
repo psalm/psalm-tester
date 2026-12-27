@@ -2,6 +2,14 @@
 
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Steps between versions are in [UPGRADING.md](UPGRADING.md).
 
+## Unreleased
+
+### Changed
+
+Some runs that passed fail now, since a part of them was never checked:
+
+- A `.php` fixture without `<?php` fails. All of it is text to PHP, so Psalm read none of its expectations.
+
 ## 0.2.0 (2026-12-27)
 
 ### Added

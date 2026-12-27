@@ -181,6 +181,11 @@ final class Verifier
             $findings[] = self::unchecked('not_analysed', 'Psalm did not analyse this file');
         }
 
+        // another extension can have a scanner of its own, for templates
+        if (!$isSupport && !$head->hasCode && strtolower(pathinfo($file, PATHINFO_EXTENSION)) === 'php') {
+            $findings[] = new Finding('no_code', Verdict::Fail, 'The file has no `<?php`, so all of it is text and nothing in it is checked. Start it with `<?php`, or move it out of fixtures/ if it is no test');
+        }
+
         foreach ($isSupport ? $head->requirements : [] as $requirement) {
             $findings[] = new Finding('requires_in_support', Verdict::Fail, 'A `requires` directive works in fixtures only: a support file is always analysed', $requirement->line);
         }

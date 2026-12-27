@@ -118,6 +118,7 @@ A problem in the source of such a file has one of the kinds that `details` uses 
 | `assert_type_not_analysed` | |
 | `code_not_analysed`: Psalm 6 skipped the code after an error | |
 | `assert_type_in_string` | |
+| `no_code`: a fixture without `<?php` | |
 | `missing_issue` | `type`, `text` (or `null`), `expected_line`: the line that has to have the error, while `line` is the line of the comment |
 | `unexpected_issue`, `unexpected_info` | `type`, `issue_message` |
 | `malformed_marker`, `placeholder_marker` | |
