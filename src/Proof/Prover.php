@@ -14,7 +14,7 @@ use Psalm\Tester\Verdict\PluginUnderTest;
 use Psalm\Tester\Verdict\SuiteResult;
 
 /**
- * Runs the suites with and without the plugin (or stubs) under test.
+ * Runs the suites with and without the plugin (or stubs) under test, and in groups when asked about their isolation.
  *
  * @internal
  */
@@ -31,7 +31,7 @@ final readonly class Prover
     /**
      * @see Tester::prove()
      */
-    public function prove(RunRequest $request, ?string $since): ProofResult
+    public function prove(RunRequest $request, ?string $since, ?Isolation $isolation): ProofResult
     {
         $new = $since === null ? null : Changes::since($this->root, $since);
         $selections = $new === null ? $request->selections : array_values(array_filter(
@@ -49,7 +49,11 @@ final readonly class Prover
         }
 
         $vendors = PluginUnderTest::vendors($project, $autoloadFiles);
-        $results = $this->run($request, $selections)->suites;
+        // each suite once more as a scoped run of all its fixtures: what the runs of groups are compared with
+        $references = $isolation === null ? [] : array_map(static fn(Selection $selection): Selection => Selection::only($selection->suite, $selection->suite->fixtures), $selections);
+        $suites = $this->run($request, [...$selections, ...$references])->suites;
+        $results = \array_slice($suites, 0, \count($selections));
+        $isolations = $isolation === null ? [] : $this->isolations($request, $results, \array_slice($suites, \count($selections)), $isolation, $new);
         $configs = [];
         $controlled = [];
 
@@ -69,12 +73,30 @@ final readonly class Prover
             $controls[$control->plan->suite->directory] = $control;
         }
 
-        return new ProofResult($this->root, $psalm->version, $plugin !== null, $since, array_map(static function (SuiteResult $result) use ($configs, $controls, $plugin, $new): SuiteProof {
+        return new ProofResult($this->root, $psalm->version, $plugin !== null, $since, array_map(static function (SuiteResult $result, int $i) use ($configs, $controls, $plugin, $new, $isolations): SuiteProof {
             $directory = $result->plan->suite->directory;
             $control = $controls[$directory] ?? null;
 
-            return new SuiteProof($result, $control, $configs[$directory]->removed ?? [], self::problem($result, $control, $plugin), $new);
-        }, $results));
+            return new SuiteProof($result, $control, $configs[$directory]->removed ?? [], self::problem($result, $control, $plugin), $new, $isolations[$i] ?? null);
+        }, $results, array_keys($results)));
+    }
+
+    /**
+     * @param list<SuiteResult> $results
+     * @param list<SuiteResult> $references of the same suites
+     * @param ?array<string, true> $new
+     * @return list<IsolationProof>
+     */
+    private function isolations(RunRequest $request, array $results, array $references, Isolation $isolation, ?array $new): array
+    {
+        $searches = array_map(static function (SuiteResult $result, SuiteResult $all) use ($isolation, $new): LeakSearch {
+            $asked = array_fill_keys($result->plan->fixtures, true);
+
+            return new LeakSearch($all, $new === null ? $asked : array_intersect_key($asked, $new), $isolation, $new !== null);
+        }, $results, $references);
+        LeakSearch::search($searches, fn(array $selections): array => $this->run($request, $selections)->suites);
+
+        return array_map(static fn(LeakSearch $search): IsolationProof => $search->proof(), $searches);
     }
 
     /**

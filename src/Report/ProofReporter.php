@@ -8,6 +8,7 @@ use Composer\InstalledVersions;
 use Psalm\Tester\Files;
 use Psalm\Tester\Proof\Effect;
 use Psalm\Tester\Proof\FixtureProof;
+use Psalm\Tester\Proof\Leak;
 use Psalm\Tester\Proof\ProofResult;
 use Psalm\Tester\Proof\SuiteProof;
 use Psalm\Tester\Verdict\Verdict;
@@ -64,10 +65,38 @@ final readonly class ProofReporter
             $out .= \sprintf("GREEN ANYWAY  %s\n  The whole suite passes without %s.\n\n", $name, implode(', ', $suite->removed));
         }
 
+        if ($suite->isolation?->problem !== null) {
+            $out .= \sprintf("NOT KNOWN  %s\n%s\n", $name, self::indent(Files::relative($suite->isolation->problem, $root)));
+        }
+
+        foreach ($suite->isolation->leaks ?? [] as $leak) {
+            $out .= self::leak($leak, $root);
+        }
+
         return $out
             . $this->fixtures($suite, $root, Effect::HoldsAnyway, 'HOLDS ANYWAY', 'whose expectations hold without ' . $subject)
             . $this->fixtures($suite, $root, Effect::NoExpectation, 'NO EXPECTATION', 'without expectations, and Psalm reports nothing without ' . $subject . ' either')
             . ($this->isVerbose ? $this->fixtures($suite, $root, Effect::Guard, 'GUARD', 'on purpose the same without ' . $subject) : '');
+    }
+
+    private static function leak(Leak $leak, string $root): string
+    {
+        // the one that is no pass tells what it is about
+        $reason = $leak->apart->reason === '' ? $leak->together->reason : $leak->apart->reason;
+
+        return \sprintf(
+            "LEAK  %s\n  It %s beside the other fixtures and %s %s%s\n%s\n",
+            Files::relative($leak->file, $root),
+            $leak->together->verb(),
+            $leak->apart->verb(),
+            $leak->isAlone ? 'alone' : 'beside only some of them',
+            $reason === '' ? '' : ': ' . trim(self::indent(Files::relative($reason, $root))),
+            match (\count($leak->causes)) {
+                0 => '',
+                1 => \sprintf("  Because of %s\n", Files::relative($leak->causes[0], $root)),
+                default => \sprintf("  Because of several fixtures together, all among %d that --format=json lists\n", \count($leak->causes)),
+            },
+        );
     }
 
     private function fixtures(SuiteProof $suite, string $root, Effect $effect, string $title, string $what): string
@@ -108,6 +137,10 @@ final readonly class ProofReporter
             }
         }
 
+        if ($suite->isolation !== null) {
+            $counts[] = self::plural(\count($suite->isolation->leaks), 'leak');
+        }
+
         return implode(', ', $counts);
     }
 
@@ -126,13 +159,19 @@ final readonly class ProofReporter
             $subject,
         );
 
+        $leaks = array_sum(array_map(static fn(SuiteProof $suite): int => \count($suite->isolation->leaks ?? []), $result->suites));
+
+        if ($leaks > 0) {
+            $out .= \sprintf("%s on others: rename what they share, or move one of them to another suite.\n\n", self::plural($leaks, 'fixture') . ($leaks === 1 ? ' depends' : ' depend'));
+        }
+
         if ($result->since !== null) {
             $older = array_sum(array_map(static fn(SuiteProof $suite): int => \count([...$suite->with(Effect::HoldsAnyway, false), ...$suite->with(Effect::NoExpectation, false)]), $result->suites));
             $out .= \sprintf("Only fixtures that are new, changed or moved since %s count%s.\n\n", $result->since, $older === 0 ? '' : \sprintf(': %s would also pass', self::plural($older, 'older one')));
         }
 
         return $out . \sprintf(
-            "%s: %d of %s %s %s%s%s. Exit code %d.\n",
+            "%s: %d of %s %s %s%s%s%s. Exit code %d.\n",
             match ($result->verdict()) {
                 Verdict::Fail => 'NOT PROVEN',
                 Verdict::Unchecked => 'NOT KNOWN',
@@ -144,6 +183,7 @@ final readonly class ProofReporter
             $subject,
             $guards === 0 ? '' : \sprintf(', %s', self::plural($guards, 'guard')),
             $unknown === 0 ? '' : \sprintf(', %d not known', $unknown),
+            $leaks === 0 ? '' : ', ' . self::plural($leaks, 'leak'),
             $result->verdict()->exitCode(),
         );
     }

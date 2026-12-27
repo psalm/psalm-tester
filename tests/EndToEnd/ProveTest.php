@@ -22,6 +22,7 @@ final class ProveTest extends TestCase
      * @param list<string> $arguments
      */
     #[TestWith([['prove', '--format=github'], '--format takes text, json, not github.'])]
+    #[TestWith([['prove', '--isolation=some'], '--isolation takes groups, alone, not some.'])]
     #[TestWith([['prove', '--jobs=0', 'tests/Suites/example'], '--jobs takes a whole number from 1 up, not 0.'])]
     #[TestWith([['prove', '--since='], '--since takes a commit or a branch, such as origin/main.'])]
     #[TestWith([['prove', '--since=nowhere', 'tests/Suites/example'], 'git knows no commit or branch nowhere.'])]
@@ -114,6 +115,27 @@ final class ProveTest extends TestCase
         self::assertSame(['noticed', 'holds_anyway'], array_column($suite['fixtures'], 'effect'));
         self::assertSame([3, 'assert_type'], [$suite['fixtures'][0]['without'][0]['line'], $suite['fixtures'][0]['without'][0]['kind']]);
         self::assertSame([], $suite['fixtures'][1]['without']);
+    }
+
+    public function testAFixtureThatNeedsAnother(): void
+    {
+        $root = $this->pluginProject('src');
+        $suite = $root . '/tests/psalm/example';
+        unlink($suite . '/fixtures/Nested/Scope.php');
+        self::write($suite, [
+            'psalm.xml' => str_replace('findUnusedCode="false"', 'findUnusedCode="true"', (string) file_get_contents($suite . '/psalm.xml')),
+            'fixtures/Declares.php' => "<?php\n// psalm-tester: guard\nnamespace Declares;\nfinal class Helper { public const ID = 5; }\n",
+            'fixtures/Needs.php' => "<?php\nnamespace Needs;\n" . self::ASSERT . "assertType('42', \\example_answer());\nassertType('5', \\Declares\\Helper::ID);\n",
+            // only a run of the whole suite checks this, so it is no leak
+            'fixtures/Unused.php' => "<?php\nnamespace Unused;\nfinal class Unused {} // error: UnusedClass\n\$_ = \\example_forbidden(); // error: ExampleForbiddenCall\n",
+        ]);
+
+        [$exitCode, $output, $error] = $this->command(['prove', '--isolation=groups', '--jobs=4'], $root);
+
+        self::assertSame('', $error);
+        self::assertStringContainsString("LEAK  tests/psalm/example/fixtures/Needs.php\n  It passes beside the other fixtures and fails alone: line 5: expected 5, Psalm inferred mixed\n  Because of tests/psalm/example/fixtures/Declares.php\n", $output);
+        self::assertStringEndsWith("\n1 fixture depends on others: rename what they share, or move one of them to another suite.\n\nNOT PROVEN: 4 of 5 fixtures notice the plugin, 1 guard, 1 leak. Exit code 2.\n", $output);
+        self::assertSame(2, $exitCode);
     }
 
     /**

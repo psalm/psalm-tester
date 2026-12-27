@@ -166,3 +166,12 @@ Each entry of its `fixtures`, without the skipped ones:
 | `counts` | false for a fixture that is older than `--since` |
 | `guard` | `reason` and `line` of the directive, or null |
 | `without` | What is wrong without the plugin: `line`, `kind` and `message` of each mistake |
+
+With `--isolation`, each suite has an object `isolation`, else null:
+
+| Key | |
+|---|---|
+| `runs` | How many times Psalm ran for it |
+| `problem` | Why not all is known, or null |
+| `units` | The fixtures that are one test in several files and stayed together |
+| `leaks` | The fixtures that depend on others: `file`, `together` (beside all others) and `apart` (without some of them), each with `verdict` and `reason`. `apart.alone` is false when `apart` is from a run with a part of the others. `causes` is the smallest set found that changes the verdict, empty when nobody looked |

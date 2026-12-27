@@ -43,6 +43,18 @@ final readonly class Selection
     }
 
     /**
+     * A scoped run of these fixtures, also when they are all of the suite.
+     *
+     * @param list<string> $fixtures
+     */
+    public static function only(Suite $suite, array $fixtures): self
+    {
+        sort($fixtures, SORT_STRING);
+
+        return new self($suite, $fixtures, $fixtures, null);
+    }
+
+    /**
      * Whether a file of the suite, there or not, belongs to this selection.
      */
     public function selects(string $file): bool

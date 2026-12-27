@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Psalm\Tester\Cli;
 
+use Psalm\Tester\Proof\Isolation;
 use Psalm\Tester\Report\ProofJsonReporter;
 use Psalm\Tester\Report\ProofReporter;
 use Psalm\Tester\RunRequest;
@@ -39,6 +40,7 @@ final class ProveCommand extends Command
             ->addArgument('path', InputArgument::IS_ARRAY, 'Suite directories, fixtures or directories inside fixtures/ (default: every suite in tests/psalm/)')
             ->addOption('filter', null, InputOption::VALUE_REQUIRED | InputOption::VALUE_IS_ARRAY, 'Only the fixtures whose path inside fixtures/ or title matches this regular expression, as for run')
             ->addOption('since', null, InputOption::VALUE_REQUIRED, 'Of the fixtures, only those new, changed or moved since the branch left this commit or branch can fail the command')
+            ->addOption('isolation', null, InputOption::VALUE_REQUIRED, 'Also find the fixtures whose verdict depends on others: groups, or alone for a run of Psalm per fixture', null, array_column(Isolation::cases(), 'value'))
             ->addOption('jobs', null, InputOption::VALUE_REQUIRED, 'How many Psalm processes and worker threads run at once (default: what the cores and the free memory allow)')
             ->addOption('memory-limit', null, InputOption::VALUE_REQUIRED, 'Memory of each Psalm process and worker thread, such as 512M or 8G, or -1 for no limit', RunRequest::MEMORY_LIMIT)
             ->addOption('format', null, InputOption::VALUE_REQUIRED, 'text or json', 'text', self::FORMATS)
@@ -52,16 +54,18 @@ final class ProveCommand extends Command
                 that nothing is reported.
 
                 <info>--since=origin/main</info> is for pull requests: older fixtures do not fail the command.
+                <info>--isolation=groups</info> runs each suite in groups too, and finds fixtures that only pass or fail beside others. It can
+                take ten times as long as <info>run</info> and more.
                 <info>-v</info> also lists the guards, and does not cut lists.
 
-                Exit codes: 0 every fixture notices the plugin or is a guard, 2 one does not or fails, 255 it is not known, 1 a usage error.
+                Exit codes: 0 every fixture notices the plugin or is a guard, 2 one does not, fails or depends on others, 255 it is not known, 1 a usage error.
                 TXT);
     }
 
     #[\Override]
     protected function execute(InputInterface $input, OutputInterface $output): int
     {
-        /** @var array{jobs: ?string, memory-limit: string, format: string, psalm: ?string, plugin: ?string, filter: list<string>, since: ?string, ...} $options */
+        /** @var array{jobs: ?string, memory-limit: string, format: string, psalm: ?string, plugin: ?string, filter: list<string>, since: ?string, isolation: ?string, ...} $options */
         $options = $input->getOptions();
         /** @var list<string> $paths */
         $paths = $input->getArgument('path');
@@ -75,6 +79,8 @@ final class ProveCommand extends Command
             throw new InvalidOptionException('--since takes a commit or a branch, such as origin/main.');
         }
 
+        $isolation = $options['isolation'] === null ? null : Isolation::tryFrom($options['isolation'])
+            ?? throw new InvalidOptionException(\sprintf('--isolation takes %s, not %s.', implode(', ', array_column(Isolation::cases(), 'value')), $options['isolation']));
         $tester = new Tester($this->directory);
         $result = $tester->prove(new RunRequest(
             $tester->select($paths, false, $options['filter']),
@@ -82,7 +88,7 @@ final class ProveCommand extends Command
             psalm: $options['psalm'] === null ? null : Path::makeAbsolute($options['psalm'], $this->directory),
             plugin: $options['plugin'],
             memoryLimit: RunCommand::memoryLimit($options['memory-limit']),
-        ), $options['since']);
+        ), $options['since'], $isolation);
         $output->write($reporter->render($result), false, OutputInterface::OUTPUT_RAW);
 
         return $result->verdict()->exitCode();

@@ -28,6 +28,7 @@ final readonly class SuiteProof
      * @param list<string> $removed what the control run leaves out
      * @param ?string $problem why there is no control run, or why it says nothing
      * @param ?array<string, true> $new the files that count, null for all
+     * @param ?IsolationProof $isolation null when nobody asked
      */
     public function __construct(
         public SuiteResult $result,
@@ -35,6 +36,7 @@ final readonly class SuiteProof
         public array $removed = [],
         public ?string $problem = null,
         ?array $new = null,
+        public ?IsolationProof $isolation = null,
     ) {
         $controls = [];
 
@@ -67,7 +69,12 @@ final readonly class SuiteProof
 
         $this->fixtures = $fixtures;
         $this->runVerdict = Verdict::worst($runVerdicts);
-        $this->verdict = Verdict::worst([$this->runVerdict, ...$proofVerdicts]);
+        $this->verdict = Verdict::worst([
+            $this->runVerdict,
+            ...$proofVerdicts,
+            ($isolation->leaks ?? []) === [] ? Verdict::Pass : Verdict::Fail,
+            $isolation?->problem === null ? Verdict::Pass : Verdict::Unchecked,
+        ]);
     }
 
     /**
