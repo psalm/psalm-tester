@@ -96,6 +96,29 @@ trait RunsSuites
     }
 
     /**
+     * A pluginProject() with other fixtures.
+     *
+     * @param array<string, string> $fixtures
+     */
+    private function projectWith(array $fixtures, string $plugin = 'Acme\Plugin'): string
+    {
+        $root = $this->pluginProject('src');
+        $suite = $root . '/tests/psalm/example';
+        Files::remove($suite . '/fixtures');
+        self::write($suite . '/fixtures', $fixtures);
+        self::write($suite, ['psalm.xml' => str_replace('Acme\Plugin', $plugin, (string) file_get_contents($suite . '/psalm.xml'))]);
+
+        return $root;
+    }
+
+    private static function git(string $root, string ...$arguments): void
+    {
+        $process = proc_open(['git', '-C', $root, '-c', 'user.name=T', '-c', 'user.email=t@example.com', '-c', 'commit.gpgsign=false', ...$arguments], [['file', '/dev/null', 'r'], ['file', '/dev/null', 'w'], ['file', '/dev/null', 'w']], $pipes);
+        self::assertIsResource($process);
+        self::assertSame(0, proc_close($process));
+    }
+
+    /**
      * @param array<string, string> $files
      */
     private static function write(string $directory, array $files): void

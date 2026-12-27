@@ -53,6 +53,17 @@ final class FixtureHeadTest extends TestCase
         self::assertSame([], $head->problems);
     }
 
+    public function testAGuard(): void
+    {
+        $head = FixtureHead::parse("<?php // A title\n// psalm-tester: guard no error for a mock\n// psalm-tester: requires a/b\nf();\n");
+
+        self::assertSame(['reason' => 'no error for a mock', 'line' => 2], $head->guard);
+        self::assertSame(['', []], [$head->description, $head->problems]);
+        self::assertCount(1, $head->requirements);
+        self::assertSame(['reason' => '', 'line' => 2], FixtureHead::parse("<?php\n# psalm-tester: guard\n")->guard);
+        self::assertSame('Malformed directive: the fixture is a guard already, on line 2', FixtureHead::parse("<?php\n// psalm-tester: guard\n// psalm-tester: guard a\n")->problems[0]['message']);
+    }
+
     #[DataProvider('provideAMalformedDirectiveIsAProblemCases')]
     public function testAMalformedDirectiveIsAProblem(string $code): void
     {
@@ -73,6 +84,8 @@ final class FixtureHeadTest extends TestCase
         yield 'no colon' => ['// psalm-tester requires a/b'];
         yield 'a space before the colon' => ['# psalm-tester : requires a/b'];
         yield 'an unknown word' => ['// psalm-tester: needs a/b'];
+        yield 'almost a guard' => ['// psalm-tester: guards a/b'];
+        yield 'a guard after a statement' => ["f();\n// psalm-tester: guard"];
         yield 'php without a constraint' => ['// psalm-tester: requires php'];
         yield 'no constraint of Composer' => ['// psalm-tester: requires a/b ~~1'];
     }

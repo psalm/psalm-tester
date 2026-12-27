@@ -28,6 +28,7 @@ final readonly class RunPlan
      * @param ?string $obstacle why Psalm is not started at all
      * @param positive-int $threads
      * @param ?string $cacheDirectory where Psalm keeps its scan cache between runs, null for a cold run
+     * @param ?string $config the XML that Psalm reads in place of the suite's psalm.xml
      */
     public function __construct(
         public Selection $selection,
@@ -40,13 +41,19 @@ final readonly class RunPlan
         public ?string $obstacle = null,
         public int $threads = 1,
         public ?string $cacheDirectory = null,
+        public ?string $config = null,
     ) {
         $this->suite = $selection->suite;
     }
 
     public function withCacheDirectory(?string $directory): self
     {
-        return new self($this->selection, $this->snapshot, $this->heads, $this->fixtures, $this->skipped, $this->unselected, $this->control, $this->obstacle, $this->threads, $directory);
+        return new self($this->selection, $this->snapshot, $this->heads, $this->fixtures, $this->skipped, $this->unselected, $this->control, $this->obstacle, $this->threads, $directory, $this->config);
+    }
+
+    public function withConfig(?string $config): self
+    {
+        return new self($this->selection, $this->snapshot, $this->heads, $this->fixtures, $this->skipped, $this->unselected, $this->control, $this->obstacle, $this->threads, $this->cacheDirectory, $config);
     }
 
     public function isScoped(): bool

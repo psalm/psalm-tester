@@ -2,6 +2,13 @@
 
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Steps between versions are in [UPGRADING.md](UPGRADING.md).
 
+## Unreleased
+
+### Added
+
+- `psalm-tester prove` lists the fixtures that would also pass without the plugin, or without the stubs of a package that has no plugin. `--since=COMMIT` fails only for new, changed and moved ones. See [`prove`](README.md#prove-options-path-).
+- `// psalm-tester: guard [reason]` says that a fixture passes without the plugin on purpose, for example since it shows that something is not reported.
+
 ## 0.2.0 (2026-12-27)
 
 ### Added

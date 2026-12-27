@@ -37,13 +37,18 @@ final readonly class NativeProducer implements Producer
 
         $process = null;
         $config = $plan->suite->config->path;
-        $copy = $plan->skipped === [] || $plan->isScoped() ? null : ConfigCopy::pathBeside($config);
+        $leavesOut = $plan->skipped !== [] && !$plan->isScoped();
+        $copy = $leavesOut || $plan->config !== null ? ConfigCopy::pathBeside($config) : null;
 
         try {
             $process = new ChildProcess($this->cancellation);
 
-            if ($copy !== null && @file_put_contents($copy, ConfigCopy::contents((string) @file_get_contents($config), array_keys($plan->skipped))) === false) {
-                throw new \RuntimeException(\sprintf('Failed to write %s, a copy of psalm.xml without the skipped fixtures.', $copy));
+            if ($copy !== null) {
+                $xml = $plan->config ?? (string) @file_get_contents($config);
+
+                if (@file_put_contents($copy, $leavesOut ? ConfigCopy::contents($xml, array_keys($plan->skipped)) : $xml) === false) {
+                    throw new \RuntimeException(\sprintf('Failed to write %s, a changed copy of psalm.xml.', $copy));
+                }
             }
 
             return $this->run($plan, $copy ?? $config, $process, $started);

@@ -185,6 +185,10 @@ final class Verifier
             $findings[] = new Finding('requires_in_support', Verdict::Fail, 'A `requires` directive works in fixtures only: a support file is always analysed', $requirement->line);
         }
 
+        if ($isSupport && $head->guard !== null) {
+            $findings[] = new Finding('guard_in_support', Verdict::Fail, 'A `guard` directive works in fixtures only: a support file is no test', $head->guard['line']);
+        }
+
         return new FileResult($file, $isSupport, $head, self::inOrder([...$findings, ...self::sourceProblems($head)]));
     }
 

@@ -23,6 +23,7 @@ final readonly class RunRequest
      * @param ?string $plugin the class of the plugin under test, null for the one composer.json names
      * @param non-empty-string $memoryLimit of each Psalm process and worker, as PHP writes it: `4G`, or `-1` for none
      * @param list<string> $written files that the caller writes with the result, absolute paths: a change of them is not one of the project
+     * @param array<string, string> $configs by suite directory, the XML that Psalm reads in place of psalm.xml. The plugin under test does not have to be loaded there
      */
     public function __construct(
         public array $selections,
@@ -33,5 +34,6 @@ final readonly class RunRequest
         public ?string $plugin = null,
         public array $written = [],
         public string $memoryLimit = self::MEMORY_LIMIT,
+        public array $configs = [],
     ) {}
 }

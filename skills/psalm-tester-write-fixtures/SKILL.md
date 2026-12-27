@@ -26,7 +26,7 @@ A fixture is a PHP file that Psalm analyses and never executes. It says which ty
     ```
 
 3. Run it: `vendor/bin/psalm-tester run --format=json tests/psalm/default/fixtures/Count/NeverNegative.php`.
-4. Prove that it tests something: break or disable the code under test and check that the fixture fails. Then restore it.
+4. Prove that it tests something: `vendor/bin/psalm-tester prove tests/psalm/default/fixtures/Count/NeverNegative.php` runs it with and without the plugin. If it passes both times, add an expectation that fails without the plugin.
 5. Run everything once: `vendor/bin/psalm-tester run`. A run with a path or `--filter` leaves out what needs the whole suite.
 
 ## Rules
@@ -39,6 +39,7 @@ A fixture is a PHP file that Psalm analyses and never executes. It says which ty
 - `assertType('T', $x)` compares the exact type. Call it by its name with a literal string.
 - Test the negative case too: the similar code that must not be reported. It needs no comment, since any unexpected error fails.
 - A fixture that needs a package, PHP version or extension says so before its first statement: `// psalm-tester: requires laravel/framework ^13`.
+- A fixture that only shows that something is not reported says so before its first statement: `// psalm-tester: guard <what is not reported>`. Put one that notices the plugin beside it: a guard also passes when the plugin is broken. Never add `guard` only to make `prove` pass.
 - Never make a fixture pass with `@psalm-suppress`, a changed `psalm.xml` or a looser text, unless that is what you test.
 
 ## Placeholders
