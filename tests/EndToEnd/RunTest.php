@@ -287,8 +287,11 @@ final class RunTest extends TestCase
 
         [$exitCode, $output] = $this->psalmTester(['run', '--no-cache', $suite]);
 
-        // it ignores the attribute
-        if (!self::isPsalm6()) {
+        if (self::isPsalm6()) {
+            // it ignores the attribute
+            self::assertSame(0, $exitCode, $output);
+            self::assertStringNotContainsString('Type coverage', $output);
+        } else {
             self::assertSame(2, $exitCode, $output);
             self::assertStringContainsString('Type coverage ', $output);
         }

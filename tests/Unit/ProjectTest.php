@@ -85,12 +85,13 @@ final class ProjectTest extends TestCase
     public function testOnlyPsalm7LooksForPackagesWhereTheEnvironmentSays(string $package, string $expected): void
     {
         $root = $this->project([...self::installedPsalm($package), '../elsewhere/vendor/autoload.php' => '<?php']);
+        $before = getenv('COMPOSER_VENDOR_DIR');
         putenv('COMPOSER_VENDOR_DIR=' . \dirname($root) . '/elsewhere/vendor');
 
         try {
             $files = Capabilities::of($root . '/vendor/bin/psalm')->autoloadFiles(new Project($root));
         } finally {
-            putenv('COMPOSER_VENDOR_DIR');
+            putenv('COMPOSER_VENDOR_DIR' . ($before === false ? '' : '=' . $before));
         }
 
         self::assertSame(\dirname($root) . '/' . $expected . '/autoload.php', $files[0]);
@@ -119,6 +120,9 @@ final class ProjectTest extends TestCase
     #[TestWith(['dev-master@86bca4c', false])]
     #[TestWith(['dev-next@86bca4c', true])]
     #[TestWith(['6.x-dev@1ddf8fd', true])]
+    // as COMPOSER_ROOT_VERSION can have it
+    #[TestWith(['v7.54.0@86bca4c', false])]
+    #[TestWith(['v6.23.1@1ddf8fd', true])]
     #[TestWith(['dev-fix@1ddf8fd', null])]
     public function testACheckoutOfPsalm(string $version, ?bool $isPsalm6): void
     {

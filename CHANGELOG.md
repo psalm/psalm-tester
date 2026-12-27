@@ -14,6 +14,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Ste
 - One scan cache is kept per suite, not two, which halves the disk space.
 - `// psalm-tester requires ...` without the colon, or with a space before it, fails. It was read as a part of the description, so the fixture ran everywhere.
 - When a scoped run misses an error that a comment in `support/` or another project file expects, the message suggests `--whole-suite`: a fixture that is not selected may cause it.
+- The major version of Psalm has to be known, from its version (`7.54.0` or `v7.54.0`) or from a branch alias such as `7.x-dev`. A Psalm that tells neither is refused (exit code 1).
 
 ### Fixed
 

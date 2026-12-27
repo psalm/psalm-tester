@@ -104,7 +104,7 @@ final readonly class Capabilities
     private static function major(array $versions): ?int
     {
         foreach ($versions as $version) {
-            if (preg_match('/^(\d+)\./', $version, $match) === 1 && (int) $match[1] >= 6) {
+            if (preg_match('/^v?(\d+)\./', $version, $match) === 1 && (int) $match[1] >= 6) {
                 return (int) $match[1];
             }
         }
