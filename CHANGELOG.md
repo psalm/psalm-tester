@@ -2,6 +2,17 @@
 
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Steps between versions are in [UPGRADING.md](UPGRADING.md).
 
+## Unreleased
+
+### Added
+
+- Every report shows the versions of PHP and of the libraries beside that of Psalm. In the [JSON report](docs/json-report.md#versions) they are `versions`, in JUnit the properties of each suite.
+
+### Changed
+
+- `init-ci` writes a workflow that tests the lowest and the highest versions for pull requests and every night, and the next Psalm every night. It wrote one job with the lowest PHP and `composer install`. Run `init-ci --force` to replace a workflow that you did not change.
+- `init-ci` sets `COMPOSER_ROOT_VERSION` for plugins that Psalm requires itself. Without it Composer can install an old Psalm there.
+
 ## 0.2.0 (2026-12-27)
 
 ### Added

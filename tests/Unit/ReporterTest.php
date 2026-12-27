@@ -23,6 +23,7 @@ use Psalm\Tester\Verdict\FileResult;
 use Psalm\Tester\Verdict\Finding;
 use Psalm\Tester\Verdict\SuiteResult;
 use Psalm\Tester\Verdict\Verdict;
+use Psalm\Tester\Version\Versions;
 
 final class ReporterTest extends TestCase
 {
@@ -274,6 +275,7 @@ final class ReporterTest extends TestCase
         self::assertSame([
             'version' => 1,
             'exit' => 2,
+            'versions' => null,
             'suites' => [[
                 'suite' => 'a',
                 'psalm' => '7.54.0@1',
@@ -306,6 +308,51 @@ final class ReporterTest extends TestCase
                 ]],
             ]],
         ], json_decode((new JsonReporter())->render($result), true));
+    }
+
+    public function testEveryReportShowsTheVersions(): void
+    {
+        $result = new RunResult(
+            '/p',
+            '7.54.0',
+            [self::suite('a', ['<?php' => []])],
+            versions: new Versions('8.5.1', ['acme/a' => '1.0', 'acme/b' => '1.0', 'acme/dev' => '2.0', 'mockery/mockery' => '1.6.x-dev@0123456', 'vimeo/psalm' => '7.54.0'], ['acme/a', 'acme/b', 'mockery/mockery']),
+        );
+
+        self::assertSame(<<<'TXT'
+            psalm-tester, Psalm 7.54.0, PHP 8.5.1, 1 suite, 1 fixture
+            With acme/{a, b} 1.0, mockery/mockery 1.6.x-dev@0123456
+
+            a  1 passed  0.3 s
+
+            OK: 1 passed. Exit code 0.
+
+            TXT, (string) preg_replace('/^psalm-tester \S+,/', 'psalm-tester,', (new TextReporter())->render($result)));
+
+        /** @var array<string, mixed> $json */
+        $json = json_decode((new JsonReporter())->render($result), true);
+        self::assertSame(
+            ['php' => '8.5.1', 'packages' => ['acme/a' => '1.0', 'acme/b' => '1.0', 'acme/dev' => '2.0', 'mockery/mockery' => '1.6.x-dev@0123456', 'vimeo/psalm' => '7.54.0']],
+            $json['versions'],
+        );
+
+        self::assertSame(<<<'XML'
+            <?xml version="1.0" encoding="UTF-8"?>
+            <testsuites>
+              <testsuite name="a" tests="1" failures="0" errors="0" skipped="0" time="0.310">
+                <properties>
+                  <property name="php" value="8.5.1"/>
+                  <property name="acme/a" value="1.0"/>
+                  <property name="acme/b" value="1.0"/>
+                  <property name="acme/dev" value="2.0"/>
+                  <property name="mockery/mockery" value="1.6.x-dev@0123456"/>
+                  <property name="vimeo/psalm" value="7.54.0"/>
+                </properties>
+                <testcase name="a/fixtures/0.php" classname="a" file="a/fixtures/0.php"/>
+              </testsuite>
+            </testsuites>
+
+            XML, (new JunitReporter())->render($result));
     }
 
     /**
