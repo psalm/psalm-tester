@@ -12,7 +12,7 @@ use Psalm\Tester\Plan\RunPlan;
 use Psalm\Tester\Process\ChildProcess;
 
 /**
- * Runs `psalm --test`, which applies the expectations itself (Psalm 6.23.1 and 7.54, and later).
+ * Runs `psalm --test`, which applies the expectations itself (Psalm 6.23.2 and 7.54, and later).
  */
 final readonly class NativeProducer implements Producer
 {

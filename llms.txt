@@ -2,7 +2,7 @@
 
 > Tests what Psalm reports, for authors of Psalm plugins, stubs and configs. Fixtures are plain PHP files in `tests/psalm/<suite>/fixtures/`: expected errors are `// error: IssueType "text"` comments, expected types are `Psalm\Testing\assertType()` calls. `vendor/bin/psalm-tester run` checks them with `psalm --test`.
 
-Install with `composer require --dev psalm/tester`. It needs PHP 8.2 and Psalm 6.23.1 or later, or 7.54 or later. Paths below are relative to this file, which is also at `vendor/psalm/tester/llms.txt`. Use `run --format=json` to read results in a program.
+Install with `composer require --dev psalm/tester`. It needs PHP 8.2 and Psalm 6.23.2 or later, or 7.54 or later. Paths below are relative to this file, which is also at `vendor/psalm/tester/llms.txt`. Use `run --format=json` to read results in a program.
 
 ## Docs
 

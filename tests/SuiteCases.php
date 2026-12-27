@@ -86,6 +86,13 @@ final class SuiteCases
             onPsalm6: [255, ['unchecked fixtures/A.php: code_not_analysed@4']],
         );
 
+        yield 'an extra error in a function that an error hides' => new SuiteCase(
+            ['fixtures/A.php' => "<?php\nforeach (null as \$_) { // error: NullIterator\n    function f(): void { example_forbidden(); }\n}\n"],
+            2,
+            ['fail fixtures/A.php: unexpected_issue@3'],
+            onPsalm6: [255, ['unchecked fixtures/A.php: code_not_analysed@3']],
+        );
+
         yield 'a second error of a line' => new SuiteCase(
             ['fixtures/A.php' => "<?php\n\$_ = example_forbidden() + example_forbidden(); // error: ExampleForbiddenCall\n"],
             2,

@@ -42,17 +42,17 @@ final class ProjectTest extends TestCase
     }
 
     /**
-     * It hides errors: those in the code after another error, and all but Tainted* in a taint analysis.
+     * They can pass although there is an error in code that they skipped.
      */
-    public function testPsalm6230IsRefused(): void
+    #[TestWith(['6.23.0'])]
+    #[TestWith(['6.23.1'])]
+    #[TestWith(['v6.23.1'])]
+    public function testTheFirstReleasesOfPsalm623AreRefused(string $version): void
     {
-        $root = $this->project([
-            ...self::installedPsalm('"pretty_version" => "6.23.0", "version" => "6.23.0.0"'),
-            'vendor/vimeo/psalm/src/Psalm/Internal/Testing/TestRun.php' => "<?php 'selection'",
-        ]);
+        $root = $this->project(self::installedPsalm('"pretty_version" => "' . $version . '", "version" => "' . ltrim($version, 'v') . '.0"'));
 
         $this->expectException(\InvalidArgumentException::class);
-        $this->expectExceptionMessage('is Psalm 6.23.0, which psalm-tester cannot read: it needs Psalm 6.23.1 or later');
+        $this->expectExceptionMessage('is Psalm ' . $version . ', which psalm-tester cannot read: it needs Psalm 6.23.2 or later');
 
         Capabilities::of($root . '/vendor/bin/psalm');
     }
@@ -69,7 +69,7 @@ final class ProjectTest extends TestCase
         // as in Psalm 7.53
         self::write($root, ['vendor/vimeo/psalm/src/Psalm/Internal/Testing/TestRun.php' => '<?php']);
         $this->expectException(\InvalidArgumentException::class);
-        $this->expectExceptionMessage('which psalm-tester cannot read: it needs Psalm 6.23.1 or later, or 7.54 or later');
+        $this->expectExceptionMessage('which psalm-tester cannot read: it needs Psalm 6.23.2 or later, or 7.54 or later');
 
         Capabilities::of($binary);
     }
@@ -79,7 +79,7 @@ final class ProjectTest extends TestCase
      */
     #[TestWith(['"pretty_version" => "7.54.0", "version" => "7.54.0.0"', 'elsewhere/vendor'])]
     #[TestWith(['"pretty_version" => "dev-master", "version" => "dev-master", "aliases" => ["7.x-dev"]', 'elsewhere/vendor'])]
-    #[TestWith(['"pretty_version" => "6.23.1", "version" => "6.23.1.0"', 'project/vendor'])]
+    #[TestWith(['"pretty_version" => "6.23.2", "version" => "6.23.2.0"', 'project/vendor'])]
     #[TestWith(['"pretty_version" => "6.x-dev", "version" => "6.9999999.9999999.9999999-dev"', 'project/vendor'])]
     #[TestWith(['"pretty_version" => "dev-fix", "version" => "dev-fix", "aliases" => ["6.x-dev"]', 'project/vendor'])]
     public function testOnlyPsalm7LooksForPackagesWhereTheEnvironmentSays(string $package, string $expected): void
@@ -109,7 +109,7 @@ final class ProjectTest extends TestCase
         $root = $this->project(self::installedPsalm($package));
 
         $this->expectException(\InvalidArgumentException::class);
-        $this->expectExceptionMessage('is Psalm ' . $version . ', which may be Psalm 6 or 7: pass --psalm=PATH with Psalm 6.23.1 or later, or 7.54 or later');
+        $this->expectExceptionMessage('is Psalm ' . $version . ', which may be Psalm 6 or 7: pass --psalm=PATH with Psalm 6.23.2 or later, or 7.54 or later');
 
         Capabilities::of($root . '/vendor/bin/psalm');
     }
@@ -119,18 +119,18 @@ final class ProjectTest extends TestCase
      */
     #[TestWith(['dev-master@86bca4c', false])]
     #[TestWith(['dev-next@86bca4c', true])]
-    #[TestWith(['6.x-dev@1ddf8fd', true])]
+    #[TestWith(['6.x-dev@3cf06ae', true])]
     // as COMPOSER_ROOT_VERSION can have it
     #[TestWith(['v7.54.0@86bca4c', false])]
-    #[TestWith(['v6.23.1@1ddf8fd', true])]
-    #[TestWith(['dev-fix@1ddf8fd', null])]
+    #[TestWith(['v6.23.2@3cf06ae', true])]
+    #[TestWith(['dev-fix@3cf06ae', null])]
     public function testACheckoutOfPsalm(string $version, ?bool $isPsalm6): void
     {
         $checkout = $this->directory();
         self::write($checkout, [
             'composer.json' => '{"extra": {"branch-alias": {"dev-master": "7.x-dev", "dev-next": "6.x-dev"}}}',
             'psalm' => "#!/usr/bin/env php\n<?php exit('Psalm {$version}');",
-            'src/Psalm/Internal/Testing/TestRun.php' => "<?php 'selection'; Witness::SKIPPED;",
+            'src/Psalm/Internal/Testing/TestRun.php' => "<?php 'selection';",
         ]);
 
         if ($isPsalm6 === null) {
@@ -145,7 +145,7 @@ final class ProjectTest extends TestCase
      * Psalm 6 puts each root before the vendor directory of composer.json, also when that is absolute.
      */
     #[TestWith(['7.54.0@86bca4c', ['tools/vendor/autoload.php']])]
-    #[TestWith(['6.23.1@1ddf8fd', ['app/vendor/autoload.php', 'tools/vendor/autoload.php']])]
+    #[TestWith(['6.23.2@3cf06ae', ['app/vendor/autoload.php', 'tools/vendor/autoload.php']])]
     public function testAnAbsoluteVendorDirectory(string $version, array $expected): void
     {
         $base = $this->directory();
@@ -154,7 +154,7 @@ final class ProjectTest extends TestCase
             'app/vendor/autoload.php' => '<?php',
             'tools/vendor/autoload.php' => '<?php',
             'tools/vendor/vimeo/psalm/psalm' => "#!/usr/bin/env php\n<?php exit('Psalm {$version}');",
-            'tools/vendor/vimeo/psalm/src/Psalm/Internal/Testing/TestRun.php' => "<?php 'selection'; Witness::SKIPPED;",
+            'tools/vendor/vimeo/psalm/src/Psalm/Internal/Testing/TestRun.php' => "<?php 'selection';",
         ]);
 
         $files = Capabilities::of($base . '/tools/vendor/vimeo/psalm/psalm')->autoloadFiles(new Project($base . '/app/vendor/acme/pkg'));
@@ -400,7 +400,7 @@ final class ProjectTest extends TestCase
             'vendor/bin/psalm' => "#!/usr/bin/env php\n<?php",
             'vendor/lib/Plugin.php' => '<?php namespace Lib; class Plugin {}',
             'vendor/composer/installed.php' => '<?php return ["versions" => ["vimeo/psalm" => ["pretty_version" => "7.54.0", "install_path" => __DIR__ . "/../vimeo/psalm"]]];',
-            'vendor/vimeo/psalm/src/Psalm/Internal/Testing/TestRun.php' => "<?php 'selection'; Witness::SKIPPED;",
+            'vendor/vimeo/psalm/src/Psalm/Internal/Testing/TestRun.php' => "<?php 'selection';",
             ...$files,
         ]);
 

@@ -12,7 +12,7 @@ composer require --dev psalm/tester
 
 | | 0.2 |
 |---|---|
-| Psalm | `^6.23.1` or `^7.54`, the first versions with all of `psalm --test` that psalm/tester needs. See [Psalm 6](#psalm-6) |
+| Psalm | `^6.23.2` or `^7.54`, the first versions with all of `psalm --test` that psalm/tester needs. See [Psalm 6](#psalm-6) |
 | PHP | `^8.2` |
 | Systems | Linux and macOS, with `ext-posix`: the package installs without it, as on Windows, but runs no suite there. `ext-pcntl` is optional: without it there are no worker threads, and after Ctrl+C the Psalm processes go on to their end and temporary files stay |
 
@@ -376,9 +376,9 @@ Psalm scans a changed fixture again, but not the others. If your plugin reads on
 
 ## Psalm 6
 
-Suites work the same on Psalm 6.23.1 and later. Version 6.23.0 is not supported: it did not show errors in code that it skipped, and in a taint analysis none but `Tainted*`. One suite can run on both majors, and `// psalm-tester: requires vimeo/psalm ^7` limits a fixture to one. What is different on Psalm 6:
+Suites work the same on Psalm 6.23.2 and later. Versions 6.23.0 and 6.23.1 are not supported: they can pass although there is an error in code that they skipped. One suite can run on both majors, and `// psalm-tester: requires vimeo/psalm ^7` limits a fixture to one. What is different on Psalm 6:
 
-- **Code after an error.** Psalm 6 stops at some errors, such as `NullReference`, and skips the rest of the block. That is unchecked (255), also when a comment expects the error. Put such an error at the end of its function, or into a fixture of its own.
+- **Code after an error.** Psalm 6 stops at some errors, such as `NullReference`, and skips the rest of the block. That is unchecked (255), also when a comment expects the error. Put such an error at the end of its function, or into a fixture of its own. The rest of the same expression is not analysed either, and nothing tells you: when `$x` is `null`, `$x->go(missing()); // error: NullReference` passes, while Psalm 7 reports `missing()` too. Give such arguments a statement of their own. An `assertType()` in that place is unchecked (255).
 - **Taint analysis.** With `runTaintAnalysis="true"`, Psalm 6 does not report unused variables, `foreach` values and parameters, `ComplexFunction` and `ComplexMethod`. A comment that expects one fails, and one that no comment expects stays unseen. Test them in another suite.
 - **`assertType()` by another name.** A call through a variable whose text comes from a nowdoc, a concatenation or a string with escape sequences (`"Psalm\x5cTesting\x5cassertType"`) is not seen on Psalm 6, and nothing tells you. Psalm 7 sees it. Call `assertType()` by its name.
 - **Fewer issues.** Psalm 6 has no `MissingTypeArguments`, for example. A comment that expects an issue Psalm 6 does not have fails there.
