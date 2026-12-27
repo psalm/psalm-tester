@@ -168,6 +168,18 @@ final class SuiteCases
             ['fail fixtures/A.php: no_code'],
         );
 
+        yield 'stubs that Psalm cannot read' => new SuiteCase(
+            [
+                'psalm.xml' => self::config('', '', '<stubs><file name="broken.stub"/><file name="text.phpstub"/><file name="good.phpstub"/></stubs>'),
+                'broken.stub' => "<?php\nfunction a(): int {}\nfunction b(: int {}\n",
+                'text.phpstub' => "function c(): int {}\n",
+                'good.phpstub' => "<?php\nfunction d(): int {}\n",
+                'unused.phpstub' => "<?php\nfunction e(: int {}\n",
+            ],
+            2,
+            ['fail: stub_syntax', 'fail: stub_syntax'],
+        );
+
         yield 'one call, two types' => new SuiteCase(['fixtures/A.php' => self::traitOf('float')], 2, ['fail fixtures/A.php: assert_type_conflict@3']);
 
         yield 'an error in support/' => new SuiteCase(['support/more.php' => "<?php\n\$_ = example_forbidden();\n"], 2, ['fail support/more.php: unexpected_issue@2']);

@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Psalm\Tester\Suite;
 
+use Symfony\Component\Filesystem\Path;
+
 /**
  * What the tester reads from a suite's psalm.xml. Psalm validates the file; one that does not load keeps the
  * defaults here, and Psalm reports it.
@@ -84,6 +86,15 @@ final readonly class SuiteConfig
     public function base(string $root): string
     {
         return $this->isBase ? \dirname($this->path) : $root;
+    }
+
+    /**
+     * @param string $root the directory Psalm runs in
+     * @return list<string> the files and directories of $stubs as absolute paths
+     */
+    public function stubFiles(string $root): array
+    {
+        return array_map(fn(string $stub): string => Path::makeAbsolute($stub, $this->base($root)), $this->stubs);
     }
 
     /**
