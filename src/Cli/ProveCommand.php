@@ -42,7 +42,7 @@ final class ProveCommand extends Command
             ->addOption('since', null, InputOption::VALUE_REQUIRED, 'Of the fixtures, only those new, changed or moved since the branch left this commit or branch can fail the command')
             ->addOption('isolation', null, InputOption::VALUE_REQUIRED, 'Also find the fixtures whose verdict depends on others: groups, or alone for a run of Psalm per fixture', null, array_column(Isolation::cases(), 'value'))
             ->addOption('jobs', null, InputOption::VALUE_REQUIRED, 'How many Psalm processes and worker threads run at once (default: what the cores and the free memory allow)')
-            ->addOption('memory-limit', null, InputOption::VALUE_REQUIRED, 'Memory of each Psalm process and worker thread, such as 512M or 8G, or -1 for no limit', RunRequest::MEMORY_LIMIT)
+            ->addOption('memory-limit', null, InputOption::VALUE_REQUIRED, 'Memory of each Psalm process and worker thread, such as 512M or 8G, or -1 for no limit (default: the variable PSALM_MEMORY_LIMIT, else ' . RunRequest::MEMORY_LIMIT . ')')
             ->addOption('format', null, InputOption::VALUE_REQUIRED, 'text or json', 'text', self::FORMATS)
             ->addOption('psalm', null, InputOption::VALUE_REQUIRED, 'The Psalm to run (default: vendor/bin/psalm)')
             ->addOption('plugin', null, InputOption::VALUE_REQUIRED, 'The class of the plugin under test (default: extra.psalm.pluginClass of composer.json)')
@@ -65,7 +65,7 @@ final class ProveCommand extends Command
     #[\Override]
     protected function execute(InputInterface $input, OutputInterface $output): int
     {
-        /** @var array{jobs: ?string, memory-limit: string, format: string, psalm: ?string, plugin: ?string, filter: list<string>, since: ?string, isolation: ?string, ...} $options */
+        /** @var array{jobs: ?string, memory-limit: ?string, format: string, psalm: ?string, plugin: ?string, filter: list<string>, since: ?string, isolation: ?string, ...} $options */
         $options = $input->getOptions();
         /** @var list<string> $paths */
         $paths = $input->getArgument('path');
@@ -87,7 +87,7 @@ final class ProveCommand extends Command
             RunCommand::positive('jobs', $options['jobs']),
             psalm: $options['psalm'] === null ? null : Path::makeAbsolute($options['psalm'], $this->directory),
             plugin: $options['plugin'],
-            memoryLimit: RunCommand::memoryLimit($options['memory-limit']),
+            memoryLimit: $options['memory-limit'],
         ), $options['since'], $isolation);
         $output->write($reporter->render($result), false, OutputInterface::OUTPUT_RAW);
 

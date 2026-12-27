@@ -46,7 +46,7 @@ final class BlessCommand extends Command
         $this
             ->addArgument('fixture', InputArgument::REQUIRED | InputArgument::IS_ARRAY, 'The fixtures with placeholders')
             ->addOption('local', null, InputOption::VALUE_NONE, 'Run where the variable CI is set, as agent harnesses do: this run is local and reviewed')
-            ->addOption('memory-limit', null, InputOption::VALUE_REQUIRED, 'Memory of each Psalm process and worker thread, such as 512M or 8G, or -1 for no limit', RunRequest::MEMORY_LIMIT)
+            ->addOption('memory-limit', null, InputOption::VALUE_REQUIRED, 'Memory of each Psalm process and worker thread, such as 512M or 8G, or -1 for no limit (default: the variable PSALM_MEMORY_LIMIT, else ' . RunRequest::MEMORY_LIMIT . ')')
             ->addOption('no-cache', null, InputOption::VALUE_NONE, 'Run cold: do not keep Psalm\'s scan cache between runs')
             ->addOption('psalm', null, InputOption::VALUE_REQUIRED, 'The Psalm to run (default: vendor/bin/psalm)')
             ->addOption('plugin', null, InputOption::VALUE_REQUIRED, 'The class of the plugin under test (default: extra.psalm.pluginClass of composer.json)')
@@ -68,7 +68,7 @@ final class BlessCommand extends Command
     #[\Override]
     protected function execute(InputInterface $input, OutputInterface $output): int
     {
-        /** @var array{local: bool, memory-limit: string, no-cache: bool, psalm: ?string, plugin: ?string, ...} $options */
+        /** @var array{local: bool, memory-limit: ?string, no-cache: bool, psalm: ?string, plugin: ?string, ...} $options */
         $options = $input->getOptions();
         /** @var non-empty-list<string> $paths */
         $paths = $input->getArgument('fixture');
@@ -84,7 +84,6 @@ final class BlessCommand extends Command
             throw new Refusal('CI is set, and expectations come from a local, reviewed run. If this is one, pass --local.');
         }
 
-        $memoryLimit = RunCommand::memoryLimit($options['memory-limit']);
         $named = $this->fixtures($paths);
         $tester = new Tester($this->directory);
         $run = fn(): RunResult => $tester->run(new RunRequest(
@@ -93,7 +92,7 @@ final class BlessCommand extends Command
             useCache: !$options['no-cache'],
             psalm: $options['psalm'] === null ? null : Path::makeAbsolute($options['psalm'], $this->directory),
             plugin: $options['plugin'],
-            memoryLimit: $memoryLimit,
+            memoryLimit: $options['memory-limit'],
         ));
         $report = fn(RunResult $result): string => (new TextReporter($output->isVerbose(), $this->program))->render($result);
         $result = $run();

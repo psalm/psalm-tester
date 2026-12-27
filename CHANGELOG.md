@@ -10,6 +10,11 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Ste
 - `psalm-tester prove --isolation=groups` also finds fixtures that only pass or fail because of another fixture, and names that one. See [On its own](README.md#on-its-own).
 - `// psalm-tester: guard [reason]` says that a fixture passes without the plugin on purpose, for example since it shows that something is not reported.
 
+### Changed
+
+- Psalm 6.24 or 7.55 is the lowest version, the first ones that read `PSALM_MEMORY_LIMIT`.
+- `PSALM_MEMORY_LIMIT` sets the memory limit of Psalm when `--memory-limit` does not. The default of 4 GB overrode it.
+
 ## 0.2.0 (2026-12-27)
 
 ### Added
