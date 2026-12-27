@@ -9,6 +9,11 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Ste
 - `psalm-tester prove` lists the fixtures that would also pass without the plugin, or without the stubs of a package that has no plugin. `--since=COMMIT` fails only for new, changed and moved ones. See [`prove`](README.md#prove-options-path-).
 - `// psalm-tester: guard [reason]` says that a fixture passes without the plugin on purpose, for example since it shows that something is not reported.
 
+### Changed
+
+- Psalm 6.24 or 7.55 is the lowest version, the first ones that read `PSALM_MEMORY_LIMIT`.
+- `PSALM_MEMORY_LIMIT` sets the memory limit of Psalm when `--memory-limit` does not. The default of 4 GB overrode it.
+
 ## 0.2.0 (2026-12-27)
 
 ### Added

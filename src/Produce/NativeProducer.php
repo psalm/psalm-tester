@@ -6,13 +6,15 @@ namespace Psalm\Tester\Produce;
 
 use Amp\Cancellation;
 use Amp\Process\ProcessException;
+use Psalm\Tester\Machine;
 use Psalm\Tester\Plan\Capabilities;
 use Psalm\Tester\Plan\ConfigCopy;
 use Psalm\Tester\Plan\RunPlan;
 use Psalm\Tester\Process\ChildProcess;
+use Psalm\Tester\RunRequest;
 
 /**
- * Runs `psalm --test`, which applies the expectations itself (Psalm 6.23.2 and 7.54, and later).
+ * Runs `psalm --test`, which applies the expectations itself (Psalm 6.24 and 7.55, and later).
  */
 final readonly class NativeProducer implements Producer
 {
@@ -21,13 +23,13 @@ final readonly class NativeProducer implements Producer
     private const LINES = 20;
 
     /**
-     * @param non-empty-string $memoryLimit of each process, as PHP writes it
+     * @param ?string $memoryLimit see RunRequest
      */
     public function __construct(
         private Capabilities $psalm,
         private string $root,
         private Cancellation $cancellation,
-        private string $memoryLimit,
+        private ?string $memoryLimit,
     ) {}
 
     #[\Override]
@@ -86,12 +88,16 @@ final readonly class NativeProducer implements Producer
                 '--monochrome',
                 '--no-progress',
                 '--threads=' . $plan->threads,
-                ...$this->memoryLimit(),
+                ...($this->memoryLimit === null ? [] : ['--memory-limit=' . $this->memoryLimit]),
                 ...($plan->cacheDirectory === null ? ['--no-cache'] : []),
                 ...$plan->paths(),
             ]),
             $this->root,
-            ['XDG_CACHE_HOME' => $plan->cacheDirectory ?? $process->directory],
+            [
+                'XDG_CACHE_HOME' => $plan->cacheDirectory ?? $process->directory,
+                // Psalm has no limit of its own
+                'PSALM_MEMORY_LIMIT' => Machine::variable('PSALM_MEMORY_LIMIT') ?? RunRequest::MEMORY_LIMIT,
+            ],
         );
         $seconds = microtime(true) - $started;
         // to a reader a copy is psalm.xml
@@ -100,7 +106,7 @@ final readonly class NativeProducer implements Producer
 
         // written last: a run that did not end as it should leaves none
         if (!is_file($receipt)) {
-            $hint = str_contains($output, 'Allowed memory size of') ? "\nAn endless loop in a plugin can cause this. If the suite needs more memory, pass --memory-limit." : '';
+            $hint = str_contains($output, 'Allowed memory size of') ? "\nAn endless loop in a plugin can cause this. If the suite needs more memory, pass --memory-limit or set PSALM_MEMORY_LIMIT." : '';
 
             return Evidence::missing(\sprintf("Psalm ended with exit code %d and left no receipt.\n%s%s", $exitCode, self::excerpt($output), $hint), $seconds);
         }
@@ -110,22 +116,6 @@ final readonly class NativeProducer implements Producer
         EvidenceFiles::record($plan->suite->directory, $this->root, $receipt, $report);
 
         return Evidence::of(Receipt::fromJson($receipt), Issue::listFromJson($report), $exitCode, $seconds);
-    }
-
-    /**
-     * Without the option Psalm takes all it can get.
-     *
-     * @return list<string>
-     */
-    private function memoryLimit(): array
-    {
-        // PHP 8.5: Psalm crashes when it asks for more, and gets this much when it asks for all
-        /** @var array{max_memory_limit?: non-empty-string, ...} $settings */
-        $settings = ini_get_all(null, false);
-        $bytes = ini_parse_quantity($settings['max_memory_limit'] ?? '-1');
-        $limit = ini_parse_quantity($this->memoryLimit);
-
-        return $bytes >= 0 && ($limit < 0 || $limit > $bytes) ? [] : ['--memory-limit=' . $this->memoryLimit];
     }
 
     /**
