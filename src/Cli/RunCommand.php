@@ -46,7 +46,7 @@ final class RunCommand extends Command
             ->addOption('whole-suite', null, InputOption::VALUE_NONE, 'Analyse the whole suite of each path or filter and only show the given fixtures')
             ->addOption('jobs', null, InputOption::VALUE_REQUIRED, 'How many Psalm processes and worker threads run at once (default: what the cores and the free memory allow)')
             ->addOption('threads', null, InputOption::VALUE_REQUIRED, 'Worker threads per suite, at most as many as jobs (default: the free jobs, for large suites)')
-            ->addOption('memory-limit', null, InputOption::VALUE_REQUIRED, 'Memory of each Psalm process and worker thread, such as 512M or 8G, or -1 for no limit', RunRequest::MEMORY_LIMIT)
+            ->addOption('memory-limit', null, InputOption::VALUE_REQUIRED, 'Memory of each Psalm process and worker thread, such as 512M or 8G, or -1 for no limit (default: the variable PSALM_MEMORY_LIMIT, else ' . RunRequest::MEMORY_LIMIT . ')')
             ->addOption('no-cache', null, InputOption::VALUE_NONE, 'Run cold: do not keep Psalm\'s scan cache between runs')
             ->addOption('format', null, InputOption::VALUE_REQUIRED, 'text, json or github (default: github under GitHub Actions, else text)', null, self::FORMATS)
             ->addOption('log-junit', null, InputOption::VALUE_REQUIRED, 'Also write a JUnit XML report to this file')
@@ -69,7 +69,7 @@ final class RunCommand extends Command
     #[\Override]
     protected function execute(InputInterface $input, OutputInterface $output): int
     {
-        /** @var array{jobs: ?string, threads: ?string, memory-limit: string, format: ?string, log-junit: ?string, psalm: ?string, plugin: ?string, filter: list<string>, whole-suite: bool, no-cache: bool, ...} $options */
+        /** @var array{jobs: ?string, threads: ?string, memory-limit: ?string, format: ?string, log-junit: ?string, psalm: ?string, plugin: ?string, filter: list<string>, whole-suite: bool, no-cache: bool, ...} $options */
         $options = $input->getOptions();
         /** @var list<string> $paths */
         $paths = $input->getArgument('path');
@@ -92,7 +92,7 @@ final class RunCommand extends Command
             $options['psalm'] === null ? null : Path::makeAbsolute($options['psalm'], $this->directory),
             $options['plugin'],
             $junit === null ? [] : [$junit],
-            self::memoryLimit($options['memory-limit']),
+            $options['memory-limit'],
         ), self::progress(\count($selections), $output));
 
         // first: when it fails, the exit code is another one than the summary tells
@@ -119,19 +119,6 @@ final class RunCommand extends Command
                 $error->write(++$done === $total ? "\r\033[K" : \sprintf("\r%d of %d suites", $done, $total), false, OutputInterface::OUTPUT_RAW);
             }
         };
-    }
-
-    /**
-     * @return non-empty-string
-     * @internal for the commands that run suites
-     */
-    public static function memoryLimit(string $value): string
-    {
-        if ($value === '' || preg_match('/^(?:-1|[1-9]\d{0,8}[MG])$/i', $value) !== 1) {
-            throw new InvalidOptionException(\sprintf('--memory-limit takes a size such as 512M or 8G, or -1, not %s.', $value));
-        }
-
-        return $value;
     }
 
     /**

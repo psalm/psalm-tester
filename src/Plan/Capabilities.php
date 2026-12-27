@@ -42,15 +42,15 @@ final readonly class Capabilities
         $version = $package['pretty_version'] ?? self::askVersion($real);
 
         $major = self::major([$package['version'] ?? $version, ...$package['aliases'] ?? [], ...self::branchAlias($source, $version)]);
-        $testRun = (string) @file_get_contents($source . '/src/Psalm/Internal/Testing/TestRun.php');
+        $cli = (string) @file_get_contents($source . '/src/Psalm/Internal/CliUtils.php');
 
-        // it takes paths since 6.23 and 7.54, but 6.23.0 and 6.23.1 can pass over errors in code that they skipped
-        if (!str_contains($testRun, "'selection'") || preg_match('/^v?6\.23\.[01](?!\d)/', $version) === 1) {
-            throw new \InvalidArgumentException(\sprintf('%s is Psalm %s, which psalm-tester cannot read: it needs Psalm 6.23.2 or later, or 7.54 or later.', $binary, $version));
+        // the last feature that psalm-tester needs, so this Psalm has all others too
+        if (!str_contains($cli, 'PSALM_MEMORY_LIMIT')) {
+            throw new \InvalidArgumentException(\sprintf('%s is Psalm %s, which psalm-tester cannot read: it needs Psalm 6.24 or later, or 7.55 or later.', $binary, $version));
         }
 
         if ($major === null) {
-            throw new \InvalidArgumentException(\sprintf('%s is Psalm %s, which may be Psalm 6 or 7: pass --psalm=PATH with Psalm 6.23.2 or later, or 7.54 or later, or with a branch that has such an alias.', $binary, $version));
+            throw new \InvalidArgumentException(\sprintf('%s is Psalm %s, which may be Psalm 6 or 7: pass --psalm=PATH with Psalm 6.24 or later, or 7.55 or later, or with a branch that has such an alias.', $binary, $version));
         }
 
         return new self($binary, $version, (string) realpath($source), \function_exists('pcntl_fork'), $major === 6);
