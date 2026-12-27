@@ -134,6 +134,10 @@ psalm/tester adds rules that `psalm --test` does not have. Each one only makes a
 | Each `.php` fixture has a `<?php`. Without one, all of it is text | failed |
 | No string names `Psalm\Testing\assertType`, since Psalm can miss a call made through it | failed |
 
+A run also names what looks like an expectation and was not checked, under `NOTE` before the last line, and as a warning in GitHub Actions. This does not change the exit code, since you can have a reason for it:
+
+- A comment that Psalm takes for prose, such as `// a string, error: InvalidArgument` or `// expect: InvalidArgument`.
+
 ### Requirements
 
 A fixture can say what it needs. If that does not hold, it is skipped: Psalm does not analyse it, and it does not fail the run.

@@ -4,6 +4,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Ste
 
 ## Unreleased
 
+### Added
+
+- A run names comments that look like an expectation and are prose to Psalm, such as `// a string, error: InvalidArgument`. They show under `NOTE`, as warnings in GitHub Actions and as `unread` in the [JSON report](docs/json-report.md), and do not change the exit code.
+
 ### Changed
 
 Some runs that passed fail now, since a part of them was never checked:

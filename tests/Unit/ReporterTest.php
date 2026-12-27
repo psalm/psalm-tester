@@ -265,6 +265,34 @@ final class ReporterTest extends TestCase
     }
 
     /** The parts a program reads, whose change needs a new version of the report. */
+    /**
+     * They change no verdict, so they have to be seen without -v.
+     */
+    public function testWhatNothingReadIsShown(): void
+    {
+        $note = static fn(string $file, ?int $line, string $message): Finding => new Finding('unread', null, $message, $line, data: ['file' => $file]);
+        $unread = [$note('/p/a/A.php', null, 'Nothing reads this'), $note('/p/a/fixtures/0.php', 3, 'No marker'), $note('/p/a/fixtures/0.php', 5, 'No marker')];
+        $result = new RunResult('/p', '7.54.0', [self::suite('a', ['<?php' => []])], unread: $unread);
+
+        self::assertStringContainsString(<<<'TXT'
+            a  1 passed  0.3 s
+
+            NOTE  These look like expectations, and nothing checked them. The exit code does not count them.
+              Nothing reads this:
+                a/A.php
+              No marker:
+                a/fixtures/0.php:3
+                a/fixtures/0.php:5
+
+            OK: 1 passed. Exit code 0.
+            TXT, (new TextReporter())->render($result));
+        self::assertStringContainsString("::warning file=a/A.php::Nothing reads this\n::warning file=a/fixtures/0.php,line=3::No marker\n", (new GithubReporter(new TextReporter()))->render($result));
+        self::assertStringContainsString("... and 5 more: see --format=json\n", (new TextReporter())->render(new RunResult('/p', '7.54.0', $result->suites, unread: [...$unread, ...$unread, ...$unread, ...$unread, ...$unread])));
+        /** @var array{unread: list<array>} $json */
+        $json = json_decode((new JsonReporter())->render($result), true);
+        self::assertSame(['kind' => 'unread', 'file' => 'a/fixtures/0.php', 'line' => 3, 'message' => 'No marker'], $json['unread'][1]);
+    }
+
     public function testJson(): void
     {
         $result = new RunResult('/p', '7.54.0', [self::suite('a', [
@@ -305,6 +333,7 @@ final class ReporterTest extends TestCase
                     ]],
                 ]],
             ]],
+            'unread' => [],
         ], json_decode((new JsonReporter())->render($result), true));
     }
 

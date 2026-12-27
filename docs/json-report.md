@@ -58,7 +58,8 @@ There is no report when the command ends with a usage error (exit code 1) or can
                 }
             ]
         }
-    ]
+    ],
+    "unread": []
 }
 ```
 
@@ -99,6 +100,14 @@ Kinds of `problems`:
 | `issue_outside`, `unchecked_outside` | An error, or something unchecked, in a file that is not the suite's or not selected, or behind a link that Psalm does not follow |
 
 A problem in the source of such a file has one of the kinds that `details` uses for it, such as `assert_type_in_string`.
+
+## What nothing read
+
+`unread` lists what looks like an expectation and was not checked. It changes no verdict. Each entry has `kind`, `file`, `line` (or `null`) and `message`.
+
+| `kind` | |
+|---|---|
+| `unread_comment` | A comment that Psalm takes for prose |
 
 ## Files
 

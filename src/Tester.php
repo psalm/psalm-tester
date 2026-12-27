@@ -21,6 +21,8 @@ use Psalm\Tester\Suite\Selection;
 use Psalm\Tester\Suite\Snapshot;
 use Psalm\Tester\Suite\Stubs;
 use Psalm\Tester\Suite\SuiteLocator;
+use Psalm\Tester\Suite\UnreadComments;
+use Psalm\Tester\Verdict\Finding;
 use Psalm\Tester\Verdict\PluginUnderTest;
 use Psalm\Tester\Verdict\SuiteResult;
 use Psalm\Tester\Verdict\Verifier;
@@ -126,7 +128,30 @@ final readonly class Tester
             $notes[] = \sprintf('Each suite gets at most %d of the %d threads: that is how many jobs may run at once.', $slots, $request->threads);
         }
 
-        return new RunResult($this->root, $psalm->version, $suites, $notes);
+        return new RunResult($this->root, $psalm->version, $suites, $notes, $this->unread($suites));
+    }
+
+    /**
+     * What looks like an expectation in the files that the run shows.
+     *
+     * @param non-empty-list<SuiteResult> $suites
+     * @return list<Finding> sorted by place
+     */
+    private function unread(array $suites): array
+    {
+        $unread = [];
+
+        foreach ($suites as $suite) {
+            foreach ($suite->files as $file) {
+                foreach ($suite->displays($file) ? UnreadComments::lines($suite->plan->snapshot->contents[$file->file] ?? '') : [] as $line) {
+                    $unread[$file->file . ':' . $line] = new Finding('unread_comment', null, 'Psalm reads no expectation in this comment. To expect an error, write `// error: IssueType "text"` with nothing before it', $line, data: ['file' => $file->file]);
+                }
+            }
+        }
+
+        ksort($unread, SORT_NATURAL);
+
+        return array_values($unread);
     }
 
     /**

@@ -50,6 +50,12 @@ final class SuiteCases
         // the example suite has a marker for an error that is no taint
         yield 'a marker for another error in a taint analysis' => new SuiteCase(['psalm.xml' => self::config('', 'runTaintAnalysis="true"')], 0);
 
+        yield 'comments that look like markers' => new SuiteCase(
+            ['fixtures/A.php' => "<?php\n\$_ = example_answer(); // not allowed, error: ExampleForbiddenCall\n\$_ = example_answer(); // expect: InvalidArgument\n"],
+            0,
+            ['note: unread_comment A.php@2', 'note: unread_comment A.php@3'],
+        );
+
         yield 'a marker in another project file' => new SuiteCase([
             'psalm.xml' => self::config('<file name="Extra.php"/>'),
             'Extra.php' => self::USE . "assertType('42', example_answer());\n\$_ = example_forbidden(); // error: ExampleForbiddenCall\n",
