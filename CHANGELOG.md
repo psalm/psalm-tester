@@ -2,7 +2,7 @@
 
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Steps between versions are in [UPGRADING.md](UPGRADING.md).
 
-## 0.2.0 (unreleased)
+## 0.2.0 (2026-12-27)
 
 ### Added
 
