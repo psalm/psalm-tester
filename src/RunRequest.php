@@ -11,6 +11,9 @@ use Psalm\Tester\Suite\Selection;
  */
 final readonly class RunRequest
 {
+    /** Far above the 0.9 GB of a large suite, see Machine: what needs more is likely an endless loop */
+    public const MEMORY_LIMIT = '4G';
+
     /**
      * @param non-empty-list<Selection> $selections from Tester::select()
      * @param ?positive-int $slots Psalm processes and worker threads at once, null for what the machine can take
@@ -18,6 +21,7 @@ final readonly class RunRequest
      * @param bool $useCache keep Psalm's scan cache between runs
      * @param ?string $psalm the Psalm binary, null for vendor/bin/psalm
      * @param ?string $plugin the class of the plugin under test, null for the one composer.json names
+     * @param non-empty-string $memoryLimit of each Psalm process and worker, as PHP writes it: `4G`, or `-1` for none
      * @param list<string> $written files that the caller writes with the result, absolute paths: a change of them is not one of the project
      */
     public function __construct(
@@ -28,5 +32,6 @@ final readonly class RunRequest
         public ?string $psalm = null,
         public ?string $plugin = null,
         public array $written = [],
+        public string $memoryLimit = self::MEMORY_LIMIT,
     ) {}
 }

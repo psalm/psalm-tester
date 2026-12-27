@@ -57,22 +57,27 @@ final readonly class Project
     }
 
     /**
-     * Where Psalm looks for the packages of the project (CliUtils::getVendorDir()).
+     * Where the packages of the project are, for Composer and for Psalm 7 (CliUtils::getVendorDir()).
      */
     public function vendorDirectory(): string
     {
-        $directory = Machine::variable('COMPOSER_VENDOR_DIR');
-
-        if ($directory === null) {
-            $file = $this->root . '/' . basename(trim(Machine::variable('COMPOSER') ?? 'composer.json'));
-            /** @var mixed $composer */
-            $composer = json_decode((string) @file_get_contents($file), true);
-            /** @var mixed $directory */
-            $directory = \is_array($composer) && \is_array($composer['config'] ?? null) ? $composer['config']['vendor-dir'] ?? null : null;
-            $directory = \is_string($directory) ? $directory : 'vendor';
-        }
+        $directory = Machine::variable('COMPOSER_VENDOR_DIR') ?? $this->configuredVendorDirectory();
 
         return str_starts_with($directory, '/') ? $directory : $this->root . '/' . $directory;
+    }
+
+    /**
+     * The vendor directory as composer.json has it, relative or absolute.
+     */
+    public function configuredVendorDirectory(): string
+    {
+        $file = $this->root . '/' . basename(trim(Machine::variable('COMPOSER') ?? 'composer.json'));
+        /** @var mixed $composer */
+        $composer = json_decode((string) @file_get_contents($file), true);
+        /** @var mixed $directory */
+        $directory = \is_array($composer) && \is_array($composer['config'] ?? null) ? $composer['config']['vendor-dir'] ?? null : null;
+
+        return \is_string($directory) ? $directory : 'vendor';
     }
 
     /**

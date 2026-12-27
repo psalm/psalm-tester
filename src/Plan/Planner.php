@@ -126,7 +126,7 @@ final readonly class Planner
             $fixtures,
             $skipped,
             $unselected,
-            self::control(array_keys($unselected), $snapshot, $heads, $answers, $problem),
+            self::control(array_keys($unselected), $snapshot, $heads, $answers),
             match (true) {
                 !$isAnswered => $problem,
                 $fixtures === [] && $skipped !== [] => $selection->scope === null
@@ -144,12 +144,14 @@ final readonly class Planner
      * @param array<string, FixtureHead> $heads
      * @param array<string, ?string> $answers
      */
-    private static function control(array $fixtures, Snapshot $snapshot, array $heads, array $answers, ?string $problem): ?string
+    private static function control(array $fixtures, Snapshot $snapshot, array $heads, array $answers): ?string
     {
         foreach ($fixtures as $fixture) {
             $head = $heads[$fixture] ?? new FixtureHead();
 
-            if (($problem === null ? self::skip($head->requirements, $answers) === null : $head->requirements === [])
+            $unanswered = array_filter($head->requirements, static fn(Requirement $requirement): bool => !\array_key_exists($requirement->key(), $answers));
+
+            if ($unanswered === [] && self::skip($head->requirements, $answers) === null
                 && ($head->hasMarker || AssertTypeCalls::find($snapshot->contents[$fixture] ?? '') !== [])
             ) {
                 return $fixture;
@@ -171,17 +173,35 @@ final readonly class Planner
     {
         /** @var array<string, Requirement> $requirements */
         $requirements = [];
+        /** @var array<string, Requirement> $selected */
+        $selected = [];
 
         foreach ($selections as $i => $selection) {
             foreach ($heads[$i] ?? [] as $file => $head) {
                 foreach ($head->requirements as $requirement) {
-                    if ($selection->scope !== null || \in_array($file, $selection->fixtures, true)) {
+                    if (\in_array($file, $selection->fixtures, true)) {
+                        $selected[$requirement->key()] = $requirement;
+                    }
+
+                    if ($selection->scope !== null || isset($selected[$requirement->key()])) {
                         $requirements[$requirement->key()] = $requirement;
                     }
                 }
             }
         }
 
+        $result = self::ask($requirements, $probe);
+
+        // one question of a fixture left out can leave all of them without an answer
+        return $result[1] !== null && \count($selected) < \count($requirements) ? self::ask($selected, $probe) : $result;
+    }
+
+    /**
+     * @param array<string, Requirement> $requirements
+     * @return array{array<string, ?string>, ?string}
+     */
+    private static function ask(array $requirements, RequirementProbe $probe): array
+    {
         if ($requirements === []) {
             return [[], null];
         }

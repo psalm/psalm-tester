@@ -29,6 +29,7 @@ final class RunTest extends TestCase
     #[TestWith([['run', '--local'], 'The "--local" option does not exist.'])]
     #[TestWith([['run', '--jobs=0', 'tests/Suites/example'], '--jobs takes a whole number from 1 up, not 0.'])]
     #[TestWith([['run', '--threads=x', 'tests/Suites/example'], '--threads takes a whole number from 1 up, not x.'])]
+    #[TestWith([['run', '--memory-limit=lots', 'tests/Suites/example'], '--memory-limit takes a size such as 512M or 8G, or -1, not lots.'])]
     #[TestWith([['run', '--psalm'], 'The "--psalm" option requires a value.'])]
     #[TestWith([['run', '--format=xml', 'tests/Suites/example'], '--format takes text, json, github, not xml.'])]
     #[TestWith([['run', '--psalm=nowhere', 'tests/Suites/example'], 'Psalm not found at'])]
@@ -74,7 +75,8 @@ final class RunTest extends TestCase
         self::assertSame($expected, $run('--jobs=4', '--threads=4'), 'fills the cache, with workers');
         self::assertSame($expected, $run('--jobs=4', '--threads=4'), 'warm, with workers');
         self::assertSame($expected, $run('--jobs=3'), 'warm');
-        self::assertCount(3, (array) glob($cache['XDG_CACHE_HOME'] . '/psalm-tester/*/*', GLOB_ONLYDIR));
+        // Psalm 6 has no cache for `--test`
+        self::assertCount(self::isPsalm6() ? 0 : 3, (array) glob($cache['XDG_CACHE_HOME'] . '/psalm-tester/*/*', GLOB_ONLYDIR));
     }
 
     public function testAnEditIsSeenThroughAWarmCache(): void
@@ -97,7 +99,7 @@ final class RunTest extends TestCase
      */
     #[TestWith(['<plugin filename="../../../hooks/Hook.php"/>', ['hooks/inc/rules.php', "<?php return 'x';"]], 'a file that a plugin file requires')]
     #[TestWith(['<pluginClass class="Acme\Hook"/>', ['resources/rules.json', '"x"']], 'data that a plugin class reads')]
-    #[TestWith(['<pluginClass class="Acme\StubHook"/>', ['data/a.phpstub', '<?php // nothing']], 'a directory of stubs that a plugin class reads too')]
+    #[TestWith(['<pluginClass class="Acme\StubHook"/>', ['data/a.phpstub', '<?php // nothing']], 'a stub that a plugin class reads too')]
     #[TestWith(['<pluginClass class="Acme\SupportHook"/>', ['tests/psalm/example/support/Rules.php', '<?php // nothing']], 'a file of support/')]
     public function testAnEditOfWhatAPluginReadsIsSeenThroughAWarmCache(string $plugin, array $edit): void
     {
@@ -130,7 +132,7 @@ final class RunTest extends TestCase
             'tests/psalm/example/fixtures/Answer.php' => "<?php\nnew Target(); // error: DeprecatedClass\n",
             'tests/psalm/example/psalm.xml' => str_replace(
                 ['</plugins>', 'errorLevel="1"'],
-                [$plugin . '</plugins><stubs><directory name="../../../data"/></stubs>', 'errorLevel="1" loadLibraryPlugins="false"'],
+                [$plugin . '</plugins><stubs><file name="../../../data/a.phpstub"/></stubs>', 'errorLevel="1" loadLibraryPlugins="false"'],
                 (string) file_get_contents($root . '/tests/psalm/example/psalm.xml'),
             ),
         ]);
@@ -158,7 +160,7 @@ final class RunTest extends TestCase
             self::assertSame(0, $exitCode, $output);
         }
 
-        self::assertCount(1, (array) glob($cache['XDG_CACHE_HOME'] . '/psalm-tester/*/*', GLOB_ONLYDIR), $output);
+        self::assertCount(self::isPsalm6() ? 0 : 1, (array) glob($cache['XDG_CACHE_HOME'] . '/psalm-tester/*/*', GLOB_ONLYDIR), $output);
 
         return $cache;
     }
@@ -217,6 +219,13 @@ final class RunTest extends TestCase
 
         [$exitCode, $output] = $this->psalmTester(['run', '--no-cache', '--psalm=vendor/bin/psalm'], ['COMPOSER_VENDOR_DIR' => $other . '/vendor'], $root);
 
+        if (self::isPsalm6()) {
+            // which does not look there
+            self::assertSame(0, $exitCode, $output);
+
+            return;
+        }
+
         self::assertStringContainsString("The plugin under test, Acme\\Plugin, was loaded from {$other}/vendor/acme/Plugin.php, which is not the code of this project.", $output);
         self::assertSame(255, $exitCode);
     }
@@ -240,7 +249,7 @@ final class RunTest extends TestCase
     public function testRequirementsAreAnsweredByTheProject(): void
     {
         $suite = $this->suite([
-            'fixtures/Holds.php' => "<?php\n// psalm-tester: requires php >=8.2\n// psalm-tester: requires ext-tokenizer\n// psalm-tester: requires vimeo/psalm >=7.54\n// psalm-tester: requires class Psalm\\Config\n// psalm-tester: requires interface Psalm\\Plugin\\PluginEntryPointInterface\n\$_ = example_forbidden(); // error: ExampleForbiddenCall\n",
+            'fixtures/Holds.php' => "<?php\n// psalm-tester: requires php >=8.2\n// psalm-tester: requires ext-tokenizer\n// psalm-tester: requires vimeo/psalm >=6.23\n// psalm-tester: requires class Psalm\\Config\n// psalm-tester: requires interface Psalm\\Plugin\\PluginEntryPointInterface\n\$_ = example_forbidden(); // error: ExampleForbiddenCall\n",
             'fixtures/Php.php' => "<?php\n// psalm-tester: requires php <8.2\n",
             'fixtures/Extension.php' => "<?php\n// psalm-tester: requires ext-nothing ^1\n",
             'fixtures/Package.php' => "<?php\n// psalm-tester: requires vimeo/psalm <6\n",
@@ -278,8 +287,15 @@ final class RunTest extends TestCase
         ]);
 
         [$exitCode, $output] = $this->psalmTester(['run', '--no-cache', $suite]);
-        self::assertSame(2, $exitCode, $output);
-        self::assertStringContainsString('Type coverage ', $output);
+
+        if (self::isPsalm6()) {
+            // it ignores the attribute
+            self::assertSame(0, $exitCode, $output);
+            self::assertStringNotContainsString('Type coverage', $output);
+        } else {
+            self::assertSame(2, $exitCode, $output);
+            self::assertStringContainsString('Type coverage ', $output);
+        }
 
         [$exitCode, $output] = $this->psalmTester(['run', '--no-cache', $suite . '/fixtures/A.php']);
         self::assertSame(0, $exitCode, $output);
@@ -308,6 +324,28 @@ final class RunTest extends TestCase
 
         self::assertSame(255, $exitCode, $output);
         self::assertStringContainsString($suite . '/fixtures/directory:1: UncheckedTest: Psalm did not analyze ', $output);
+    }
+
+    /**
+     * Such a marker can be about an error that only a fixture left out causes.
+     */
+    public function testAScopedRunThatMissesAnErrorOutsideOfItsFixturesNamesTheWholeSuite(): void
+    {
+        $marker = "<?php\n\$_ = example_answer(); // error: ExampleForbiddenCall\n";
+        $suite = $this->suite([
+            'psalm.xml' => SuiteCases::config('<file name="Extra.php"/>'),
+            'Extra.php' => $marker,
+            'support/more.php' => $marker,
+            'fixtures/A.php' => $marker,
+        ]);
+        $hint = ' (if a fixture that is not selected causes it, run with --whole-suite)';
+
+        [, $output] = $this->psalmTester(['run', '--no-cache', $suite . '/fixtures/A.php']);
+
+        self::assertStringContainsString('ErrorCommentMismatch: Line 2 has no (other) error: ExampleForbiddenCall' . $hint, $output);
+        self::assertStringContainsString('Psalm reported no ExampleForbiddenCall on line 2' . $hint, $output);
+        self::assertStringContainsString("Psalm reported no ExampleForbiddenCall on line 2\n", $output);
+        self::assertStringNotContainsString($hint, $this->psalmTester(['run', '--no-cache', $suite])[1]);
     }
 
     public function testAFilterRunsWhatItFindsInEachSuite(): void
@@ -407,7 +445,7 @@ final class RunTest extends TestCase
     public function testTheFullOutputOfACrashIsOnlyForThisUser(): void
     {
         $directory = $this->directory();
-        self::write($directory, ['src/Psalm/Internal/Testing/TestRun.php' => "'selection'", 'psalm' => "#!/usr/bin/env php\n<?php echo str_repeat(\"line\\n\", 30); exit(9);"]);
+        self::write($directory, ['src/Psalm/Internal/Testing/TestRun.php' => "'selection'", 'psalm' => "#!/usr/bin/env php\n<?php if (in_array('--version', \$argv)) { exit('Psalm 7.54.0'); } echo str_repeat(\"line\\n\", 30); exit(9);"]);
 
         [, $output] = $this->psalmTester(['run', '--no-cache', '--psalm=' . $directory . '/psalm', $this->suite()], ['TMPDIR' => $directory]);
 
@@ -492,6 +530,48 @@ final class RunTest extends TestCase
         $commands = (string) shell_exec('ps -A -o command=');
         self::assertStringNotContainsString($suites[0], $commands);
         self::assertStringNotContainsString($suites[1], $commands);
+    }
+
+    public function testAPluginThatTakesAllMemoryIsUnchecked(): void
+    {
+        $suite = $this->suite(['fixtures/Endless.php' => "<?php\n\$_ = example_endless();\n", 'support/endless.php' => "<?php\nfunction example_endless(): int { return 1; }\n"]);
+
+        [$exitCode, $output] = $this->psalmTester(['run', '--no-cache', '--memory-limit=300M', $suite]);
+
+        self::assertSame(255, $exitCode, $output);
+        self::assertStringContainsString('Allowed memory size of 314572800 bytes exhausted', $output);
+        self::assertStringContainsString('pass --memory-limit', $output);
+    }
+
+    #[RequiresPhpExtension('pcntl')]
+    public function testPsalmEndsWithATesterThatIsKilled(): void
+    {
+        $root = $this->pluginProject('src');
+        self::write($root, ['slow.php' => "<?php file_put_contents(__DIR__ . '/started', getmypid()); sleep(60);"]);
+        $suite = $this->suite(['psalm.xml' => SuiteCases::config('', 'autoloader="' . $root . '/slow.php"')]);
+        $process = proc_open(
+            [PHP_BINARY, self::ROOT . '/bin/psalm-tester', 'run', '--no-cache', $suite],
+            [['file', '/dev/null', 'r'], ['file', '/dev/null', 'w'], ['file', '/dev/null', 'w']],
+            $pipes,
+            self::ROOT,
+        );
+        self::assertIsResource($process);
+
+        for ($i = 0; $i < 2_000 && (string) @file_get_contents($root . '/started') === ''; ++$i) {
+            usleep(5_000);
+        }
+
+        $psalm = (int) file_get_contents($root . '/started');
+        self::assertTrue(posix_kill($psalm, 0));
+        // as a runner of mutation tests does after its timeout: no handler of the tester runs
+        proc_terminate($process, SIGKILL);
+        proc_close($process);
+
+        for ($i = 0; $i < 600 && posix_kill($psalm, 0); ++$i) {
+            usleep(5_000);
+        }
+
+        self::assertFalse(posix_kill($psalm, 0), 'Psalm lives on');
     }
 
     #[RequiresPhpExtension('pcntl')]

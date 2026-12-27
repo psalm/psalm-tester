@@ -1,6 +1,6 @@
 # Upgrading
 
-## From alies-dev/psalm-tester 0.4 to psalm/tester 0.1
+## From alies-dev/psalm-tester 0.4 to psalm/tester
 
 `psalm/tester` is a new package with another test format. It has no `.phpt` support, no PHPUnit API and no `migrate` command. Convert the tests by hand: the [README](README.md#expectations) describes the format of a fixture.
 
@@ -12,9 +12,9 @@ composer require --dev psalm/tester
 composer remove --dev alies-dev/psalm-tester
 ```
 
-| alies-dev/psalm-tester 0.4 | psalm/tester 0.1 |
+| alies-dev/psalm-tester 0.4 | psalm/tester |
 |---|---|
-| Psalm 6.10 or later, and 7 | Psalm `^7.54`. Psalm 6 is planned for 0.2: stay on 0.4 until then if you need it |
+| Psalm 6.10 or later, and 7 | Psalm `^6.23.2` or `^7.54` |
 | PHPUnit 11, 12 or 13 | No test framework |
 | `AliesDev\PsalmTester\` | `Psalm\Tester\` |
 | `vendor/bin/phpunit` | `vendor/bin/psalm-tester run` |
@@ -42,6 +42,6 @@ The layout, `requires` directives, `assertType()` and exit codes are the same. W
 
 - An `// error:` comment expects an error. One that matched an `info` now fails.
 - Comments and `assertType()` calls also count in project files outside `fixtures/` and `support/`.
-- There is no polyfill, so Psalm 6 and Psalm 7 before 7.54 do not work.
+- There is no polyfill, so Psalm 6 before 6.23.2 and Psalm 7 before 7.54 do not work.
 - `migrate` is gone. `--log-junit=FILE` and `--format=github` are new.
 - The package and the namespace have new names. The binary keeps its name.

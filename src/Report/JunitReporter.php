@@ -35,13 +35,13 @@ final readonly class JunitReporter implements Reporter
     private static function suite(\DOMDocument $document, SuiteResult $suite, string $root): \DOMElement
     {
         $name = Files::relative($suite->plan->suite->directory, $root);
-        $cases = $suite->problems === [] ? [] : [self::case($document, $name, $name, $suite->problems, $root)];
+        $cases = $suite->problems === [] ? [] : [self::case($document, $name, $name, $suite->problems, Verdict::worst(array_filter(array_column($suite->problems, 'verdict'))), $root)];
 
         foreach ($suite->files as $file) {
             if (!$file->isSupport || $file->mistakes() !== []) {
                 $path = Files::relative($file->file, $root);
                 $findings = $file->verdict === Verdict::Skipped || $file->mistakes() === [] ? $file->findings : $file->mistakes();
-                $cases[] = self::case($document, $name, $path, $findings, $root);
+                $cases[] = self::case($document, $name, $path, $findings, $file->verdict, $root);
             }
         }
 
@@ -65,10 +65,9 @@ final readonly class JunitReporter implements Reporter
     /**
      * @param list<Finding> $findings
      */
-    private static function case(\DOMDocument $document, string $suite, string $path, array $findings, string $root): \DOMElement
+    private static function case(\DOMDocument $document, string $suite, string $path, array $findings, Verdict $worst, string $root): \DOMElement
     {
         $case = self::element($document, 'testcase', ['name' => $path, 'classname' => $suite, 'file' => $path]);
-        $worst = Verdict::worst(array_filter(array_column($findings, 'verdict')));
         $lines = [];
 
         foreach ($findings as $finding) {

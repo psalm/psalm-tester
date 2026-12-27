@@ -16,12 +16,14 @@ final readonly class Capabilities
      * @param string $version as Composer or Psalm gives it
      * @param string $source the directory of the package
      * @param bool $canFork Psalm can analyse with worker processes here
+     * @param bool $isPsalm6 it looks for autoloaders without COMPOSER_VENDOR_DIR, and `--test` uses no cache
      */
     public function __construct(
         public string $binary,
         public string $version,
         public string $source,
         public bool $canFork,
+        public bool $isPsalm6,
     ) {}
 
     /**
@@ -39,12 +41,19 @@ final readonly class Capabilities
         $source = $package['install_path'] ?? \dirname($real);
         $version = $package['pretty_version'] ?? self::askVersion($real);
 
-        // it takes paths since 7.54, and its receipt names them and the files of the plugins
-        if (!str_contains((string) @file_get_contents($source . '/src/Psalm/Internal/Testing/TestRun.php'), "'selection'")) {
-            throw new \InvalidArgumentException(\sprintf('%s is Psalm %s, which psalm-tester cannot read: it needs Psalm 7.54 or later.', $binary, $version));
+        $major = self::major([$package['version'] ?? $version, ...$package['aliases'] ?? [], ...self::branchAlias($source, $version)]);
+        $testRun = (string) @file_get_contents($source . '/src/Psalm/Internal/Testing/TestRun.php');
+
+        // it takes paths since 6.23 and 7.54, but 6.23.0 and 6.23.1 can pass over errors in code that they skipped
+        if (!str_contains($testRun, "'selection'") || preg_match('/^v?6\.23\.[01](?!\d)/', $version) === 1) {
+            throw new \InvalidArgumentException(\sprintf('%s is Psalm %s, which psalm-tester cannot read: it needs Psalm 6.23.2 or later, or 7.54 or later.', $binary, $version));
         }
 
-        return new self($binary, $version, (string) realpath($source), \function_exists('pcntl_fork'));
+        if ($major === null) {
+            throw new \InvalidArgumentException(\sprintf('%s is Psalm %s, which may be Psalm 6 or 7: pass --psalm=PATH with Psalm 6.23.2 or later, or 7.54 or later, or with a branch that has such an alias.', $binary, $version));
+        }
+
+        return new self($binary, $version, (string) realpath($source), \function_exists('pcntl_fork'), $major === 6);
     }
 
     /**
@@ -63,15 +72,19 @@ final readonly class Capabilities
 
     /**
      * The autoloaders this Psalm loads in a project, in its order (CliUtils::requireAutoloaders()): the one of the
-     * project, then its own.
+     * project, then its own. Psalm 6 puts each root before the vendor directory of composer.json, even an absolute one.
      *
      * @return list<string>
      */
     public function autoloadFiles(Project $project): array
     {
         $files = [];
+        $configured = '/' . $project->configuredVendorDirectory();
+        $vendors = $this->isPsalm6
+            ? [$project->root => $project->root . $configured, $this->source => $this->source . $configured]
+            : [$project->root => $project->vendorDirectory(), $this->source => $this->source . '/vendor'];
 
-        foreach ([$project->root => $project->vendorDirectory(), $this->source => $this->source . '/vendor'] as $root => $vendor) {
+        foreach ($vendors as $root => $vendor) {
             foreach ([$vendor . '/autoload.php', \dirname($root, 2) . '/autoload.php'] as $file) {
                 if (is_file($file)) {
                     $files[$file] = true;
@@ -82,6 +95,35 @@ final readonly class Capabilities
         }
 
         return array_keys($files);
+    }
+
+    /**
+     * @param non-empty-list<string> $versions of a release or a branch such as 6.x-dev, or the name of another branch and its aliases
+     * @return ?int null when they do not tell, as `dev-fix` or the 1.0.0 that Composer gives a package without a version
+     */
+    private static function major(array $versions): ?int
+    {
+        foreach ($versions as $version) {
+            if (preg_match('/^v?(\d+)\./', $version, $match) === 1 && (int) $match[1] >= 6) {
+                return (int) $match[1];
+            }
+        }
+
+        return null;
+    }
+
+    /**
+     * What Psalm's own composer.json calls a branch: in a checkout of Psalm nothing else has the alias.
+     *
+     * @return list<string> one, or none
+     */
+    private static function branchAlias(string $source, string $branch): array
+    {
+        /** @var array{extra?: array{'branch-alias'?: array<string, string>}}|null $composer */
+        $composer = json_decode((string) @file_get_contents($source . '/composer.json'), true);
+        $alias = $composer['extra']['branch-alias'][$branch] ?? null;
+
+        return $alias === null ? [] : [$alias];
     }
 
     private static function askVersion(string $binary): string

@@ -127,7 +127,7 @@ final class Verifier
             if (isset($inventory[$issue->file])) {
                 $byFile[$issue->file][] = $issue;
             } elseif (!isset($plan->skipped[$issue->file]) || $plan->isScoped()) {
-                $problems[] = self::outside($issue);
+                $problems[] = self::outside($plan, $issue);
             } elseif (self::isMalformedMarker($issue)) {
                 $byFile[$issue->file][] = $issue;
             }
@@ -146,7 +146,7 @@ final class Verifier
                 $match = 'outside';
 
                 if ($issue->isError) {
-                    $problems[] = self::outside($issue);
+                    $problems[] = self::outside($plan, $issue);
                 }
             }
 
@@ -171,7 +171,7 @@ final class Verifier
         usort($issues, static fn(Issue $a, Issue $b): int => self::order($a) <=> self::order($b));
 
         foreach ($issues as $issue) {
-            $finding = self::finding($issue, $receipt, $head);
+            $finding = self::finding($plan, $issue, $receipt, $head);
             $isUnchecked = $isUnchecked || $finding->kind === 'not_analysed';
             $findings[] = $finding;
         }
@@ -201,7 +201,7 @@ final class Verifier
         $findings = [new Finding('skipped', Verdict::Skipped, $skip['reason'], $skip['line'])];
 
         foreach ($issues as $issue) {
-            $finding = $receipt === null ? null : self::finding($issue, $receipt, $head);
+            $finding = $receipt === null ? null : self::finding($plan, $issue, $receipt, $head);
 
             if ($finding !== null && $finding->kind !== 'placeholder_marker') {
                 $findings[] = $finding;
@@ -274,7 +274,7 @@ final class Verifier
         return array_map(static fn(array $problem): Finding => new Finding($problem['kind'], Verdict::Fail, $problem['message'], $problem['line']), $head->problems);
     }
 
-    private static function finding(Issue $issue, Receipt $receipt, FixtureHead $head): Finding
+    private static function finding(RunPlan $plan, Issue $issue, Receipt $receipt, FixtureHead $head): Finding
     {
         $calls = $receipt->calls[$issue->file][$issue->from] ?? [];
 
@@ -294,10 +294,16 @@ final class Verifier
         }
 
         if ($issue->type === Issue::UNCHECKED) {
-            // the end of the file is missing, or one call
-            $isFile = $issue->from === 0;
+            // the end of the file is missing, one call, or on Psalm 6 the code after an error. Its start is 1 there, where no call can be
+            $isFile = $issue->from <= 1;
 
-            return new Finding($isFile ? 'not_analysed' : 'assert_type_not_analysed', Verdict::Unchecked, $issue->message, $isFile ? null : $issue->line, $isFile ? null : $issue->column);
+            $kind = match (true) {
+                $isFile => 'not_analysed',
+                str_contains($issue->message, 'assertType()') => 'assert_type_not_analysed',
+                default => 'code_not_analysed',
+            };
+
+            return new Finding($kind, Verdict::Unchecked, $issue->message, $isFile ? null : $issue->line, $isFile ? null : $issue->column);
         }
 
         if ($issue->type === Issue::MISMATCHED_TYPE) {
@@ -330,7 +336,7 @@ final class Verifier
             return new Finding(
                 'missing_issue',
                 Verdict::Fail,
-                $infos === [] ? $message : \sprintf('Psalm reported %s as info on line %d, and a marker takes errors only', $match[2], (int) $match[1]),
+                $infos === [] ? $message . self::hint($plan, $issue) : \sprintf('Psalm reported %s as info on line %d, and a marker takes errors only', $match[2], (int) $match[1]),
                 $issue->line,
                 $issue->column,
                 ['type' => $match[2], 'text' => $match[3] ?? null, 'expected_line' => (int) $match[1]],
@@ -346,12 +352,22 @@ final class Verifier
         return new Finding('malformed_marker', Verdict::Fail, $issue->message, $issue->line, $issue->column);
     }
 
-    private static function outside(Issue $issue): Finding
+    /**
+     * A marker outside of the selected fixtures can be about an error that one left out causes.
+     */
+    private static function hint(RunPlan $plan, Issue $issue): string
+    {
+        return $plan->isScoped() && $issue->type === Issue::MISMATCHED_COMMENT && !\in_array($issue->file, $plan->selection->fixtures, true) && !self::isMalformedMarker($issue)
+            ? ' (if a fixture that is not selected causes it, run with --whole-suite)'
+            : '';
+    }
+
+    private static function outside(RunPlan $plan, Issue $issue): Finding
     {
         return new Finding(
             $issue->type === Issue::UNCHECKED ? 'unchecked_outside' : 'issue_outside',
             $issue->type === Issue::UNCHECKED ? Verdict::Unchecked : Verdict::Fail,
-            $issue->type . ': ' . $issue->message,
+            $issue->type . ': ' . $issue->message . self::hint($plan, $issue),
             $issue->line,
             $issue->column,
             ['file' => $issue->file, 'type' => $issue->type],

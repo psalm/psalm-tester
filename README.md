@@ -10,13 +10,11 @@ Tests what Psalm reports, for authors of Psalm plugins, stubs and configs. A tes
 composer require --dev psalm/tester
 ```
 
-| | 0.1 |
+| | 0.2 |
 |---|---|
-| Psalm | `^7.54`, the first version whose `--test` takes paths and tells which file each plugin came from |
+| Psalm | `^6.23.2` or `^7.54`, the first versions with all of `psalm --test` that psalm/tester needs. See [Psalm 6](#psalm-6) |
 | PHP | `^8.2` |
 | Systems | Linux and macOS, with `ext-posix`: the package installs without it, as on Windows, but runs no suite there. `ext-pcntl` is optional: without it there are no worker threads, and after Ctrl+C the Psalm processes go on to their end and temporary files stay |
-
-Psalm 6 is planned for 0.2, through a backport of `psalm --test` to Psalm 6.
 
 ## Quick start
 
@@ -59,7 +57,7 @@ Psalm 6 is planned for 0.2, through a backport of `psalm --test` to Psalm 6.
     ```
 
     ```text
-    psalm-tester 0.1.0, Psalm 7.54.0, 1 suite, 2 fixtures
+    psalm-tester 0.2.0, Psalm 7.54.0, 1 suite, 2 fixtures
 
     tests/psalm/default  2 passed  0.7 s
 
@@ -93,6 +91,8 @@ tests/psalm/default/support/**.php   # optional declarations that fixtures share
 ```
 
 - **One suite per config.** Psalm analyses all fixtures of a suite in one run. Another error level, PHP version or plugin setting needs another suite. Suites can share parts of `psalm.xml` with XInclude. `psalm.xml` cannot be a symbolic link.
+- **`errorLevel` left out means 2.** Then Psalm reports the issues of level 1, such as `MixedAssignment`, as infos, which no comment can expect.
+- **Psalm runs in the directory of `psalm.xml`**, unless that sets `resolveFromConfigFile="false"`. Relative paths start there and not in the root of the project, also those in the configuration of a plugin.
 - **One namespace per fixture**, if it declares anything. Two fixtures that declare the same class give a `DuplicateClass`, and one of them is not checked.
 - **A fixture uses its own declarations and `support/`**, never another fixture's. A [scoped run](#scoped-runs) leaves the others out. If `support/` declares functions, set `allFunctionsGlobal="true"`, or Psalm reports them as undefined.
 - **`loadLibraryPlugins="false"`** keeps Psalm from [enabling its bundled plugins](https://psalm.dev/docs/running_psalm/configuration/#loadlibraryplugins) for the libraries in your `composer.json`. Without it, the suite can depend on plugins that `psalm.xml` does not name.
@@ -169,10 +169,11 @@ A path is a suite directory, its `psalm.xml`, a fixture, or a directory inside `
 | `--whole-suite` | Analyse the whole suite of each path or filter and only show the given fixtures |
 | `--jobs=N` | How many Psalm processes and worker threads run at once. Default: what the cores and the free memory allow |
 | `--threads=N` | Worker threads per suite, never more than `--jobs`. Default: the free jobs, for large suites |
+| `--memory-limit=SIZE` | Memory of each Psalm process and worker thread, such as `512M` or `8G`. Default: `4G`. A suite that needs more is unchecked. The limit is not one of the whole run, which can take it once per job. `-1` for no limit |
 | `--no-cache` | Run [cold](#cache) |
 | `--format=FORMAT` | `text`, [`json`](docs/json-report.md) or `github` (the text and an annotation per mistake). Default: `github` in GitHub Actions, else `text` |
 | `--log-junit=FILE` | Also write a JUnit XML report, with one test case per fixture |
-| `--psalm=PATH` | The Psalm to run. Default: `vendor/bin/psalm` |
+| `--psalm=PATH` | The Psalm to run. Default: `vendor/bin/psalm`. A development branch needs an alias such as `7.x-dev`, which tells its major version: from Composer or, in a checkout of Psalm, from its `composer.json` |
 | `--plugin=CLASS` | The plugin under test. Default: `extra.psalm.pluginClass` of `composer.json` |
 | `-v`, `--verbose` | Also show what passed, the skipped fixtures and the infos |
 
@@ -188,7 +189,7 @@ A run of a whole suite with skipped fixtures writes a copy of `psalm.xml` beside
 
 ### `bless FIXTURE ... [--local]`
 
-Replaces `assertType('?', $x)` with the type Psalm infers and `// error: ?` with the errors that the comment is about and no other comment takes. It runs the whole suite, prints the diff, writes the files and runs the suite again. `--no-cache`, `--psalm` and `--plugin` work as for `run`.
+Replaces `assertType('?', $x)` with the type Psalm infers and `// error: ?` with the errors that the comment is about and no other comment takes. It runs the whole suite, prints the diff, writes the files and runs the suite again. `--no-cache`, `--memory-limit`, `--psalm` and `--plugin` work as for `run`.
 
 It writes nothing and exits with 1 when a `?` cannot be filled, when something in the suite was not checked, when a file changed since Psalm read it, and in CI. Agents and some terminals set the variable `CI` on a developer's machine: pass `--local` there.
 
@@ -221,7 +222,7 @@ Everything that is not a pass, then a line per suite.
 A wrong type:
 
 ```text
-psalm-tester 0.1.0, Psalm 7.54.0, 1 suite, 2 fixtures
+psalm-tester 0.2.0, Psalm 7.54.0, 1 suite, 2 fixtures
 
 FAIL  tests/psalm/default/fixtures/Count.php
       acme_count() never returns a negative number
@@ -263,7 +264,7 @@ NOT CHECKED: 2 passed, 1 unchecked. Exit code 255: what was not checked is not k
 A scoped run:
 
 ```text
-psalm-tester 0.1.0, Psalm 7.54.0, scoped: 1 of 2 fixtures of tests/psalm/default
+psalm-tester 0.2.0, Psalm 7.54.0, scoped: 1 of 2 fixtures of tests/psalm/default
 
 tests/psalm/default  1 passed  0.7 s
 
@@ -360,11 +361,32 @@ psalm/tester keeps Psalm's scan cache between runs, one for each suite. The cach
 - every file of the project, except `vendor/`, `.git`, `node_modules` and the PHP files in `fixtures/`
 - the files outside of the project that `composer.json` loads or `psalm.xml` names as stubs
 
-After a change, the first run is cold, the second one fills the cache and is slower, and later ones are warm. Filling costs more than the first warm runs save when many small suites run beside each other, see [Speed](#speed): pass `--no-cache` there. A CI job that does not keep the directory is always cold, which is best for most plugins.
+After a change, the first run is cold, the second one fills the cache and is slower, and later ones are warm. The first run leaves only a marker, not a filled scan cache.
+
+A filled cache takes about 50 to 75 MB and 2,700 files for each suite, however small the suite is: most of it is what Psalm reads of `vendor/` and of PHP itself. Any edit in the project outside of `fixtures/` leaves the caches of all suites behind, and the second run after it fills new ones. A run that uses a cache removes the older ones of its suites once nothing has used them for 10 minutes, so edits in quick succession add up until then. Each git worktree has caches of its own. Those of a suite that nobody ran for 30 days go too, and you can delete the directory at any time.
+
+Pass `--no-cache` when filling costs more than it saves:
+
+- With many small suites. The 13 suites of psalm-plugin-phpunit take 2.9 s cold, 5.6 s to fill and 2.7 s warm, see [Speed](#speed).
+- While you edit the plugin or `support/` before almost every run.
+- In CI, unless the job restores the directory. It is cold there anyway, which is best for most plugins.
 
 A suite also runs cold when psalm/tester cannot know what it depends on: a link that leads nowhere, a plugin file or an autoloader outside of the project, a `classmap` with a wildcard outside of it, more than 20,000 files or 256 MB outside of `vendor/`. `-v` says why. A suite whose `psalm.xml` sets `cacheDirectory` always runs cold, and so does every suite when neither `XDG_CACHE_HOME` nor `HOME` is set.
 
 Psalm scans a changed fixture again, but not the others. If your plugin reads one fixture while Psalm scans another, or a file outside of the project, declare those files with `Psalm\Plugin\PluginFileReadsInterface`: Psalm then keys its caches on them. For anything else, such as an environment variable, pass `--no-cache`.
+
+## Psalm 6
+
+Suites work the same on Psalm 6.23.2 and later. Versions 6.23.0 and 6.23.1 are not supported: they can pass although there is an error in code that they skipped. One suite can run on both majors, and `// psalm-tester: requires vimeo/psalm ^7` limits a fixture to one. What is different on Psalm 6:
+
+- **Code after an error.** Psalm 6 stops at some errors, such as `NullReference`, and skips the rest of the block. That is unchecked (255), also when a comment expects the error. Put such an error at the end of its function, or into a fixture of its own. The rest of the same expression is not analysed either, and nothing tells you: when `$x` is `null`, `$x->go(missing()); // error: NullReference` passes, while Psalm 7 reports `missing()` too. Give such arguments a statement of their own. An `assertType()` in that place is unchecked (255).
+- **Taint analysis.** With `runTaintAnalysis="true"`, Psalm 6 does not report unused variables, `foreach` values and parameters, `ComplexFunction` and `ComplexMethod`. A comment that expects one fails, and one that no comment expects stays unseen. Test them in another suite.
+- **`assertType()` by another name.** A call through a variable whose text comes from a nowdoc, a concatenation or a string with escape sequences (`"Psalm\x5cTesting\x5cassertType"`) is not seen on Psalm 6, and nothing tells you. Psalm 7 sees it. Call `assertType()` by its name.
+- **Fewer issues.** Psalm 6 has no `MissingTypeArguments`, for example. A comment that expects an issue Psalm 6 does not have fails there.
+- **No type coverage.** Psalm 6 ignores `minTypeCoverage` in `psalm.xml`.
+- **No cache.** `psalm --test` always runs cold.
+- **`COMPOSER_VENDOR_DIR`.** Psalm 6 does not look there for the autoloader. psalm/tester still does for the Psalm to run, and for what counts as a package and not as the plugin under test. Pass `--psalm=vendor/bin/psalm` to run the one of the project.
+- `loadLibraryPlugins` has no effect, since Psalm 6 has no bundled plugins. `<stubs>` takes files only, no directories.
 
 ## Speed
 

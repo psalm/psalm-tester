@@ -41,6 +41,22 @@ final class ProjectTest extends TestCase
         self::assertSame($expected, $plugin === null ? null : $plugin->class . ' ' . Files::relative((string) $plugin->file, $root));
     }
 
+    /**
+     * They can pass although there is an error in code that they skipped.
+     */
+    #[TestWith(['6.23.0'])]
+    #[TestWith(['6.23.1'])]
+    #[TestWith(['v6.23.1'])]
+    public function testTheFirstReleasesOfPsalm623AreRefused(string $version): void
+    {
+        $root = $this->project(self::installedPsalm('"pretty_version" => "' . $version . '", "version" => "' . ltrim($version, 'v') . '.0"'));
+
+        $this->expectException(\InvalidArgumentException::class);
+        $this->expectExceptionMessage('is Psalm ' . $version . ', which psalm-tester cannot read: it needs Psalm 6.23.2 or later');
+
+        Capabilities::of($root . '/vendor/bin/psalm');
+    }
+
     public function testWhatPsalmCanDo(): void
     {
         $root = $this->project();
@@ -53,9 +69,97 @@ final class ProjectTest extends TestCase
         // as in Psalm 7.53
         self::write($root, ['vendor/vimeo/psalm/src/Psalm/Internal/Testing/TestRun.php' => '<?php']);
         $this->expectException(\InvalidArgumentException::class);
-        $this->expectExceptionMessage('which psalm-tester cannot read: it needs Psalm 7.54 or later');
+        $this->expectExceptionMessage('which psalm-tester cannot read: it needs Psalm 6.23.2 or later, or 7.54 or later');
 
         Capabilities::of($binary);
+    }
+
+    /**
+     * The `requires` directives are about the packages that Psalm finds.
+     */
+    #[TestWith(['"pretty_version" => "7.54.0", "version" => "7.54.0.0"', 'elsewhere/vendor'])]
+    #[TestWith(['"pretty_version" => "dev-master", "version" => "dev-master", "aliases" => ["7.x-dev"]', 'elsewhere/vendor'])]
+    #[TestWith(['"pretty_version" => "6.23.2", "version" => "6.23.2.0"', 'project/vendor'])]
+    #[TestWith(['"pretty_version" => "6.x-dev", "version" => "6.9999999.9999999.9999999-dev"', 'project/vendor'])]
+    #[TestWith(['"pretty_version" => "dev-fix", "version" => "dev-fix", "aliases" => ["6.x-dev"]', 'project/vendor'])]
+    public function testOnlyPsalm7LooksForPackagesWhereTheEnvironmentSays(string $package, string $expected): void
+    {
+        $root = $this->project([...self::installedPsalm($package), '../elsewhere/vendor/autoload.php' => '<?php']);
+        $before = getenv('COMPOSER_VENDOR_DIR');
+        putenv('COMPOSER_VENDOR_DIR=' . \dirname($root) . '/elsewhere/vendor');
+
+        try {
+            $files = Capabilities::of($root . '/vendor/bin/psalm')->autoloadFiles(new Project($root));
+        } finally {
+            putenv('COMPOSER_VENDOR_DIR' . ($before === false ? '' : '=' . $before));
+        }
+
+        self::assertSame(\dirname($root) . '/' . $expected . '/autoload.php', $files[0]);
+    }
+
+    /**
+     * It would be a guess what such a Psalm does.
+     */
+    #[TestWith(['"pretty_version" => "dev-fix", "version" => "dev-fix", "aliases" => []', 'dev-fix'])]
+    // the alias that Composer gives to a default branch without one
+    #[TestWith(['"pretty_version" => "dev-7.x", "version" => "dev-7.x", "aliases" => ["9999999-dev"]', 'dev-7.x'])]
+    #[TestWith(['"pretty_version" => "1.0.0+no-version-set", "version" => "1.0.0.0"', '1.0.0+no-version-set'])]
+    public function testAPsalmOfAnUnknownMajorVersionIsRefused(string $package, string $version): void
+    {
+        $root = $this->project(self::installedPsalm($package));
+
+        $this->expectException(\InvalidArgumentException::class);
+        $this->expectExceptionMessage('is Psalm ' . $version . ', which may be Psalm 6 or 7: pass --psalm=PATH with Psalm 6.23.2 or later, or 7.54 or later');
+
+        Capabilities::of($root . '/vendor/bin/psalm');
+    }
+
+    /**
+     * `psalm --version` names the branch, and only the composer.json of Psalm knows its alias.
+     */
+    #[TestWith(['dev-master@86bca4c', false])]
+    #[TestWith(['dev-next@86bca4c', true])]
+    #[TestWith(['6.x-dev@3cf06ae', true])]
+    // as COMPOSER_ROOT_VERSION can have it
+    #[TestWith(['v7.54.0@86bca4c', false])]
+    #[TestWith(['v6.23.2@3cf06ae', true])]
+    #[TestWith(['dev-fix@3cf06ae', null])]
+    public function testACheckoutOfPsalm(string $version, ?bool $isPsalm6): void
+    {
+        $checkout = $this->directory();
+        self::write($checkout, [
+            'composer.json' => '{"extra": {"branch-alias": {"dev-master": "7.x-dev", "dev-next": "6.x-dev"}}}',
+            'psalm' => "#!/usr/bin/env php\n<?php exit('Psalm {$version}');",
+            'src/Psalm/Internal/Testing/TestRun.php' => "<?php 'selection';",
+        ]);
+
+        if ($isPsalm6 === null) {
+            $this->expectException(\InvalidArgumentException::class);
+            $this->expectExceptionMessage('is Psalm dev-fix, which may be Psalm 6 or 7');
+        }
+
+        self::assertSame($isPsalm6, Capabilities::of($checkout . '/psalm')->isPsalm6);
+    }
+
+    /**
+     * Psalm 6 puts each root before the vendor directory of composer.json, also when that is absolute.
+     */
+    #[TestWith(['7.54.0@86bca4c', ['tools/vendor/autoload.php']])]
+    #[TestWith(['6.23.2@3cf06ae', ['app/vendor/autoload.php', 'tools/vendor/autoload.php']])]
+    public function testAnAbsoluteVendorDirectory(string $version, array $expected): void
+    {
+        $base = $this->directory();
+        self::write($base, [
+            'app/vendor/acme/pkg/composer.json' => '{"config": {"vendor-dir": "' . $base . '/tools/vendor"}}',
+            'app/vendor/autoload.php' => '<?php',
+            'tools/vendor/autoload.php' => '<?php',
+            'tools/vendor/vimeo/psalm/psalm' => "#!/usr/bin/env php\n<?php exit('Psalm {$version}');",
+            'tools/vendor/vimeo/psalm/src/Psalm/Internal/Testing/TestRun.php' => "<?php 'selection';",
+        ]);
+
+        $files = Capabilities::of($base . '/tools/vendor/vimeo/psalm/psalm')->autoloadFiles(new Project($base . '/app/vendor/acme/pkg'));
+
+        self::assertSame($expected, array_map(static fn(string $file): string => Files::relative($file, $base), $files));
     }
 
     /**
@@ -175,17 +279,18 @@ final class ProjectTest extends TestCase
         $suite = \dirname((string) $this->cacheDirectory($root));
         self::write($root . '/cache/gone', ['world/a' => '']);
 
-        foreach (['one', 'two', 'three'] as $i => $world) {
+        foreach (['recent', 'one', 'two'] as $i => $world) {
             self::write($suite, [$world . '/a' => '']);
-            touch($suite . '/' . $world, time() - 1_000 - $i);
+            touch($suite . '/' . $world, time() - 1_000 * $i);
         }
 
         touch($root . '/cache/gone', time() - 31 * 24 * 3_600);
         self::assertNotNull($this->cacheDirectory($root));
 
-        self::assertDirectoryExists($suite . '/one');
+        // another run may still use it
+        self::assertDirectoryExists($suite . '/recent');
+        self::assertDirectoryDoesNotExist($suite . '/one');
         self::assertDirectoryDoesNotExist($suite . '/two');
-        self::assertDirectoryDoesNotExist($suite . '/three');
         self::assertDirectoryDoesNotExist($root . '/cache/gone');
     }
 
@@ -258,6 +363,15 @@ final class ProjectTest extends TestCase
         return new ScanCache($project, $psalm, $psalm->autoloadFiles($project), $root . '/cache', [$root . '/junit.xml']);
     }
 
+    /**
+     * @param string $package what Composer writes about it
+     * @return array<string, string>
+     */
+    private static function installedPsalm(string $package): array
+    {
+        return ['vendor/composer/installed.php' => '<?php return ["versions" => ["vimeo/psalm" => [' . $package . ', "install_path" => __DIR__ . "/../vimeo/psalm"]]];'];
+    }
+
     private static function plan(string $root): RunPlan
     {
         $selection = Selection::whole(Suite::load($root . '/tests/psalm/a'));
@@ -286,7 +400,7 @@ final class ProjectTest extends TestCase
             'vendor/bin/psalm' => "#!/usr/bin/env php\n<?php",
             'vendor/lib/Plugin.php' => '<?php namespace Lib; class Plugin {}',
             'vendor/composer/installed.php' => '<?php return ["versions" => ["vimeo/psalm" => ["pretty_version" => "7.54.0", "install_path" => __DIR__ . "/../vimeo/psalm"]]];',
-            'vendor/vimeo/psalm/src/Psalm/Internal/Testing/TestRun.php' => "<?php 'selection'",
+            'vendor/vimeo/psalm/src/Psalm/Internal/Testing/TestRun.php' => "<?php 'selection';",
             ...$files,
         ]);
 

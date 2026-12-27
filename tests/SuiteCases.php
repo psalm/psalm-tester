@@ -41,6 +41,15 @@ final class SuiteCases
             'fixtures/A.php' => "<?php\ninterface Documented {\n    // error: UndefinedDocblockClass \"Missing\", UndefinedDocblockClass \"Other\"\n    /**\n     * @param Missing \$a\n     * @return Other\n     */\n    public function a(\$a);\n}\n",
         ], 0);
 
+        yield 'a suite with taint analysis' => new SuiteCase([
+            'psalm.xml' => self::config('', 'runTaintAnalysis="true"'),
+            'fixtures/A.php' => self::USE . "assertType('42', example_answer());\n\$name = \$_GET['name'] ?? null;\necho is_string(\$name) ? \$name : ''; // error: TaintedHtml, TaintedTextWithQuotes\n",
+            'fixtures/Forbidden.php' => "<?php\n",
+        ], 0);
+
+        // the example suite has a marker for an error that is no taint
+        yield 'a marker for another error in a taint analysis' => new SuiteCase(['psalm.xml' => self::config('', 'runTaintAnalysis="true"')], 0);
+
         yield 'a marker in another project file' => new SuiteCase([
             'psalm.xml' => self::config('<file name="Extra.php"/>'),
             'Extra.php' => self::USE . "assertType('42', example_answer());\n\$_ = example_forbidden(); // error: ExampleForbiddenCall\n",
@@ -62,6 +71,27 @@ final class SuiteCases
         yield 'a missing error' => new SuiteCase(['fixtures/A.php' => "<?php\n\$_ = example_answer(); // error: ExampleForbiddenCall\n"], 2, ['fail fixtures/A.php: missing_issue@2']);
 
         yield 'an extra error' => new SuiteCase(['fixtures/A.php' => "<?php\n\$_ = example_forbidden();\n"], 2, ['fail fixtures/A.php: unexpected_issue@2']);
+
+        yield 'an extra error in a taint analysis' => new SuiteCase(
+            ['psalm.xml' => self::config('', 'runTaintAnalysis="true"'), 'fixtures/A.php' => "<?php\n\$_ = example_forbidden();\n"],
+            2,
+            ['fail fixtures/A.php: unexpected_issue@2'],
+        );
+
+        // Psalm 6 stops at such an error, Psalm 7 goes on
+        yield 'an extra error after an expected one' => new SuiteCase(
+            ['fixtures/A.php' => "<?php\n\$a = null;\n\$a->b(); // error: NullReference\n\$_ = example_forbidden();\n"],
+            2,
+            ['fail fixtures/A.php: unexpected_issue@4'],
+            onPsalm6: [255, ['unchecked fixtures/A.php: code_not_analysed@4']],
+        );
+
+        yield 'an extra error in a function that an error hides' => new SuiteCase(
+            ['fixtures/A.php' => "<?php\nforeach (null as \$_) { // error: NullIterator\n    function f(): void { example_forbidden(); }\n}\n"],
+            2,
+            ['fail fixtures/A.php: unexpected_issue@3'],
+            onPsalm6: [255, ['unchecked fixtures/A.php: code_not_analysed@3']],
+        );
 
         yield 'a second error of a line' => new SuiteCase(
             ['fixtures/A.php' => "<?php\n\$_ = example_forbidden() + example_forbidden(); // error: ExampleForbiddenCall\n"],
@@ -106,6 +136,15 @@ final class SuiteCases
             ['fixtures/A.php' => "<?php\n\$check = 'Psalm\\Testing\\assertType';\n\$check('int', example_answer());\n"],
             2,
             ['fail fixtures/A.php: assert_type_in_string@2, assert_type@3'],
+            // where the call is not seen
+            onPsalm6: [2, ['fail fixtures/A.php: assert_type_in_string@2']],
+        );
+
+        yield 'a call through a binary string' => new SuiteCase(
+            ['fixtures/A.php' => "<?php\n\$check = b'Psalm\\Testing\\assertType';\n\$check('int', example_answer());\n\$check = B\"\\\\Psalm\\\\Testing\\\\assertType\";\n"],
+            2,
+            ['fail fixtures/A.php: assert_type_in_string@2, assert_type@3, assert_type_in_string@4'],
+            onPsalm6: [2, ['fail fixtures/A.php: assert_type_in_string@2, assert_type_in_string@4']],
         );
 
         yield 'one call, two types' => new SuiteCase(['fixtures/A.php' => self::traitOf('float')], 2, ['fail fixtures/A.php: assert_type_conflict@3']);

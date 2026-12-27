@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Psalm\Tester\Tests\Unit;
 
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;
 use Psalm\Tester\Plan\RunPlan;
 use Psalm\Tester\Produce\Receipt;
@@ -160,6 +161,40 @@ final class ReporterTest extends TestCase
         self::assertStringContainsString("PASS  a/fixtures/1.php\n", $text);
     }
 
+    public function testControlCharactersAreShown(): void
+    {
+        $result = new RunResult('/p', '7.54.0', [self::suite('a', [
+            "<?php // \e[8m\u{9b}8m \x9b8m é\u{45b}\tx\r" => [new Finding('unexpected_issue', Verdict::Fail, "A: \e[1A\x7f\0", 1, 7)],
+        ], [new Finding('no_evidence', Verdict::Unchecked, "Psalm crashed\n\e[2K\rOK")])]);
+        $text = (new TextReporter())->render($result);
+
+        self::assertSame(0, preg_match('/(?![\n\t])\p{Cc}/u', $text));
+        self::assertStringContainsString("    1 | <?php // \\x1B[8m\\u{9B}8m \\x9B8m é\u{45b}\tx\n", $text);
+        self::assertStringContainsString('A: \x1B[1A\x7F\x00', $text);
+        self::assertStringContainsString("Psalm crashed\n  \\x1B[2K\\x0DOK\n", $text);
+    }
+
+    public function testTheMarkIsUnderItsColumnAfterControlCharacters(): void
+    {
+        $result = new RunResult('/p', '7.54.0', [self::suite('a', ["<?php /* \e */ f();" => [new Finding('unexpected_issue', Verdict::Fail, 'A: b', 1, 15)]])]);
+
+        self::assertStringContainsString("    1 | <?php /* \\x1B */ f();\n      |                  ^ A: b\n", (new TextReporter())->render($result));
+    }
+
+    /**
+     * Bytes that look like the start of a UTF-8 character and are none.
+     */
+    #[TestWith(["\xED\xA0\x9B", "\xED\xA0\\x9B"])]
+    #[TestWith(["\xF4\x90\x80\x9B", "\xF4\\x90\\x80\\x9B"])]
+    #[TestWith(["\xFF", "\xFF"])]
+    public function testInvalidUtf8BeforeTheColumn(string $bytes, string $shown): void
+    {
+        $source = '<?php /* ' . $bytes . ' */ f();';
+        $result = new RunResult('/p', '7.54.0', [self::suite('a', [$source => [new Finding('unexpected_issue', Verdict::Fail, 'A: b', 1, 1 + (int) strpos($source, 'f()'))]])]);
+
+        self::assertStringContainsString('    1 | <?php /* ' . $shown . " */ f();\n      | " . str_repeat(' ', \strlen('<?php /* ' . $shown . ' */ ')) . "^ A: b\n", (new TextReporter())->render($result));
+    }
+
     public function testGithub(): void
     {
         $result = new RunResult('/p', '7.54.0', [self::suite('a', [
@@ -193,7 +228,7 @@ final class ReporterTest extends TestCase
                 '<?php  ' => [new Finding('assert_type', Verdict::Fail, 'expected "a<b>"', 3, 2), new Finding('malformed_marker', Verdict::Fail, "bad \x01\xFF byte", 4, 2)],
                 '<?php   ' => [new Finding('assert_type', Verdict::Fail, 'x', 3), new Finding('assert_type_not_analysed', Verdict::Unchecked, 'y', 4)],
             ]),
-            self::suite('b', ['<?php' => [new Finding('nothing_proved', Verdict::Unchecked, 'The run proved nothing')]], [new Finding('no_evidence', Verdict::Unchecked, 'Psalm crashed')]),
+            self::suite('b', ['<?php' => [new Finding('nothing_proved', Verdict::Unchecked, 'The run proved nothing')], '<?php ' => [new Finding('nothing_proved', Verdict::Unchecked, 'The run proved nothing'), new Finding('malformed_directive', Verdict::Fail, 'z', 2)]], [new Finding('no_evidence', Verdict::Unchecked, 'Psalm crashed')]),
         ]);
 
         self::assertSame(<<<XML
@@ -213,12 +248,15 @@ final class ReporterTest extends TestCase
             a/fixtures/3.php:4: y</error>
                 </testcase>
               </testsuite>
-              <testsuite name="b" tests="2" failures="0" errors="2" skipped="0" time="0.310">
+              <testsuite name="b" tests="3" failures="0" errors="3" skipped="0" time="0.310">
                 <testcase name="b" classname="b" file="b">
                   <error message="b: Psalm crashed" type="unchecked">b: Psalm crashed</error>
                 </testcase>
                 <testcase name="b/fixtures/0.php" classname="b" file="b/fixtures/0.php">
                   <error message="b/fixtures/0.php: The run proved nothing" type="unchecked">b/fixtures/0.php: The run proved nothing</error>
+                </testcase>
+                <testcase name="b/fixtures/1.php" classname="b" file="b/fixtures/1.php">
+                  <error message="b/fixtures/1.php:2: z" type="unchecked">b/fixtures/1.php:2: z</error>
                 </testcase>
               </testsuite>
             </testsuites>

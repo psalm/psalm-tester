@@ -12,7 +12,7 @@ use Psalm\Tester\Plan\RunPlan;
 use Psalm\Tester\Process\ChildProcess;
 
 /**
- * Runs `psalm --test`, which applies the expectations itself (Psalm 7.54 and later).
+ * Runs `psalm --test`, which applies the expectations itself (Psalm 6.23.2 and 7.54, and later).
  */
 final readonly class NativeProducer implements Producer
 {
@@ -20,10 +20,14 @@ final readonly class NativeProducer implements Producer
     private const FRAMES = 3;
     private const LINES = 20;
 
+    /**
+     * @param non-empty-string $memoryLimit of each process, as PHP writes it
+     */
     public function __construct(
         private Capabilities $psalm,
         private string $root,
         private Cancellation $cancellation,
+        private string $memoryLimit,
     ) {}
 
     #[\Override]
@@ -77,6 +81,7 @@ final readonly class NativeProducer implements Producer
                 '--monochrome',
                 '--no-progress',
                 '--threads=' . $plan->threads,
+                ...$this->memoryLimit(),
                 ...($plan->cacheDirectory === null ? ['--no-cache'] : []),
                 ...$plan->paths(),
             ]),
@@ -90,7 +95,9 @@ final readonly class NativeProducer implements Producer
 
         // written last: a run that did not end as it should leaves none
         if (!is_file($receipt)) {
-            return Evidence::missing(\sprintf("Psalm ended with exit code %d and left no receipt.\n%s", $exitCode, self::excerpt($output)), $seconds);
+            $hint = str_contains($output, 'Allowed memory size of') ? "\nAn endless loop in a plugin can cause this. If the suite needs more memory, pass --memory-limit." : '';
+
+            return Evidence::missing(\sprintf("Psalm ended with exit code %d and left no receipt.\n%s%s", $exitCode, self::excerpt($output), $hint), $seconds);
         }
 
         $receipt = $original((string) file_get_contents($receipt));
@@ -98,6 +105,22 @@ final readonly class NativeProducer implements Producer
         EvidenceFiles::record($plan->suite->directory, $this->root, $receipt, $report);
 
         return Evidence::of(Receipt::fromJson($receipt), Issue::listFromJson($report), $exitCode, $seconds);
+    }
+
+    /**
+     * Without the option Psalm takes all it can get.
+     *
+     * @return list<string>
+     */
+    private function memoryLimit(): array
+    {
+        // PHP 8.5: Psalm crashes when it asks for more, and gets this much when it asks for all
+        /** @var array{max_memory_limit?: non-empty-string, ...} $settings */
+        $settings = ini_get_all(null, false);
+        $bytes = ini_parse_quantity($settings['max_memory_limit'] ?? '-1');
+        $limit = ini_parse_quantity($this->memoryLimit);
+
+        return $bytes >= 0 && ($limit < 0 || $limit > $bytes) ? [] : ['--memory-limit=' . $this->memoryLimit];
     }
 
     /**

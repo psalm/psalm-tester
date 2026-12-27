@@ -82,7 +82,7 @@ final readonly class Tester
         $project = new Project($this->root);
         $psalm = Capabilities::of($request->psalm ?? $project->vendorDirectory() . '/bin/psalm');
         $slots = $request->slots ?? Machine::slots();
-        $producer = $this->producer ?? new NativeProducer($psalm, $this->root, $cancellation->getCancellation());
+        $producer = $this->producer ?? new NativeProducer($psalm, $this->root, $cancellation->getCancellation(), $request->memoryLimit);
         $autoloadFiles = $psalm->autoloadFiles($project);
         $plugin = PluginUnderTest::of($project, $request->plugin, $autoloadFiles);
         $plans = (new Planner($slots, $psalm->canFork, $request->threads))->plan(
@@ -94,7 +94,7 @@ final readonly class Tester
 
         $base = ScanCache::defaultBase();
 
-        if ($request->useCache && $this->producer === null && $base !== null) {
+        if ($request->useCache && $this->producer === null && $base !== null && !$psalm->isPsalm6) {
             $cache = new ScanCache($project, $psalm, $autoloadFiles, $base, $request->written);
             $plans = array_map(static fn(RunPlan $plan): RunPlan => $plan->withCacheDirectory($plan->obstacle === null ? $cache->directory($plan) : null), $plans);
         }

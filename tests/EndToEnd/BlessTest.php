@@ -141,6 +141,17 @@ final class BlessTest extends TestCase
         self::assertStringContainsString('// error: ?', (string) file_get_contents($fixtures[0]));
     }
 
+    public function testTheDiffShowsControlCharacters(): void
+    {
+        $fixture = $this->suite(['fixtures/A.php' => "<?php\n\\Psalm\\Testing\\assertType('?', 1); // \e[8mhidden\n"]) . '/fixtures/A.php';
+
+        [, $output] = $this->bless([$fixture]);
+
+        self::assertStringContainsString("+\\Psalm\\Testing\\assertType('1', 1); // \\x1B[8mhidden\n", $output);
+        self::assertStringNotContainsString("\e", $output);
+        self::assertStringContainsString("\e[8mhidden", (string) file_get_contents($fixture));
+    }
+
     /**
      * @param list<string> $arguments
      * @return array{int, string, string}

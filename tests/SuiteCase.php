@@ -14,6 +14,7 @@ final readonly class SuiteCase
      * @param list<string> $expected what is not a plain pass, one line each: `verdict: kind` for the run,
      *     `verdict path: kind@line, ...` for a file, `not checked: ...`
      * @param list<string> $paths in the suite; none for the whole suite
+     * @param ?array{int, list<string>} $onPsalm6 the exit code and what is expected there, when they differ
      */
     public function __construct(
         public array $files,
@@ -21,5 +22,6 @@ final readonly class SuiteCase
         public array $expected = [],
         public array $paths = [],
         public bool $wholeSuite = false,
+        public ?array $onPsalm6 = null,
     ) {}
 }

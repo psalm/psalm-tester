@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Psalm\Tester\Tests;
 
+use Composer\InstalledVersions;
+use Composer\Semver\VersionParser;
 use PHPUnit\Framework\Attributes\After;
 use Psalm\Tester\Files;
 use Psalm\Tester\RunResult;
@@ -36,6 +38,12 @@ trait RunsSuites
         $this->directories[] = $directory;
 
         return $directory;
+    }
+
+    private static function isPsalm6(): bool
+    {
+        // also a branch with the alias 6.x-dev
+        return InstalledVersions::satisfies(new VersionParser(), 'vimeo/psalm', '^6.0');
     }
 
     /**

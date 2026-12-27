@@ -68,11 +68,12 @@ final readonly class FixtureHead
 
                 $isLine = !str_starts_with($token->text, '/*');
 
-                if (preg_match('~^(?://|#|/\*+)\s*psalm-tester:(.*)$~s', $token->text, $match) === 1) {
+                if (preg_match('~^(?://|#|/\*+)\s*psalm-tester(:|\s+:|\s+requires\b)(.*)$~s', $token->text, $match) === 1) {
                     $requirement = match (true) {
+                        $match[1] !== ':' => 'it starts with `psalm-tester:`, without a space before the colon',
                         !$isLine => 'a directive is a `//` or `#` comment line, not a block comment',
                         !$isOpen || $isDeclare => 'a directive goes before the first statement (after `declare(...);` if there is one)',
-                        default => Requirement::parse(trim($match[1]), $token->line),
+                        default => Requirement::parse(trim($match[2]), $token->line),
                     };
 
                     if ($requirement instanceof Requirement) {
@@ -123,7 +124,8 @@ final readonly class FixtureHead
             }
 
             if ($token->id === T_CONSTANT_ENCAPSED_STRING) {
-                $string = strtolower(ltrim(str_replace('\\\\', '\\', substr($token->text, 1, -1)), '\\'));
+                // 'x', "x" or b'x'
+                $string = strtolower(ltrim(str_replace('\\\\', '\\', substr(ltrim($token->text, 'bB'), 1, -1)), '\\'));
 
                 if ($string === AssertTypeCalls::FUNCTION) {
                     $problems[] = [

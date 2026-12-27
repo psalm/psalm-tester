@@ -28,8 +28,9 @@ final class SuiteCasesTest extends TestCase
             plugin: self::PLUGIN,
         ));
 
-        self::assertSame($case->expected, self::describe($result), (new TextReporter(true))->render($result));
-        self::assertSame($case->exitCode, $result->verdict()->exitCode());
+        [$exitCode, $expected] = self::isPsalm6() ? $case->onPsalm6 ?? [$case->exitCode, $case->expected] : [$case->exitCode, $case->expected];
+        self::assertSame($expected, self::describe($result), (new TextReporter(true))->render($result));
+        self::assertSame($exitCode, $result->verdict()->exitCode());
         self::assertSame([], glob($suite . '/.psalm-tester-*'));
     }
 }

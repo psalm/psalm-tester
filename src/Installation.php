@@ -7,7 +7,7 @@ namespace Psalm\Tester;
 /**
  * A Composer vendor directory, read as data: the tester does not load the classes of the project it tests.
  *
- * @psalm-type Package = array{pretty_version?: string, reference?: ?string, install_path?: ?string}
+ * @psalm-type Package = array{pretty_version?: string, version?: string, aliases?: list<string>, reference?: ?string, install_path?: ?string}
  */
 final readonly class Installation
 {
