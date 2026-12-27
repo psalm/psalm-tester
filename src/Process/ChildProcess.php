@@ -53,7 +53,7 @@ final readonly class ChildProcess
         mkdir($temporary);
 
         if (\function_exists('posix_setpgid') && \function_exists('pcntl_exec')) {
-            $command = [PHP_BINARY, __DIR__ . '/launch.php', ...$command];
+            $command = [PHP_BINARY, __DIR__ . '/launch.php', (string) getmypid(), ...$command];
         }
 
         $process = Process::start(

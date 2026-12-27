@@ -532,6 +532,37 @@ final class RunTest extends TestCase
     }
 
     #[RequiresPhpExtension('pcntl')]
+    public function testPsalmEndsWithATesterThatIsKilled(): void
+    {
+        $root = $this->pluginProject('src');
+        self::write($root, ['slow.php' => "<?php file_put_contents(__DIR__ . '/started', getmypid()); sleep(60);"]);
+        $suite = $this->suite(['psalm.xml' => SuiteCases::config('', 'autoloader="' . $root . '/slow.php"')]);
+        $process = proc_open(
+            [PHP_BINARY, self::ROOT . '/bin/psalm-tester', 'run', '--no-cache', $suite],
+            [['file', '/dev/null', 'r'], ['file', '/dev/null', 'w'], ['file', '/dev/null', 'w']],
+            $pipes,
+            self::ROOT,
+        );
+        self::assertIsResource($process);
+
+        for ($i = 0; $i < 2_000 && (string) @file_get_contents($root . '/started') === ''; ++$i) {
+            usleep(5_000);
+        }
+
+        $psalm = (int) file_get_contents($root . '/started');
+        self::assertTrue(posix_kill($psalm, 0));
+        // as a runner of mutation tests does after its timeout: no handler of the tester runs
+        proc_terminate($process, SIGKILL);
+        proc_close($process);
+
+        for ($i = 0; $i < 600 && posix_kill($psalm, 0); ++$i) {
+            usleep(5_000);
+        }
+
+        self::assertFalse(posix_kill($psalm, 0), 'Psalm lives on');
+    }
+
+    #[RequiresPhpExtension('pcntl')]
     public function testAnInterruptWhileRequirementsAreAsked(): void
     {
         $root = $this->pluginProject('src');
