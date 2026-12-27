@@ -628,6 +628,12 @@ final class RunTest extends TestCase
         proc_terminate($process, SIGTERM);
 
         self::assertSame(128 + SIGTERM, proc_close($process));
+
+        // the system still has to clear it away
+        for ($i = 0; $i < 600 && posix_kill($child, 0); ++$i) {
+            usleep(5_000);
+        }
+
         self::assertFalse(posix_kill($child, 0), 'the child process lives on');
     }
 
