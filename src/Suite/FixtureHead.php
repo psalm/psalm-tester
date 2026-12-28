@@ -22,7 +22,6 @@ final readonly class FixtureHead
      * @param bool $hasMarker it has an `error:` comment
      * @param list<Placeholder> $placeholders the `?` of an `error: ?` comment, at the line of code it is about (0: none) with the docblock before it, and the `'?'` of an assertType() call, with the offset of the call
      * @param list<Problem> $problems what is wrong with the source, whether it is analysed or not
-     * @param bool $hasCode it has a PHP open tag: without one, all of it is text
      */
     public function __construct(
         public string $title = '',
@@ -31,7 +30,6 @@ final readonly class FixtureHead
         public bool $hasMarker = false,
         public array $placeholders = [],
         public array $problems = [],
-        public bool $hasCode = true,
     ) {}
 
     public static function parse(string $contents): self
@@ -51,7 +49,7 @@ final readonly class FixtureHead
         $tokens = \PhpToken::tokenize($contents);
 
         foreach ($tokens as $token) {
-            if ($token->is([T_OPEN_TAG, T_OPEN_TAG_WITH_ECHO])) {
+            if ($token->id === T_OPEN_TAG) {
                 $openTagLine ??= $token->line;
 
                 continue;
@@ -150,6 +148,6 @@ final readonly class FixtureHead
 
         usort($placeholders, static fn(array $a, array $b): int => $a['offset'] <=> $b['offset']);
 
-        return new self($title, implode("\n", $description), $requirements, $hasMarker, $placeholders, $problems, $openTagLine !== null);
+        return new self($title, implode("\n", $description), $requirements, $hasMarker, $placeholders, $problems);
     }
 }

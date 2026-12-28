@@ -19,7 +19,6 @@ use Psalm\Tester\Requirement\RequirementProbe;
 use Psalm\Tester\Suite\FixtureHead;
 use Psalm\Tester\Suite\Selection;
 use Psalm\Tester\Suite\Snapshot;
-use Psalm\Tester\Suite\Stubs;
 use Psalm\Tester\Suite\SuiteLocator;
 use Psalm\Tester\Verdict\PluginUnderTest;
 use Psalm\Tester\Verdict\SuiteResult;
@@ -102,7 +101,7 @@ final readonly class Tester
             $plans = array_map(static fn(RunPlan $plan): RunPlan => $plan->withCacheDirectory($plan->obstacle === null ? $cache->directory($plan) : null), $plans);
         }
 
-        $task = function (RunPlan $plan) use ($producer, $plugin, $psalm, $onSuite): SuiteResult {
+        $task = static function (RunPlan $plan) use ($producer, $plugin, $onSuite): SuiteResult {
             $evidence = $plan->obstacle === null ? $producer->produce($plan) : Evidence::missing($plan->obstacle);
             $result = Verifier::verify(
                 $plan,
@@ -110,7 +109,7 @@ final readonly class Tester
                 $producer->name(),
                 $plan->snapshot->drift($plan->selection, Verifier::hasControl($plan, $evidence) ? null : $plan->control),
                 $plugin,
-                self::problemsOutside($plan, $evidence) + Stubs::problems($plan->suite->config->stubFiles($this->root), $psalm->isPsalm6),
+                self::problemsOutside($plan, $evidence),
             );
             $onSuite === null || $onSuite($result);
 
