@@ -7,6 +7,7 @@ namespace Psalm\Tester;
 use Psalm\Tester\Verdict\FileResult;
 use Psalm\Tester\Verdict\SuiteResult;
 use Psalm\Tester\Verdict\Verdict;
+use Psalm\Tester\Version\Versions;
 
 /**
  * @api
@@ -18,12 +19,14 @@ final readonly class RunResult
      * @param string $psalm the version of the installed Psalm
      * @param non-empty-list<SuiteResult> $suites
      * @param list<string> $notes how the run went, nothing that touches a verdict
+     * @param ?Versions $versions of PHP and the packages, null when the caller of this constructor does not know them
      */
     public function __construct(
         public string $root,
         public string $psalm,
         public array $suites,
         public array $notes = [],
+        public ?Versions $versions = null,
     ) {}
 
     public function verdict(): Verdict

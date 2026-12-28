@@ -26,7 +26,17 @@ final readonly class JunitReporter implements Reporter
         $document->appendChild($root);
 
         foreach ($result->suites as $suite) {
-            $root->appendChild(self::suite($document, $suite, $result->root));
+            $element = self::suite($document, $suite, $result->root);
+            $root->appendChild($element);
+
+            if ($result->versions !== null) {
+                $properties = $document->createElement('properties');
+                $element->insertBefore($properties, $element->firstChild);
+
+                foreach (['php' => $result->versions->php] + $result->versions->packages as $name => $version) {
+                    $properties->appendChild(self::element($document, 'property', ['name' => $name, 'value' => $version]));
+                }
+            }
         }
 
         return (string) $document->saveXML();
