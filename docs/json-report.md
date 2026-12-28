@@ -75,7 +75,7 @@ There is no report when the command ends with a usage error (exit code 1) or can
 | Key | Value |
 |---|---|
 | `php` | The PHP that ran Psalm |
-| `packages` | The installed versions by package name: Psalm, what `composer.json` requires, also for development, and what a fixture [requires](../README.md#requirements). A development version has its commit: `dev-master@39c83fe`. For a package that another one replaces or provides, it is the version that the other one names |
+| `packages` | The installed versions by package name: Psalm, what `composer.json` requires, also for development, and what a fixture [requires](fixtures.md#requirements). A development version has its commit: `dev-master@39c83fe`. For a package that another one replaces or provides, it is the version that the other one names |
 
 ## Suites
 
@@ -85,7 +85,7 @@ There is no report when the command ends with a usage error (exit code 1) or can
 | `psalm` | The version that analysed the suite, `null` when the run left no evidence |
 | `producer` | `native`: the evidence comes from `psalm --test` |
 | `verdict` | `pass`, `fail` or `unchecked` |
-| `exit` | The [exit code](../README.md#exit-codes) of this suite. The one at the top is the worst of all suites |
+| `exit` | The [exit code](results.md#exit-codes) of this suite. The one at the top is the worst of all suites |
 | `scope` | `null` for the whole suite. For a scoped run `{"fixtures": selected, "analysed": selected and not skipped, "total": all of the suite}` |
 | `problems` | Reasons that belong to no fixture: `verdict`, `kind`, `file` (or `null`), `line` (or `null`), `message` |
 | `issues` | Every issue Psalm found, sorted by place. `severity` is `error` or `info`, as Psalm found it |
