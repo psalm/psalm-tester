@@ -111,7 +111,6 @@ Kinds of `problems`:
 | `no_control` | No fixture that runs has an expectation |
 | `policy` | A policy failed the run, such as `minTypeCoverage` |
 | `left_out_yet_analysed` | A skipped or unselected fixture was analysed |
-| `stub_syntax` | A stub that `psalm.xml` names cannot be parsed |
 | `issue_outside`, `unchecked_outside` | An error, or something unchecked, in a file that is not the suite's or not selected, or behind a link that Psalm does not follow |
 
 A problem in the source of such a file has one of the kinds that `details` uses for it, such as `assert_type_in_string`.
@@ -144,8 +143,6 @@ A problem in the source of such a file has one of the kinds that `details` uses 
 | `assert_type_not_analysed` | |
 | `code_not_analysed`: Psalm 6 skipped the code after an error | |
 | `assert_type_in_string` | |
-| `other_assert_type`: a call of another function with the name `assertType` | |
-| `no_code`: a fixture without `<?php` | |
 | `missing_issue` | `type`, `text` (or `null`), `expected_line`: the line that has to have the error, while `line` is the line of the comment |
 | `unexpected_issue`, `unexpected_info` | `type`, `issue_message` |
 | `malformed_marker`, `placeholder_marker` | |

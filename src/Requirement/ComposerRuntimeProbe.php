@@ -12,6 +12,8 @@ use Psalm\Tester\Process\ChildProcess;
  * Asks a child PHP process that loads the autoloaders Psalm loads, in the environment and directory where Psalm runs.
  * So the tester's own classes and packages never answer for the project: Composer's InstalledVersions, the running PHP
  * and its extensions, and class_exists() and its kin.
+ *
+ * @psalm-import-type Kind from Requirement
  */
 final readonly class ComposerRuntimeProbe implements RequirementProbe
 {
@@ -61,13 +63,17 @@ final readonly class ComposerRuntimeProbe implements RequirementProbe
             )));
         }
 
-        return array_combine(array_keys($requirements), $answers);
+        return array_combine(array_keys($requirements), array_map(
+            static fn(Requirement $requirement, null|string|array $answer): null|string|Requirement => \is_array($answer) ? new Requirement($answer['kind'], $requirement->name) : $answer,
+            $requirements,
+            $answers,
+        ));
     }
 
     /**
      * The answers, printed last between two nonces.
      *
-     * @return ?list<?string>
+     * @return ?list<null|string|array{kind: Kind}>
      */
     private static function decode(string $output, string $nonce): ?array
     {
@@ -83,12 +89,12 @@ final readonly class ComposerRuntimeProbe implements RequirementProbe
         }
 
         foreach ($answers as $answer) {
-            if ($answer !== null && !\is_string($answer)) {
+            if ($answer !== null && !\is_string($answer) && !\in_array($answer, [['kind' => 'class'], ['kind' => 'interface'], ['kind' => 'trait'], ['kind' => 'enum']], true)) {
                 return null;
             }
         }
 
-        /** @var list<?string> $answers */
+        /** @var list<null|string|array{kind: Kind}> $answers */
         return $answers;
     }
 }

@@ -86,6 +86,9 @@ final class FixtureHeadTest extends TestCase
     #[TestWith(['8.1 - 8.2 || 8.3', 'reads `8.3` as'])]
     #[TestWith(['8.3|8.4.*', 'reads `8.3` as'])]
     #[TestWith(['>8,v9.1', 'reads `v9.1` as `9.1.0`'])]
+    #[TestWith(['8.3@stable', 'reads `8.3@stable` as `8.3.0@stable`, which does not hold on the versions after 8.3.0: write `8.3.*`, or `8.3.0@stable`'])]
+    #[TestWith(['<=8.3-dev', 'reads `<=8.3-dev` as `<=8.3.0-dev`, which does not hold on the versions after 8.3.0: write `<8.4`, or `<=8.3.0-dev`'])]
+    #[TestWith(['8.3 as 8.4', 'reads `8.3` as `8.3.0`'])]
     public function testAConstraintThatHoldsForOnePatchVersionOnly(string $constraint, string $message): void
     {
         $head = FixtureHead::parse("<?php\n// psalm-tester: requires a/b " . $constraint);
@@ -104,7 +107,9 @@ final class FixtureHeadTest extends TestCase
     #[TestWith(['8.2 - 8.3'])]
     #[TestWith(['8 - 9 || ^11'])]
     #[TestWith(['!=8.3'])]
-    #[TestWith(['8.3-dev'])]
+    #[TestWith(['>=8.3 as 8.4'])]
+    #[TestWith(['8.3.*@stable'])]
+    #[TestWith(['8.3.0-dev'])]
     #[TestWith(['8.3.x-dev'])]
     #[TestWith(['dev-main'])]
     #[TestWith(['<12.60 || >=13 <13.10'])]

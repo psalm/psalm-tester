@@ -319,18 +319,35 @@ final class RunTest extends TestCase
             'fixtures/Extension.php' => "<?php\n// psalm-tester: requires ext-nothing ^1\n",
             'fixtures/Package.php' => "<?php\n// psalm-tester: requires vimeo/psalm <6\n",
             'fixtures/Type.php' => "<?php\n// psalm-tester: requires class Acme\\Nothing\n",
-            'fixtures/Kind.php' => "<?php\n// psalm-tester: requires class Psalm\\Plugin\\PluginEntryPointInterface\n",
         ]);
 
         [$exitCode, $output] = $this->psalmTester(['run', '--no-cache', $suite]);
 
         self::assertSame(0, $exitCode, $output);
-        self::assertStringContainsString('4 passed, 5 skipped', $output);
+        self::assertStringContainsString('4 passed, 4 skipped', $output);
         self::assertStringContainsString('1 skipped: requires php <8.2, running ' . PHP_VERSION . "\n", $output);
         self::assertStringContainsString("1 skipped: requires ext-nothing ^1, which is not loaded\n", $output);
         self::assertStringContainsString('1 skipped: requires vimeo/psalm <6, installed ', $output);
         self::assertStringContainsString("1 skipped: requires class Acme\\Nothing, which does not exist here\n", $output);
-        self::assertStringContainsString("1 skipped: requires class Psalm\\Plugin\\PluginEntryPointInterface, which is an interface here\n", $output);
+    }
+
+    /**
+     * As a skip it would hide the fixture, although what it needs is there.
+     */
+    #[TestWith(['class', 'Psalm\Plugin\PluginEntryPointInterface', 'interface'])]
+    #[TestWith(['interface', 'Psalm\Config', 'class'])]
+    #[TestWith(['trait', 'PhpParser\PrettyPrinterAbstract', 'class'])]
+    #[TestWith(['enum', 'Psalm\Tester\Tests\RunsSuites', 'trait'])]
+    #[TestWith(['class', 'Psalm\Tester\Verdict\Verdict', 'enum'])]
+    public function testARequirementOfAnotherKindFails(string $written, string $name, string $kind): void
+    {
+        $suite = $this->suite(['fixtures/A.php' => "<?php\n// psalm-tester: requires {$written} {$name}\n"]);
+
+        [$exitCode, $output] = $this->psalmTester(['run', '--no-cache', $suite]);
+
+        self::assertSame(2, $exitCode, $output);
+        self::assertStringContainsString("Malformed directive: {$name} is declared as `{$kind}` here, not as `{$written}`: write `requires {$kind} {$name}`", $output);
+        self::assertStringNotContainsString('skipped', $output);
     }
 
     /**

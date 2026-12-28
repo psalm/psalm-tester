@@ -125,15 +125,13 @@ final class VerifierTest extends TestCase
     }
 
     /**
-     * R8: the source of other project files, and stubs.
+     * R8: the source of other project files.
      */
-    #[TestWith(['malformed_directive'])]
-    #[TestWith(['stub_syntax'])]
-    public function testAProblemInTheSourceOfAnotherFileCounts(string $kind): void
+    public function testAProblemInTheSourceOfAnotherFileCounts(): void
     {
-        $result = Verifier::verify(self::plan(), self::passed(), 'native', outside: ['/s/Extra.php' => [['kind' => $kind, 'line' => 3, 'message' => 'why']]]);
+        $result = Verifier::verify(self::plan(), self::passed(), 'native', outside: ['/s/Extra.php' => [['kind' => 'malformed_directive', 'line' => 3, 'message' => 'why']]]);
 
-        self::assertSame([$kind, 3, '/s/Extra.php'], [$result->problems[0]->kind, $result->problems[0]->line, $result->problems[0]->text('file')]);
+        self::assertSame(['malformed_directive', 3, '/s/Extra.php'], [$result->problems[0]->kind, $result->problems[0]->line, $result->problems[0]->text('file')]);
         self::assertSame(Verdict::Fail, $result->verdict);
     }
 

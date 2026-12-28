@@ -94,8 +94,6 @@ Frameworks such as Laravel keep [type tests for PHPStan](https://github.com/lara
 +use function Psalm\Testing\assertType;
 ```
 
-A file that still calls the function of PHPStan fails, since Psalm would check none of its types.
-
 Copy the files into `fixtures/` and expect some of them to fail at first:
 
 - PHPStan and Psalm write some types differently. `HasOne<Address, $this(User)>` is a type for PHPStan only.

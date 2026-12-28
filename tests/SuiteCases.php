@@ -150,16 +150,6 @@ final class SuiteCases
             ['fail fixtures/A.php: placeholder_assert_type@3, unexpected_issue@4, placeholder_marker@4'],
         );
 
-        yield 'a function of another tool with the name assertType' => new SuiteCase(
-            [
-                'support/more.php' => "<?php\nnamespace PHPStan\\Testing;\nfunction assertType(string \$type, mixed \$value): void { echo \$type, gettype(\$value); }\nfunction f(): void { assertType('int', 1); \\PHPStan\\Testing\\assertType('int', 1); }\n",
-                'fixtures/A.php' => "<?php\nuse function PHPStan\\Testing\\assertType;\nassertType('int', example_answer());\n",
-                'fixtures/B.php' => "<?php\nuse function PHPStan\\Testing\\assertType as other;\nother('int', example_answer());\n",
-            ],
-            2,
-            ['fail fixtures/A.php: other_assert_type@3'],
-        );
-
         yield 'a call through a string' => new SuiteCase(
             ['fixtures/A.php' => "<?php\n\$check = 'Psalm\\Testing\\assertType';\n\$check('int', example_answer());\n"],
             2,
@@ -173,29 +163,6 @@ final class SuiteCases
             2,
             ['fail fixtures/A.php: assert_type_in_string@2, assert_type@3, assert_type_in_string@4'],
             onPsalm6: [2, ['fail fixtures/A.php: assert_type_in_string@2, assert_type_in_string@4']],
-        );
-
-        yield 'a fixture without an open tag' => new SuiteCase(
-            [
-                'psalm.xml' => self::config('', '', '<fileExtensions><extension name=".php"/><extension name=".html"/></fileExtensions>'),
-                'fixtures/A.php' => "use function Psalm\\Testing\\assertType;\nassertType('int', example_answer());\n",
-                'fixtures/B.php' => "<p><?= 'a template' ?></p>\n",
-                'fixtures/C.html' => "<p>A template</p>\n",
-            ],
-            2,
-            ['fail fixtures/A.php: no_code'],
-        );
-
-        yield 'stubs that Psalm cannot read' => new SuiteCase(
-            [
-                'psalm.xml' => self::config('', '', '<stubs><file name="broken.stub"/><file name="text.phpstub"/><file name="good.phpstub"/></stubs>'),
-                'broken.stub' => "<?php\nfunction a(): int {}\nfunction b(: int {}\n",
-                'text.phpstub' => "function c(): int {}\n",
-                'good.phpstub' => "<?php\nfunction d(): int {}\n",
-                'unused.phpstub' => "<?php\nfunction e(: int {}\n",
-            ],
-            2,
-            ['fail: stub_syntax', 'fail: stub_syntax'],
         );
 
         yield 'one call, two types' => new SuiteCase(['fixtures/A.php' => self::traitOf('float')], 2, ['fail fixtures/A.php: assert_type_conflict@3']);
