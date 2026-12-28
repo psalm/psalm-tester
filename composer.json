@@ -1,6 +1,6 @@
 {
     "name": "psalm/tester",
-    "description": "Test what Psalm reports: fixtures for Psalm plugins, stubs and configs",
+    "description": "Test what Psalm reports: type tests for libraries, Psalm plugins, stubs and configs",
     "license": "MIT",
     "type": "library",
     "keywords": [

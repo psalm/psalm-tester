@@ -19,7 +19,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Ste
 
 ### Added
 
-- Psalm 6.23.2 and later is supported, beside Psalm 7.54 and later. 6.23.0 and 6.23.1 are not, since their `psalm --test` hid errors. See [what is different on Psalm 6](README.md#psalm-6).
+- Psalm 6.23.2 and later is supported, beside Psalm 7.54 and later. 6.23.0 and 6.23.1 are not, since their `psalm --test` hid errors. See [what is different on Psalm 6](docs/psalm-6.md).
 - The [JSON report](docs/json-report.md) has the kind `code_not_analysed`: Psalm 6 skipped the code after an error, which makes the run unchecked (exit code 255).
 
 ### Changed

@@ -1,23 +1,29 @@
 # psalm/tester
 
-> Tests what Psalm reports, for authors of Psalm plugins, stubs and configs. Fixtures are plain PHP files in `tests/psalm/<suite>/fixtures/`: expected errors are `// error: IssueType "text"` comments, expected types are `Psalm\Testing\assertType()` calls. `vendor/bin/psalm-tester run` checks them with `psalm --test`.
+> Tests what Psalm reports, for authors of libraries with docblock types, Psalm plugins, stubs and configs. Fixtures are plain PHP files in `tests/psalm/<suite>/fixtures/`: expected errors are `// error: IssueType "text"` comments, expected types are `Psalm\Testing\assertType()` calls. `vendor/bin/psalm-tester run` checks them with `psalm --test`.
 
 Install with `composer require --dev psalm/tester`. It needs PHP 8.2 and Psalm 6.24 or later, or 7.55 or later. Paths below are relative to this file, which is also at `vendor/psalm/tester/llms.txt`. Use `run --format=json` to read results in a program.
 
 ## Docs
 
-- [README](README.md): install, quick start, all options, exit codes, cache and CI.
-- [Suites](README.md#suites): the layout, `psalm.xml`, namespaces and `support/`.
-- [Expectations](README.md#expectations): a short example, the title, the rules psalm/tester adds, and `requires` directives.
-- [Scoped runs](README.md#scoped-runs): what a run of single fixtures does not check.
-- [Exit codes](README.md#exit-codes): 0 pass, 2 mismatch, 255 not checked, 1 usage error.
+- [README](README.md): what it is for, install and quick start.
+- [Test the types of a library](docs/testing-libraries.md): without a plugin, also from type tests for PHPStan.
+- [Test a Psalm plugin](docs/testing-plugins.md): reported and unreported issues, types, settings, versions.
+- [Test stubs or a Psalm config](docs/testing-stubs-and-configs.md)
+- [Fixtures](docs/fixtures.md): `// error:` comments, `assertType()`, the title, the rules psalm/tester adds, and `requires` directives.
+- [Suites](docs/suites.md): the layout, `psalm.xml`, namespaces and `support/`.
+- [Commands](docs/commands.md): all options, and what a [scoped run](docs/commands.md#scoped-runs) does not check.
+- [Results](docs/results.md): the output and the exit codes: 0 pass, 2 mismatch, 255 not checked, 1 usage error.
+- [Continuous integration](docs/continuous-integration.md)
+- [Performance](docs/performance.md): speed and the cache.
+- [Psalm 6](docs/psalm-6.md): what is different there.
 - [JSON report schema](docs/json-report.md): every key and every `kind` of `run --format=json`, version 1.
 - [Upgrading from alies-dev/psalm-tester](UPGRADING.md): what maps to what, and what is gone.
 - [Psalm: testing what Psalm reports](https://psalm.dev/docs/running_psalm/command_line_usage/#testing-what-psalm-reports): the definition of `// error:` comments and `assertType()`.
 
 ## Skills
 
-The skill ships in `vendor/psalm/tester/skills/`, where agents do not look: `vendor/bin/psalm-tester init --skills` links it into `.agents/skills/` and `.claude/skills/`. See [Using with AI agents](README.md#using-with-ai-agents).
+The skill ships in `vendor/psalm/tester/skills/`, where agents do not look: `vendor/bin/psalm-tester init --skills` links it into `.agents/skills/` and `.claude/skills/`. See [Using with AI agents](docs/ai-agents.md).
 
 - [psalm-tester-write-fixtures](skills/psalm-tester-write-fixtures/SKILL.md): write, change and debug fixtures.
 
