@@ -6,12 +6,15 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Ste
 
 ### Added
 
-- `psalm-tester prove` lists the fixtures that would also pass without the plugin, or without the stubs of a package that has no plugin. `--since=COMMIT` fails only for new, changed and moved ones. See [`prove`](README.md#prove-options-path-).
-- `psalm-tester prove --isolation=groups` also finds fixtures that only pass or fail because of another fixture, and names that one. See [On its own](README.md#on-its-own).
+- `psalm-tester prove` lists the fixtures that would also pass without the plugin, or without the stubs of a package that has no plugin. `--since=COMMIT` fails only for new, changed and moved ones. See [`prove`](docs/prove.md).
+- `psalm-tester prove --isolation=groups` also finds fixtures that only pass or fail because of another fixture, and names that one. See [On its own](docs/prove.md#on-its-own).
 - `// psalm-tester: guard [reason]` says that a fixture passes without the plugin on purpose, for example since it shows that something is not reported.
+- Every report shows the versions of PHP and of the libraries beside that of Psalm. In the [JSON report](docs/json-report.md#versions) they are `versions`, in JUnit the properties of each suite.
 
 ### Changed
 
+- `init-ci` writes a workflow that tests the lowest and the highest versions for pull requests and every night, and the next Psalm every night. It wrote one job with the lowest PHP and `composer install`. Run `init-ci --force` to replace a workflow that you did not change.
+- `init-ci` sets `COMPOSER_ROOT_VERSION` for plugins that Psalm requires itself. Without it Composer can install an old Psalm there.
 - Psalm 6.24 or 7.55 is the lowest version, the first ones that read `PSALM_MEMORY_LIMIT`.
 - `PSALM_MEMORY_LIMIT` sets the memory limit of Psalm when `--memory-limit` does not. The default of 4 GB overrode it.
 
@@ -19,7 +22,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Ste
 
 ### Added
 
-- Psalm 6.23.2 and later is supported, beside Psalm 7.54 and later. 6.23.0 and 6.23.1 are not, since their `psalm --test` hid errors. See [what is different on Psalm 6](README.md#psalm-6).
+- Psalm 6.23.2 and later is supported, beside Psalm 7.54 and later. 6.23.0 and 6.23.1 are not, since their `psalm --test` hid errors. See [what is different on Psalm 6](docs/psalm-6.md).
 - The [JSON report](docs/json-report.md) has the kind `code_not_analysed`: Psalm 6 skipped the code after an error, which makes the run unchecked (exit code 255).
 
 ### Changed

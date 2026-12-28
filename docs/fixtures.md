@@ -1,0 +1,61 @@
+# Fixtures
+
+A fixture is a PHP file that Psalm analyses and never executes. It says which types and errors Psalm has to find.
+
+```php
+<?php // Calls of acme_forbidden() are reported
+
+namespace Forbidden;
+
+use function Psalm\Testing\assertType;
+
+assertType('int<0, max>', \acme_count([1, 2]));
+\acme_forbidden(); // error: AcmeForbiddenCall "must not be called"
+
+// error: InvalidArgument, AcmeForbiddenCall
+\acme_count(\acme_forbidden());
+```
+
+[Psalm's documentation](https://psalm.dev/docs/running_psalm/command_line_usage/#testing-what-psalm-reports) defines the comments and `assertType()`, and `psalm --test` gives a fixture the same meaning as `psalm-tester run`. In short:
+
+- A comment that only looks like an expectation, such as `// eror: InvalidArgument` or `// error@-1: InvalidArgument`, fails.
+- Any error without a comment fails the run. A fixture without expectations is a valid "no errors here" test.
+- A comment expects an **error**. An issue at `info` level does not match and does not count. To test one, use a suite whose `psalm.xml` reports it as an error.
+- An `assertType()` that Psalm never reaches, after an `exit` for example, is unchecked, not passed.
+
+The `//` comment on the `<?php` line is the title of the fixture and is printed when it does not pass. More `//` lines before the first statement are its description.
+
+## Rules of psalm/tester
+
+psalm/tester adds rules that `psalm --test` does not have. Each one only makes a run stricter:
+
+| Rule | Otherwise |
+|---|---|
+| The plugin under test was loaded, from the code of this project and not from `vendor/`, also when `COMPOSER_VENDOR_DIR` names another directory. It is `extra.psalm.pluginClass` of `composer.json`, or `--plugin=CLASS`. A package without one (stubs, a config) skips this rule, unless its `type` is `psalm-plugin` | unchecked |
+| At least one fixture of the suite that is not skipped has an expectation: an `// error:` comment or a call of `assertType()` | unchecked |
+| No file of the suite changed during the run | unchecked |
+| No string names `Psalm\Testing\assertType`, since Psalm can miss a call made through it | failed |
+
+## Requirements
+
+A fixture can say what it needs. If that does not hold, it is skipped: Psalm does not analyse it, and it does not fail the run.
+
+```php
+<?php // Collection::first() with a default
+
+declare(strict_types=1);
+
+// psalm-tester: requires laravel/framework ^13
+// psalm-tester: requires ext-redis
+```
+
+| Directive | Holds when |
+|---|---|
+| `requires vendor/package [constraint]` | the package is installed, in a version that satisfies the Composer constraint |
+| `requires php <constraint>` | the PHP that runs Psalm satisfies it. The PHP version Psalm analyses for is `phpVersion` in `psalm.xml` |
+| `requires ext-name [constraint]` | the extension is loaded, in a version that satisfies the constraint. As in Composer, a version that is no number, such as that of `ext-mysqlnd`, is 0 |
+| `requires class Name`, also `interface`, `trait`, `enum` | the autoloader of the project finds it |
+
+A directive is a `//` or `#` line before the first statement (`declare(strict_types=1);` may come first). All directives of a fixture have to hold. A directive that is malformed, comes later or is in `support/` fails. A skipped fixture still fails for a `?` and, when the whole suite runs, for a malformed `// error:` comment. A run in which every fixture of a suite, or every selected one, is skipped is unchecked.
+
+`psalm --test` does not know these directives and analyses every fixture, so run a suite that has them through psalm/tester.

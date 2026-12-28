@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Psalm\Tester\Tests\EndToEnd;
 
+use Composer\InstalledVersions;
 use PHPUnit\Framework\Attributes\RequiresPhpExtension;
 use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;
@@ -46,6 +47,25 @@ final class RunTest extends TestCase
 
         self::assertStringContainsString($message, $error);
         self::assertSame([1, ''], [$exitCode, $output]);
+    }
+
+    /**
+     * In a project without packages, `requires` is about those of the Psalm that analyses, and so is the report.
+     */
+    public function testTheVersionsAreThoseOfAPsalmElsewhere(): void
+    {
+        $root = $this->directory();
+        self::write($root, [
+            'tests/psalm/a/psalm.xml' => '<?xml version="1.0"?><psalm errorLevel="1" findUnusedCode="false" xmlns="https://getpsalm.org/schema/config"><projectFiles><directory name="fixtures"/></projectFiles></psalm>',
+            'tests/psalm/a/fixtures/A.php' => str_replace("<?php\n", "<?php\n// psalm-tester: requires nikic/php-parser\n", self::CALLS) . "assertType('3', 1 + 2);\n",
+        ]);
+
+        [$exitCode, $output, $error] = $this->psalmTester(['run', '--no-cache', '--format=json', '--psalm=' . realpath(self::ROOT . '/vendor/bin/psalm')], [], $root);
+
+        self::assertSame(0, $exitCode, $output . $error);
+        /** @var array{versions: array{packages: array<string, string>}} $report */
+        $report = json_decode($output, true);
+        self::assertSame(['nikic/php-parser' => InstalledVersions::getPrettyVersion('nikic/php-parser')], array_diff_key($report['versions']['packages'], ['vimeo/psalm' => true]));
     }
 
     /**

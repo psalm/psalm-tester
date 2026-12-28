@@ -26,12 +26,14 @@ use Psalm\Tester\Suite\SuiteLocator;
 use Psalm\Tester\Verdict\PluginUnderTest;
 use Psalm\Tester\Verdict\SuiteResult;
 use Psalm\Tester\Verdict\Verifier;
+use Psalm\Tester\Version\Versions;
 
 /**
  * The whole run as a library: the CLI is a thin layer over it, and an adapter for a test framework can be one too.
  *
  * @api
  * @psalm-import-type Problem from FixtureHead
+ * @psalm-import-type Package from Installation
  */
 final readonly class Tester
 {
@@ -144,7 +146,28 @@ final readonly class Tester
             $notes[] = \sprintf('Each suite gets at most %d of the %d threads: that is how many jobs may run at once.', $slots, $request->threads);
         }
 
-        return new RunResult($this->root, $psalm->version, $suites, $notes);
+        return new RunResult($this->root, $psalm->version, $suites, $notes, Versions::of($project, self::installed($autoloadFiles, $psalm->binary), $psalm->version, $plans));
+    }
+
+    /**
+     * The packages that Psalm sees, as Composer's InstalledVersions answers for them: the autoloader that is loaded last
+     * comes first. Psalm is the one that analyses.
+     *
+     * @param list<string> $autoloadFiles
+     * @return array<string, Package>
+     */
+    private static function installed(array $autoloadFiles, string $binary): array
+    {
+        $packages = [];
+
+        foreach (array_reverse($autoloadFiles) as $file) {
+            $packages += Installation::at(\dirname($file))->packages ?? [];
+        }
+
+        unset($packages['vimeo/psalm']);
+        $psalm = Installation::ofBinary($binary)->packages['vimeo/psalm'] ?? null;
+
+        return $psalm === null ? $packages : ['vimeo/psalm' => $psalm] + $packages;
     }
 
     /**
