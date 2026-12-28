@@ -4,8 +4,8 @@ declare(strict_types=1);
 
 /*
  * The child process of ComposerRuntimeProbe: php probe.php NONCE < [autoload files, questions].json
- * Prints a JSON list with a reason per requirement (null: it holds) between two nonces. When anything throws it prints
- * none: a probe that throws says nothing about the requirement.
+ * Prints a JSON list with a reason per requirement between two nonces: null when it holds, and the right kind of a name
+ * that is of another one. When anything throws it prints none: a probe that throws says nothing about the requirement.
  */
 
 use Composer\InstalledVersions;
@@ -67,13 +67,19 @@ use Composer\Semver\VersionParser;
                 default => null,
             };
         } else {
-            $exists = match ($kind) {
-                'interface' => interface_exists($name),
-                'trait' => trait_exists($name),
-                'enum' => enum_exists($name),
-                default => class_exists($name),
+            $actual = match (true) {
+                // an enum is a class to PHP
+                enum_exists($name) => 'enum',
+                class_exists($name) => 'class',
+                interface_exists($name) => 'interface',
+                trait_exists($name) => 'trait',
+                default => null,
             };
-            $answers[] = $exists ? null : sprintf('requires %s %s, which does not exist here', $kind, $name);
+            $answers[] = match ($actual) {
+                $kind => null,
+                null => sprintf('requires %s %s, which does not exist here', $kind, $name),
+                default => ['kind' => $actual],
+            };
         }
     }
 

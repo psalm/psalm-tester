@@ -8,11 +8,11 @@
 vendor/bin/psalm-tester run [options] [PATH ...]
 ```
 
-A path is a suite directory, its `psalm.xml`, a fixture, or a directory inside `fixtures/`. A path that selects no fixture is a usage error, and so are filters that match none of the selected fixtures.
+A path is a suite directory, its `psalm.xml`, a fixture, or a directory inside `fixtures/`. A path that selects no fixture is a usage error, and so is a `--filter` that matches none of the selected fixtures, also beside one that does.
 
 | Option | |
 |---|---|
-| `--filter=PATTERN` | Only the fixtures whose path inside `fixtures/` or [title](fixtures.md) matches this regular expression, in upper or lower case. With several `--filter`, one of them has to match |
+| `--filter=PATTERN` | Only the fixtures whose path inside `fixtures/` or [title](fixtures.md) matches this regular expression, in upper or lower case. With several `--filter`, a fixture has to match one of them |
 | `--whole-suite` | Analyse the whole suite of each path or filter and only show the given fixtures |
 | `--jobs=N` | How many Psalm processes and worker threads run at once. Default: what the cores and the free memory allow |
 | `--threads=N` | Worker threads per suite, never more than `--jobs`. Default: the free jobs, for large suites |

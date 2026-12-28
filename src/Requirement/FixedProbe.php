@@ -12,7 +12,7 @@ namespace Psalm\Tester\Requirement;
 final readonly class FixedProbe implements RequirementProbe
 {
     /**
-     * @param array<string, ?string> $answers by Requirement::key(): why it does not hold, or null
+     * @param array<string, null|string|Requirement> $answers by Requirement::key(), as RequirementProbe gives them
      */
     public function __construct(private array $answers) {}
 

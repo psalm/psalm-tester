@@ -25,7 +25,7 @@ final class RunTest extends TestCase
      * @param list<string> $arguments
      */
     #[TestWith([['walk'], 'Command "walk" is not defined.'])]
-    #[TestWith([['tests/Suites/example'], 'Command "tests/Suites/example" is not defined.'])]
+    #[TestWith([['tests/Suites/example'], 'tests/Suites/example is no command. Add `run` before the path.'])]
     #[TestWith([['run', '--fast'], 'The "--fast" option does not exist.'])]
     #[TestWith([['run', '--local'], 'The "--local" option does not exist.'])]
     #[TestWith([['run', '--jobs=0', 'tests/Suites/example'], '--jobs takes a whole number from 1 up, not 0.'])]
@@ -195,6 +195,22 @@ final class RunTest extends TestCase
     }
 
     /**
+     * Something went wrong after Psalm wrote that all is well.
+     */
+    public function testAPsalmThatEndsOtherwiseThanItsReceiptSaysIsUnchecked(): void
+    {
+        $suite = $this->suite([
+            'boot.php' => '<?php final class Last { public function __destruct() { exit(3); } } $GLOBALS["last"] = new Last();',
+            'psalm.xml' => SuiteCases::config('', 'autoloader="boot.php"'),
+        ]);
+
+        [$exitCode, $output] = $this->psalmTester(['run', '--no-cache', $suite]);
+
+        self::assertSame(255, $exitCode, $output);
+        self::assertStringContainsString('Psalm ended with exit code 3, its receipt says 0', $output);
+    }
+
+    /**
      * The selected fixture has no expectation, so its verdict rests on the one that is left out.
      */
     public function testAControlLeftOutThatChangesDuringTheRunIsUnchecked(): void
@@ -283,6 +299,38 @@ final class RunTest extends TestCase
         self::assertStringContainsString("1 skipped: requires ext-nothing ^1, which is not loaded\n", $output);
         self::assertStringContainsString('1 skipped: requires vimeo/psalm <6, installed ', $output);
         self::assertStringContainsString("1 skipped: requires class Acme\\Nothing, which does not exist here\n", $output);
+    }
+
+    /**
+     * As a skip it would hide the fixture, although what it needs is there.
+     */
+    #[TestWith(['class', 'Psalm\Plugin\PluginEntryPointInterface', 'interface'])]
+    #[TestWith(['interface', 'Psalm\Config', 'class'])]
+    #[TestWith(['trait', 'PhpParser\PrettyPrinterAbstract', 'class'])]
+    #[TestWith(['enum', 'Psalm\Tester\Tests\RunsSuites', 'trait'])]
+    #[TestWith(['class', 'Psalm\Tester\Verdict\Verdict', 'enum'])]
+    public function testARequirementOfAnotherKindFails(string $written, string $name, string $kind): void
+    {
+        $suite = $this->suite(['fixtures/A.php' => "<?php\n// psalm-tester: requires {$written} {$name}\n"]);
+
+        [$exitCode, $output] = $this->psalmTester(['run', '--no-cache', $suite]);
+
+        self::assertSame(2, $exitCode, $output);
+        self::assertStringContainsString("Malformed directive: {$name} is declared as `{$kind}` here, not as `{$written}`: write `requires {$kind} {$name}`", $output);
+        self::assertStringNotContainsString('skipped', $output);
+    }
+
+    /**
+     * That cache is in no world: nothing would notice a change of the plugin.
+     */
+    public function testACacheDirectoryOfTheConfigIsNotUsed(): void
+    {
+        $suite = $this->suite(['psalm.xml' => SuiteCases::config('', 'cacheDirectory="psalm-cache"')]);
+
+        [$exitCode, $output] = $this->psalmTester(['run', '-v', $suite], ['XDG_CACHE_HOME' => $this->directory()]);
+
+        self::assertSame(0, $exitCode, $output);
+        self::assertSame([], glob($suite . '/psalm-cache/*'));
     }
 
     public function testAProjectWhoseAutoloaderFailsAnswersNothing(): void
@@ -622,6 +670,12 @@ final class RunTest extends TestCase
         proc_terminate($process, SIGTERM);
 
         self::assertSame(128 + SIGTERM, proc_close($process));
+
+        // the system still has to clear it away
+        for ($i = 0; $i < 600 && posix_kill($child, 0); ++$i) {
+            usleep(5_000);
+        }
+
         self::assertFalse(posix_kill($child, 0), 'the child process lives on');
     }
 

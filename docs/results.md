@@ -67,8 +67,10 @@ Exit code 0.
 | Code | Meaning |
 |---|---|
 | 0 | Every fixture passes. Skipped fixtures do not count |
-| 2 | A mismatch: a wrong type, a missing or an unexpected error, a malformed comment, an unfilled `?`, type coverage below `minTypeCoverage` |
+| 2 | A mismatch: a wrong type, a missing or an unexpected error, a malformed comment or `requires` directive, an unfilled `?`, type coverage below `minTypeCoverage` |
 | 255 | Something was not checked, so it is not known to pass: a file or call Psalm did not analyse, a crash, a plugin that was not loaded, a suite without any expectation, a file that changed during the run |
 | 1 | A usage error, such as an unknown option or a path that selects no fixture, or a refused `bless`, `init` or `init-ci` |
+
+With 2, there is a mistake in the source: in the fixture, or in the plugin, stub or config that it tests. The message says which line to look at. With 255, there was something that Psalm did not get to, so nothing is known about it. Find out why first, since the fixture itself may be right.
 
 255 wins over 2, and 2 over 0, across all suites.

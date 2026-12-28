@@ -17,6 +17,16 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Ste
 - A fixture fails when it has an `// error:` comment or an `assertType()` call outside of PHP code: without `<?php`, after `?>` or after `__halt_compiler();`. It is text there, so Psalm checked nothing and the fixture passed.
 - A fixture fails when it calls `assertType()`, `assertNativeType()` or another function in `PHPStan\Testing\`. Where Psalm knew the function, by a stub for example, the fixture passed with any type.
 
+Some runs that passed fail now, since a part of them was not checked, and nothing said so:
+
+- `requires php 8.3` and `requires vendor/package <=2` fail. Composer reads them as 8.3.0 and 2.0.0, so the fixture was skipped on 8.3.1 or 2.1. Write `8.3.*` or `<3`, or all three numbers for one exact version.
+- `requires class X` fails when `X` is an interface, a trait or an enum, and so do the other three for a name of another kind. The fixture was skipped everywhere, or ran for an enum. The message has the right directive.
+- Each `--filter` has to match a fixture, or the run ends with exit code 1. A misspelled one was passed over beside one that matched.
+
+### Fixed
+
+- Some messages say what to change now: a comment on another line than its error, a type name that is relative to the namespace, a comment that expects a `ParseError` and a path without the command `run`.
+
 ## 0.2.0 (2026-12-27)
 
 ### Added
