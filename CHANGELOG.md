@@ -16,6 +16,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Ste
 - `init-ci` sets `COMPOSER_ROOT_VERSION` for plugins that Psalm requires itself. Without it Composer can install an old Psalm there.
 - Psalm 6.24 or 7.55 is the lowest version, the first ones that read `PSALM_MEMORY_LIMIT`.
 - `PSALM_MEMORY_LIMIT` sets the memory limit of Psalm when `--memory-limit` does not. The default of 4 GB overrode it.
+- A fixture fails when it has an `// error:` comment or an `assertType()` call outside of PHP code: without `<?php`, after `?>` or after `__halt_compiler();`. It is text there, so Psalm checked nothing and the fixture passed.
+- A fixture fails when it calls `assertType()`, `assertNativeType()` or another function in `PHPStan\Testing\`. Where Psalm knew the function, by a stub for example, the fixture passed with any type.
 
 Some runs that passed fail now, since a part of them was not checked, and nothing said so:
 

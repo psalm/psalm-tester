@@ -34,6 +34,8 @@ psalm/tester adds rules that `psalm --test` does not have. Each one only makes a
 | The plugin under test was loaded, from the code of this project and not from `vendor/`, also when `COMPOSER_VENDOR_DIR` names another directory. It is `extra.psalm.pluginClass` of `composer.json`, or `--plugin=CLASS`. A package without one (stubs, a config) skips this rule, unless its `type` is `psalm-plugin` | unchecked |
 | At least one fixture of the suite that is not skipped has an expectation: an `// error:` comment or a call of `assertType()` | unchecked |
 | No file of the suite changed during the run | unchecked |
+| No expectation is outside of PHP code, where Psalm does not see it: in a file without `<?php`, after `?>` or after `__halt_compiler();` | failed |
+| No fixture calls a function in `PHPStan\Testing\`, such as `assertType()`. Psalm checks nothing there. For a function that it does not know, its own `UndefinedFunction` is the only message | failed |
 | No string names `Psalm\Testing\assertType`, since Psalm can miss a call made through it | failed |
 
 A run fails for what cannot be right. What may be on purpose is only a note, and does not change the exit code. Notes stand under `NOTE` before the last line, and are warnings in GitHub Actions. They name what looks like an expectation and was not checked:

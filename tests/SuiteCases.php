@@ -77,6 +77,27 @@ final class SuiteCases
             ['psalm.xml' => self::config('', 'reportInfo="false"'), 'fixtures/A.php' => self::loop('int|null')],
             0,
         );
+
+        yield 'fixtures that are no PHP' => new SuiteCase([
+            'psalm.xml' => self::config('', '', '<fileExtensions><extension name=".php"/><extension name=".html"/></fileExtensions>'),
+            'fixtures/Empty.php' => '',
+            'fixtures/Html.php' => "<p>assertType() finds an error: the type</p>\n<code>assertType('int', 1)</code>\n",
+            'fixtures/Echo.php' => "<p><?= 'a template' ?></p>\n",
+            'fixtures/Page.html' => "<p>A template</p>\n",
+        ], 0);
+
+        yield 'other functions with the name assertType' => new SuiteCase([
+            'support/more.php' => "<?php\nnamespace Lib;\n/** @psalm-assert int \$value */\nfunction assertType(mixed \$value): void { if (!is_int(\$value)) { throw new \\Exception(); } }\n",
+            'fixtures/Function.php' => "<?php\nnamespace A;\nfunction assertType(string \$type): string { return \$type; }\n\$_ = assertType('int');\n",
+            'fixtures/Method.php' => "<?php\nfinal class B {\n    public function assertType(string \$type): string { return \$type; }\n}\n\$_ = (new B())->assertType('int');\n",
+            'fixtures/Support.php' => self::USE . "/** @var mixed \$a */\n\$a = \$GLOBALS['a'] ?? null;\n\\Lib\\assertType(\$a);\nassertType('int', \$a);\n",
+            'fixtures/Text.php' => "<?php\n// \\PHPStan\\Testing\\assertType('int', 1);\necho \"assertType('int', 1); // error: InvalidArgument\", '\\PHPStan\\Testing\\assertType(1)';\n",
+        ], 0);
+
+        yield 'an unknown function of PHPStan that a comment expects' => new SuiteCase(
+            ['fixtures/A.php' => "<?php\n\$_ = \\PHPStan\\Testing\\assertType('int', 1); // error: UndefinedFunction\n"],
+            0,
+        );
     }
 
     /**
@@ -148,6 +169,55 @@ final class SuiteCases
             ['fixtures/A.php' => self::USE . "assertType('?', example_answer());\n\$_ = example_forbidden(); // error: ?\n"],
             2,
             ['fail fixtures/A.php: placeholder_assert_type@3, unexpected_issue@4, placeholder_marker@4'],
+        );
+
+        yield 'expectations outside of PHP' => new SuiteCase(
+            [
+                'fixtures/Call.php' => "use function Psalm\\Testing\\assertType;\nassertType('int', example_answer());\n",
+                'fixtures/Closed.php' => "<?php\n\$_ = example_answer(); ?>\n\$_ = example_answer(); // error: ExampleForbiddenCall\n",
+                'fixtures/Halted.php' => self::USE . "assertType('42', example_answer());\n__halt_compiler();\nassertType('int', example_answer());\n",
+                'fixtures/Marker.php' => "\$_ = example_answer(); // error: ExampleForbiddenCall\n",
+            ],
+            2,
+            [
+                'fail fixtures/Call.php: expectation_in_text@2',
+                'fail fixtures/Closed.php: expectation_in_text@3',
+                'fail fixtures/Halted.php: expectation_in_text@5',
+                'fail fixtures/Marker.php: expectation_in_text@1',
+            ],
+        );
+
+        // whatever makes them known to Psalm
+        foreach (['a stub' => self::config('', '', '<stubs><file name="phpstan.php"/></stubs>'), 'the autoloader' => self::config('', 'autoloader="phpstan.php"')] as $by => $config) {
+            yield 'functions of PHPStan that Psalm knows by ' . $by => new SuiteCase(
+                [
+                    'psalm.xml' => $config,
+                    'phpstan.php' => "<?php\nnamespace PHPStan\\Testing;\nfunction assertType(string \$type, mixed \$value): mixed { return [\$type, \$value]; }\nfunction assertNativeType(string \$type, mixed \$value): mixed { return [\$type, \$value]; }\n",
+                    'fixtures/A.php' => "<?php\nuse function PHPStan\\Testing\\assertType;\nassertType('string', example_answer());\n\\PHPStan\\Testing\\assertNativeType('string', example_answer());\n",
+                    'fixtures/Beside.php' => self::USE . "assertType('42', example_answer());\n\\PHPStan\\Testing\\assertType('string', example_answer());\n",
+                ],
+                2,
+                ['fail fixtures/A.php: phpstan_call@3, phpstan_call@4', 'fail fixtures/Beside.php: phpstan_call@4'],
+            );
+        }
+
+        // Psalm says so itself, unless the config or dead code hides it
+        yield 'unknown functions of PHPStan' => new SuiteCase(
+            [
+                'psalm.xml' => self::config('', '', '<issueHandlers><UndefinedFunction><errorLevel type="suppress"><file name="fixtures/Hidden.php"/></errorLevel></UndefinedFunction></issueHandlers>'),
+                'fixtures/A.php' => "<?php\nuse function PHPStan\\Testing\\assertType;\nassertType('string', example_answer());\n",
+                'fixtures/Dead.php' => "<?php\nexit;\n\\PHPStan\\Testing\\assertType('string', example_answer());\n",
+                'fixtures/Hidden.php' => "<?php\n\\PHPStan\\Testing\\assertType('string', example_answer());\n",
+            ],
+            2,
+            ['fail fixtures/A.php: unexpected_issue@3', 'fail fixtures/Dead.php: phpstan_call@3', 'fail fixtures/Hidden.php: phpstan_call@2'],
+        );
+
+        yield 'an unknown function of PHPStan after an error' => new SuiteCase(
+            ['fixtures/A.php' => "<?php\n\$a = null;\n\$a->b(); // error: NullReference\n\\PHPStan\\Testing\\assertType('string', example_answer());\n"],
+            2,
+            ['fail fixtures/A.php: unexpected_issue@4'],
+            onPsalm6: [255, ['unchecked fixtures/A.php: code_not_analysed@4']],
         );
 
         yield 'a call through a string' => new SuiteCase(
@@ -278,6 +348,12 @@ final class SuiteCases
                 'fixtures/A.php' => "<?php\n" . $requires . "new Acme\\Missing(); // error: Whatever\n",
                 'fixtures/B.php' => "<?php\ndeclare(strict_types=1);\n// psalm-tester: requires vimeo/psalm\n\$_ = example_forbidden(); // error: ExampleForbiddenCall\n",
             ],
+            0,
+            ['skipped fixtures/A.php: skipped@2'],
+        );
+
+        yield 'a skipped fixture with expectations that Psalm would not see' => new SuiteCase(
+            ['fixtures/A.php' => "<?php\n" . $requires . "\\PHPStan\\Testing\\assertType('int', 1); ?>\nassertType('int', 1);\n"],
             0,
             ['skipped fixtures/A.php: skipped@2'],
         );
