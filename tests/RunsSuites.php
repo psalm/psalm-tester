@@ -131,6 +131,10 @@ trait RunsSuites
             }
         }
 
+        foreach ($result->unread as $note) {
+            $lines[] = \sprintf('note: %s %s', $note->kind, basename($note->text('file')) . ($note->line === null ? '' : '@' . $note->line));
+        }
+
         return $lines;
     }
 }

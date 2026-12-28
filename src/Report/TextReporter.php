@@ -20,6 +20,9 @@ final readonly class TextReporter implements Reporter
     /** The (issue type, place) groups of errors outside the suite that are printed */
     private const GROUPS = 10;
 
+    /** The notes on what nothing read that are printed */
+    private const UNREAD = 10;
+
     /** More passed suites than this are counted when another one did not pass */
     private const PASSED_SUITES = 3;
 
@@ -49,7 +52,7 @@ final readonly class TextReporter implements Reporter
             }
         }
 
-        return self::printable($out . $this->suites($result) . "\n" . $this->summary($result));
+        return self::printable($out . $this->suites($result) . "\n" . self::unread($result) . $this->summary($result));
     }
 
     /**
@@ -108,6 +111,31 @@ final readonly class TextReporter implements Reporter
         }
 
         return $texts === [] ? '' : 'With ' . implode(', ', $texts) . "\n";
+    }
+
+    private static function unread(RunResult $result): string
+    {
+        if ($result->unread === []) {
+            return '';
+        }
+
+        $places = [];
+
+        foreach (\array_slice($result->unread, 0, self::UNREAD) as $note) {
+            $places[$note->message][] = '  ' . Files::relative($note->text('file'), $result->root) . ($note->line === null ? '' : ':' . $note->line);
+        }
+
+        $lines = [];
+
+        foreach ($places as $message => $of) {
+            $lines = [...$lines, $message . ':', ...$of];
+        }
+
+        if (\count($result->unread) > self::UNREAD) {
+            $lines[] = \sprintf('... and %d more: see --format=json', \count($result->unread) - self::UNREAD);
+        }
+
+        return self::title(null, 'These look like expectations, and nothing checked them. The exit code does not count them.') . self::indent(implode("\n", $lines)) . "\n";
     }
 
     private function problems(SuiteResult $suite, string $root): string

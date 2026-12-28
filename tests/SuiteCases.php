@@ -50,6 +50,24 @@ final class SuiteCases
         // the example suite has a marker for an error that is no taint
         yield 'a marker for another error in a taint analysis' => new SuiteCase(['psalm.xml' => self::config('', 'runTaintAnalysis="true"')], 0);
 
+        yield 'comments that look like markers' => new SuiteCase(
+            ['fixtures/A.php' => "<?php\n\$_ = example_answer(); // not allowed, error: ExampleForbiddenCall\n\$_ = example_answer(); // expect: InvalidArgument\n"],
+            0,
+            ['note: unread_comment A.php@2', 'note: unread_comment A.php@3'],
+        );
+
+        yield 'files with expectations that nothing reads' => new SuiteCase(
+            [
+                'psalm.xml' => self::config('<directory name="shared"/>'),
+                'shared/More.php' => "<?php\n\$_ = example_forbidden(); // error: ExampleForbiddenCall\n",
+                'Beside.php' => "<?php\n\$_ = example_forbidden(); // error: ExampleForbiddenCall\n",
+                'fixtures/A.inc' => self::USE . "assertType('int', 1);\n",
+                'fixtures/data.inc' => "<?php return '// error: ExampleForbiddenCall';",
+            ],
+            0,
+            ['note: unread_file Beside.php', 'note: unread_file A.inc'],
+        );
+
         yield 'a marker in another project file' => new SuiteCase([
             'psalm.xml' => self::config('<file name="Extra.php"/>'),
             'Extra.php' => self::USE . "assertType('42', example_answer());\n\$_ = example_forbidden(); // error: ExampleForbiddenCall\n",
@@ -423,6 +441,13 @@ final class SuiteCases
         yield 'an unchecked fixture, others left out' => new SuiteCase($broken, 255, ['unchecked fixtures/Dead.php: assert_type_not_analysed@4'], ['fixtures/Dead.php', 'fixtures/Answer.php']);
 
         yield 'a fixture without an expectation, the control left out' => new SuiteCase(['fixtures/Plain.php' => "<?php\n\$_ = example_answer();\n"], 0, [], ['fixtures/Plain.php']);
+
+        yield 'a file that nothing reads, one fixture selected' => new SuiteCase(
+            ['Beside.php' => "<?php\n\$_ = example_forbidden(); // error: ExampleForbiddenCall\n"],
+            0,
+            [],
+            ['fixtures/Answer.php'],
+        );
 
         yield 'a fixture that uses another one' => new SuiteCase(
             ['fixtures/A.php' => "<?php\nfunction of_a(): int { return 1; }\n", 'fixtures/B.php' => "<?php\n\$_ = of_a();\n"],

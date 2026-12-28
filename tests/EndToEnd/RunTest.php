@@ -265,6 +265,36 @@ final class RunTest extends TestCase
         self::assertSame(255, $exitCode);
     }
 
+    /**
+     * A file that two suites share is read when one of them names it, whichever suites run.
+     */
+    public function testARunOfAllSuitesNamesWhatItDidNotRead(): void
+    {
+        $root = $this->pluginProject('src');
+        $config = (string) file_get_contents($root . '/tests/psalm/example/psalm.xml');
+        $marker = "<?php\n\$_ = example_forbidden(); // error: ExampleForbiddenCall\n";
+        self::write($root . '/tests/psalm', [
+            'example/psalm.xml' => str_replace('</projectFiles>', '<directory name="../shared"/></projectFiles>', $config),
+            'shared/Common.php' => $marker,
+            'example/deep/psalm.xml' => $config,
+            'example/deep/fixtures/A.php' => $marker,
+            'forgotten/fixtures/A.php' => $marker,
+        ]);
+
+        [$exitCode, $output] = $this->psalmTester(['run', '--no-cache'], [], $root);
+
+        self::assertSame(0, $exitCode, $output);
+        self::assertStringContainsString("beside the directory:\n    tests/psalm/forgotten/fixtures\n", $output);
+        self::assertStringContainsString("run it with its path:\n    tests/psalm/example/deep/psalm.xml\n", $output);
+        self::assertStringNotContainsString('Common.php', $output);
+
+        rename($root . '/tests/psalm/example', $root . '/tests/example');
+
+        foreach (['tests/example/fixtures/Answer.php', 'tests/example'] as $path) {
+            self::assertStringNotContainsString('NOTE', $this->psalmTester(['run', '--no-cache', $path], [], $root)[1]);
+        }
+    }
+
     public function testAPluginThatIsNotLoadedIsUnchecked(): void
     {
         $root = $this->pluginProject('src');

@@ -36,10 +36,14 @@ final readonly class GithubReporter implements Reporter
             }
         }
 
+        foreach ($result->unread as $note) {
+            $out .= self::annotation($note->text('file'), $note, $result->root, 'warning');
+        }
+
         return $out;
     }
 
-    private static function annotation(string $file, Finding $finding, string $root): string
+    private static function annotation(string $file, Finding $finding, string $root, string $level = 'error'): string
     {
         $properties = ['file' => Files::relative($file, $root), 'line' => $finding->line, 'col' => $finding->column];
         $written = [];
@@ -52,6 +56,6 @@ final readonly class GithubReporter implements Reporter
 
         $message = str_replace(['%', "\r", "\n"], ['%25', '%0D', '%0A'], Files::relative($finding->message, $root));
 
-        return '::error ' . implode(',', $written) . '::' . $message . "\n";
+        return '::' . $level . ' ' . implode(',', $written) . '::' . $message . "\n";
     }
 }

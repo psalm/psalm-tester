@@ -27,6 +27,12 @@ final readonly class JsonReporter implements Reporter
             'exit' => $result->verdict()->exitCode(),
             'versions' => $result->versions === null ? null : ['php' => $result->versions->php, 'packages' => (object) $result->versions->packages],
             'suites' => array_map(static fn(SuiteResult $suite): array => self::suite($suite, $result->root), $result->suites),
+            'unread' => array_map(static fn(Finding $note): array => [
+                'kind' => $note->kind,
+                'file' => Files::relative($note->text('file'), $result->root),
+                'line' => $note->line,
+                'message' => $note->message,
+            ], $result->unread),
         ], JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR | JSON_INVALID_UTF8_SUBSTITUTE) . "\n";
     }
 
