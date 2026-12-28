@@ -14,6 +14,7 @@ use Psalm\Tester\Produce\Evidence;
 use Psalm\Tester\Produce\NativeProducer;
 use Psalm\Tester\Produce\Producer;
 use Psalm\Tester\Produce\Scheduler;
+use Psalm\Tester\Proof\Isolation;
 use Psalm\Tester\Proof\ProofResult;
 use Psalm\Tester\Proof\Prover;
 use Psalm\Tester\Requirement\ComposerRuntimeProbe;
@@ -80,16 +81,17 @@ final readonly class Tester
 
     /**
      * Whether the suites notice the plugin under test, or the stubs of a package without one: runs them as run() does, and
-     * once more without it. Both runs are cold and have one thread.
+     * once more without it. All runs are cold and have one thread.
      *
      * @param ?string $since a commit of git: only fixtures that are new, changed or moved since its merge base with HEAD can fail it, and errors of a whole suite
+     * @param ?Isolation $isolation also look for fixtures whose verdict depends on others, with many more runs
      * @throws \InvalidArgumentException when the installed Psalm cannot run suites, or git does not know the commit
      * @throws \RuntimeException when a file of a suite cannot be read
      * @throws Interrupted on SIGINT, SIGTERM, SIGHUP and SIGQUIT, with ext-pcntl
      */
-    public function prove(RunRequest $request, ?string $since = null): ProofResult
+    public function prove(RunRequest $request, ?string $since = null, ?Isolation $isolation = null): ProofResult
     {
-        return (new Prover($this, $this->root))->prove($request, $since);
+        return (new Prover($this, $this->root))->prove($request, $since, $isolation);
     }
 
     /**
@@ -105,7 +107,7 @@ final readonly class Tester
         $plugin = PluginUnderTest::of($project, $request->plugin, $autoloadFiles);
         $plans = (new Planner($slots, $psalm->canFork, $request->threads))->plan(
             $request->selections,
-            array_map(static fn(Selection $selection): Snapshot => Snapshot::take($selection->suite), $request->selections),
+            self::snapshots($request->selections),
             $this->probe ?? new ComposerRuntimeProbe($autoloadFiles, $this->root, $cancellation->getCancellation()),
         );
         $plans = array_map(static fn(RunPlan $plan): RunPlan => $plan->withConfig($request->configs[$plan->suite->directory] ?? null), $plans);
@@ -166,6 +168,23 @@ final readonly class Tester
         $psalm = Installation::ofBinary($binary)->packages['vimeo/psalm'] ?? null;
 
         return $psalm === null ? $packages : ['vimeo/psalm' => $psalm] + $packages;
+    }
+
+    /**
+     * Of the suite of each selection. The same one for all selections of a suite, since there can be hundreds.
+     *
+     * @param non-empty-list<Selection> $selections
+     * @return non-empty-list<Snapshot>
+     */
+    private static function snapshots(array $selections): array
+    {
+        $snapshots = [];
+
+        foreach ($selections as $selection) {
+            $snapshots[$selection->suite->directory] ??= Snapshot::take($selection->suite);
+        }
+
+        return array_map(static fn(Selection $selection): Snapshot => $snapshots[$selection->suite->directory], $selections);
     }
 
     /**

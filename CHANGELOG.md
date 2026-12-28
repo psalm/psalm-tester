@@ -7,6 +7,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Ste
 ### Added
 
 - `psalm-tester prove` lists the fixtures that would also pass without the plugin, or without the stubs of a package that has no plugin. `--since=COMMIT` fails only for new, changed and moved ones. See [`prove`](docs/prove.md).
+- `psalm-tester prove --isolation=groups` also finds fixtures that only pass or fail because of another fixture, and names that one. See [On its own](docs/prove.md#on-its-own).
 - `// psalm-tester: guard [reason]` says that a fixture passes without the plugin on purpose, for example since it shows that something is not reported.
 - Every report shows the versions of PHP and of the libraries beside that of Psalm. In the [JSON report](docs/json-report.md#versions) they are `versions`, in JUnit the properties of each suite.
 

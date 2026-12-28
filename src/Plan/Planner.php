@@ -39,7 +39,14 @@ final readonly class Planner
      */
     public function plan(array $selections, array $snapshots, RequirementProbe $probe): array
     {
-        $heads = array_map(static fn(Snapshot $snapshot): array => array_map(FixtureHead::parse(...), $snapshot->contents), $snapshots);
+        $parsed = [];
+        $heads = [];
+
+        foreach ($snapshots as $snapshot) {
+            // many runs can share one
+            $heads[] = $parsed[spl_object_id($snapshot)] ??= array_map(FixtureHead::parse(...), $snapshot->contents);
+        }
+
         [$answers, $problem] = self::answer($selections, $heads, $probe);
         $plans = [];
 

@@ -6,6 +6,9 @@ namespace Psalm\Tester\Report;
 
 use Psalm\Tester\Files;
 use Psalm\Tester\Proof\FixtureProof;
+use Psalm\Tester\Proof\IsolationProof;
+use Psalm\Tester\Proof\Leak;
+use Psalm\Tester\Proof\Outcome;
 use Psalm\Tester\Proof\ProofResult;
 use Psalm\Tester\Proof\SuiteProof;
 use Psalm\Tester\Verdict\Finding;
@@ -49,6 +52,25 @@ final readonly class ProofJsonReporter
                     $fixture->control?->mistakes() ?? [],
                 ),
             ], $suite->fixtures),
+            'isolation' => $suite->isolation === null ? null : self::isolation($suite->isolation, $root),
+        ];
+    }
+
+    private static function isolation(IsolationProof $isolation, string $root): array
+    {
+        $relative = static fn(string $path): string => Files::relative($path, $root);
+        $outcome = static fn(Outcome $outcome): array => ['verdict' => $outcome->verdict->value, 'reason' => $outcome->reason];
+
+        return [
+            'runs' => $isolation->runs,
+            'problem' => $isolation->problem === null ? null : $relative($isolation->problem),
+            'units' => array_map(static fn(array $unit): array => array_map($relative, $unit), $isolation->units),
+            'leaks' => array_map(static fn(Leak $leak): array => [
+                'file' => $relative($leak->file),
+                'together' => $outcome($leak->together),
+                'apart' => $outcome($leak->apart) + ['alone' => $leak->isAlone],
+                'causes' => array_map($relative, $leak->causes),
+            ], $isolation->leaks),
         ];
     }
 }
