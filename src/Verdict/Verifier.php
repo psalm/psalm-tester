@@ -9,6 +9,7 @@ use Psalm\Tester\Produce\Evidence;
 use Psalm\Tester\Produce\Issue;
 use Psalm\Tester\Produce\Receipt;
 use Psalm\Tester\Suite\FixtureHead;
+use Psalm\Tester\Suite\UnseenExpectations;
 
 /**
  * Turns the evidence of a run into verdicts. Psalm has the word on each file (R3); the other rules decide whether the
@@ -23,7 +24,7 @@ use Psalm\Tester\Suite\FixtureHead;
  * R5  a policy failed the run: fail
  * R6  the plugin under test was not loaded from the project: unchecked
  * R7  no fixture has an expectation: unchecked
- * R8  something in the source that Psalm would overlook (FixtureHead::$problems): fail
+ * R8  something in the source that Psalm would overlook (FixtureHead::$problems, UnseenExpectations): fail
  * R9  an expectation that needs the whole suite in a scoped run: unchecked
  * R10 the verdicts and Psalm's exit code differ: part of R0, for every run
  *
@@ -179,6 +180,15 @@ final class Verifier
         // Psalm says so itself of the files in fixtures/ and support/ next to the config it read
         if (!$isAnalyzed && !$isUnchecked) {
             $findings[] = self::unchecked('not_analysed', 'Psalm did not analyse this file');
+        }
+
+        // what was not analysed can have an error that Psalm did not get to
+        if (!$isSupport && !\in_array(Verdict::Unchecked, array_column($findings, 'verdict'), true)) {
+            $undefined = array_filter($receipt->issues, static fn(Issue $issue): bool => $issue->file === $file && $issue->type === 'UndefinedFunction' && $issue->isError);
+
+            foreach (array_diff_key(UnseenExpectations::find($plan->snapshot->contents[$file] ?? ''), array_column($undefined, null, 'from')) as $problem) {
+                $findings[] = new Finding($problem['kind'], Verdict::Fail, $problem['message'], $problem['line']);
+            }
         }
 
         foreach ($isSupport ? $head->requirements : [] as $requirement) {

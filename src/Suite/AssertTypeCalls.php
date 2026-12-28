@@ -28,18 +28,10 @@ final class AssertTypeCalls
      */
     public static function find(string $contents): array
     {
-        // it has to be there, if only in an import
-        if (stripos($contents, 'assertType') === false) {
-            return [];
-        }
-
-        // with the statements before and after a syntax error
-        $errors = new Collecting();
-        $statements = (new ParserFactory())->createForNewestSupportedVersion()->parse($contents, $errors) ?? [];
-        $traverser = new NodeTraverser(new NameResolver($errors, ['replaceNodes' => false]));
         $calls = [];
 
-        foreach ((new NodeFinder())->findInstanceOf($traverser->traverse($statements), FuncCall::class) as $call) {
+        // it has to be there, if only in an import
+        foreach (stripos($contents, 'assertType') === false ? [] : self::functionCalls($contents) as $call) {
             /** @var ?Name $name without an import a call in a namespace has only the second one */
             $name = $call->name->getAttribute('resolvedName') ?? $call->name->getAttribute('namespacedName');
 
@@ -49,6 +41,19 @@ final class AssertTypeCalls
         }
 
         return $calls;
+    }
+
+    /**
+     * @return list<FuncCall> of any function, whose name has its full name as an attribute
+     */
+    public static function functionCalls(string $contents): array
+    {
+        // with the statements before and after a syntax error
+        $errors = new Collecting();
+        $statements = (new ParserFactory())->createForNewestSupportedVersion()->parse($contents, $errors) ?? [];
+        $traverser = new NodeTraverser(new NameResolver($errors, ['replaceNodes' => false]));
+
+        return array_values((new NodeFinder())->findInstanceOf($traverser->traverse($statements), FuncCall::class));
     }
 
     /**

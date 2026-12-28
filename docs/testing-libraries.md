@@ -100,4 +100,4 @@ Copy the files into `fixtures/` and expect some of them to fail at first:
 - With `errorLevel="1"` Psalm also reports the style of the tests, such as a closure without types. Raise `errorLevel` in the `psalm.xml` of the suite if you do not care.
 - What remains is the interesting part: Psalm infers another type than PHPStan, so one group of your users gets a worse one.
 
-One file cannot serve both tools, since each one checks only its own function.
+One file cannot serve both tools, since each one checks only its own function. A fixture that calls `assertType()` or `assertNativeType()` of PHPStan fails.
