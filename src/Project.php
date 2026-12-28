@@ -127,15 +127,63 @@ final readonly class Project
         ));
     }
 
+    public function name(): ?string
+    {
+        /** @var mixed $name */
+        $name = $this->composer['name'] ?? null;
+
+        return \is_string($name) ? $name : null;
+    }
+
     /**
-     * The constraint on PHP in composer.json.
+     * What composer.json requires of a package, or of `php`, also for development.
      */
-    public function phpConstraint(): ?string
+    public function constraint(string $package): ?string
     {
         /** @var mixed $constraint */
-        $constraint = $this->section('require')['php'] ?? null;
+        $constraint = $this->section('require')[$package] ?? $this->section('require-dev')[$package] ?? null;
 
         return \is_string($constraint) ? $constraint : null;
+    }
+
+    /**
+     * The versions of a package, or of `php`, that composer.json does not allow beside this one.
+     */
+    public function conflict(string $package): ?string
+    {
+        /** @var mixed $constraint */
+        $constraint = $this->section('conflict')[$package] ?? null;
+
+        return \is_string($constraint) ? $constraint : null;
+    }
+
+    /**
+     * @return list<string> the names of the packages that composer.json requires, also for development
+     */
+    public function dependencies(): array
+    {
+        $names = array_map('strval', array_keys($this->section('require') + $this->section('require-dev')));
+
+        return array_values(array_filter($names, static fn(string $name): bool => str_contains($name, '/')));
+    }
+
+    /**
+     * The libraries that the package is about, as far as composer.json tells: it requires them for its own development,
+     * and binds its users to a version of them with `conflict`.
+     *
+     * @return list<string>
+     */
+    public function libraries(): array
+    {
+        return array_values(array_intersect($this->dependencies(), array_map('strval', array_keys($this->section('conflict')))));
+    }
+
+    /**
+     * @return list<string> what extra.branch-alias calls the branches, such as `4.x-dev`
+     */
+    public function branchAliases(): array
+    {
+        return array_values(array_filter($this->section('extra', 'branch-alias'), 'is_string'));
     }
 
     /**

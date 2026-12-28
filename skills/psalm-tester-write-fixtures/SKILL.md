@@ -1,11 +1,11 @@
 ---
 name: psalm-tester-write-fixtures
-description: 'Write, change or debug fixtures that test what Psalm reports, in a project that uses psalm/tester. Use when adding a test for a Psalm plugin, a stub or a Psalm config, when editing files under tests/psalm/, when asserting an inferred type with assertType() or an expected issue with an "// error:" comment, or when vendor/bin/psalm-tester fails or exits with 255.'
+description: 'Write, change or debug fixtures that test what Psalm reports, in a project that uses psalm/tester. Use when adding a test for a Psalm plugin, a stub, a Psalm config or the docblock types of a library, when editing files under tests/psalm/, when asserting an inferred type with assertType() or an expected issue with an "// error:" comment, or when vendor/bin/psalm-tester fails or exits with 255.'
 ---
 
 # Writing psalm/tester fixtures
 
-A fixture is a PHP file that Psalm analyses and never executes. It says which types and errors Psalm has to find. When this skill and the installed version disagree, `vendor/psalm/tester/README.md` wins.
+A fixture is a PHP file that Psalm analyses and never executes. It says which types and errors Psalm has to find. When this skill and the installed version disagree, the files in `vendor/psalm/tester/docs/` win.
 
 ## Steps
 
