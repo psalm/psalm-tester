@@ -34,9 +34,6 @@ psalm/tester adds rules that `psalm --test` does not have. Each one only makes a
 | The plugin under test was loaded, from the code of this project and not from `vendor/`, also when `COMPOSER_VENDOR_DIR` names another directory. It is `extra.psalm.pluginClass` of `composer.json`, or `--plugin=CLASS`. A package without one (stubs, a config) skips this rule, unless its `type` is `psalm-plugin` | unchecked |
 | At least one fixture of the suite that is not skipped has an expectation: an `// error:` comment or a call of `assertType()` | unchecked |
 | No file of the suite changed during the run | unchecked |
-| The stubs that `psalm.xml` names can be parsed. Psalm leaves out what it cannot read there and says nothing. The stubs that a plugin adds itself are not looked at | failed |
-| A call written `assertType()` in a fixture is one of `Psalm\Testing\assertType()`, and not of PHPStan's function, for example. A function of the fixture, or one imported under another name, is fine | failed |
-| Each `.php` fixture has a `<?php`. Without one, all of it is text | failed |
 | No string names `Psalm\Testing\assertType`, since Psalm can miss a call made through it | failed |
 
 ## Requirements
@@ -57,8 +54,8 @@ declare(strict_types=1);
 | `requires vendor/package [constraint]` | the package is installed, in a version that satisfies the Composer constraint |
 | `requires php <constraint>` | the PHP that runs Psalm satisfies it. The PHP version Psalm analyses for is `phpVersion` in `psalm.xml` |
 | `requires ext-name [constraint]` | the extension is loaded, in a version that satisfies the constraint. As in Composer, a version that is no number, such as that of `ext-mysqlnd`, is 0 |
-| `requires class Name`, also `interface`, `trait`, `enum` | the autoloader of the project finds it |
+| `requires class Name`, also `interface`, `trait`, `enum` | the autoloader of the project finds it, and it is of that kind |
 
-A directive is a `//` or `#` line before the first statement (`declare(strict_types=1);` may come first). All directives of a fixture have to hold. A directive that is malformed, comes later or is in `support/` fails. So does a version such as `8.3` or `<=8.3`: Composer reads it as 8.3.0, which does not hold on 8.3.1. Write `8.3.*` or `<8.4`. A skipped fixture still fails for a `?` and, when the whole suite runs, for a malformed `// error:` comment. A run in which every fixture of a suite, or every selected one, is skipped is unchecked.
+A directive is a `//` or `#` line before the first statement (`declare(strict_types=1);` may come first). All directives of a fixture have to hold. A directive that is malformed, comes later or is in `support/` fails. So does a version such as `8.3` or `<=8.3`: Composer reads it as 8.3.0, which does not hold on 8.3.1. Write `8.3.*` or `<8.4`. A name of another kind fails too, such as `requires class` for an interface or an enum. If a package changed the kind, require its version instead. A skipped fixture still fails for a `?` and, when the whole suite runs, for a malformed `// error:` comment. A run in which every fixture of a suite, or every selected one, is skipped is unchecked.
 
 `psalm --test` does not know these directives and analyses every fixture, so run a suite that has them through psalm/tester.

@@ -32,6 +32,14 @@ final readonly class FixtureHead
         public array $problems = [],
     ) {}
 
+    /**
+     * @param Problem $problem
+     */
+    public function withProblem(array $problem): self
+    {
+        return new self($this->title, $this->description, $this->requirements, $this->hasMarker, $this->placeholders, [...$this->problems, $problem]);
+    }
+
     public static function parse(string $contents): self
     {
         $title = '';
