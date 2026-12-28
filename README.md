@@ -102,7 +102,7 @@ Psalm itself checks the expectations, with [`psalm --test`](https://psalm.dev/do
 
 **Guides**
 
-- [Test the types of a library](docs/testing-libraries.md), also with existing type tests for PHPStan
+- [Test the types of a library](docs/testing-libraries.md)
 - [Test a Psalm plugin](docs/testing-plugins.md)
 - [Test stubs or a Psalm config](docs/testing-stubs-and-configs.md)
 - [Continuous integration](docs/continuous-integration.md)
