@@ -123,8 +123,9 @@ final class RunCommand extends Command
 
     /**
      * @return ?positive-int
+     * @internal for the commands that run suites
      */
-    private static function positive(string $option, ?string $value): ?int
+    public static function positive(string $option, ?string $value): ?int
     {
         if ($value === null) {
             return null;

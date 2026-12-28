@@ -46,7 +46,7 @@ final readonly class Requirement
         }
 
         if (preg_match('~^requires\s+(php|ext-[A-Za-z0-9_]+(?:-[A-Za-z0-9_]+)*|' . self::PACKAGE . ')(?:\s+(.+))?$~', $directive, $match) !== 1) {
-            return 'expected `psalm-tester: requires vendor/package [constraint]`, `requires php <constraint>`, `requires ext-<name> [constraint]` or `requires class|interface|trait|enum Name`';
+            return 'expected `psalm-tester: requires vendor/package [constraint]`, `requires php <constraint>`, `requires ext-<name> [constraint]`, `requires class|interface|trait|enum Name` or `guard [reason]`';
         }
 
         $name = $match[1];

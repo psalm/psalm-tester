@@ -45,10 +45,21 @@ final readonly class PluginUnderTest
             return null;
         }
 
+        return new self($class, $class === '' ? null : $project->fileOf($class), $project->root, self::vendors($project, $autoloadFiles));
+    }
+
+    /**
+     * The directories of packages, real paths.
+     *
+     * @param list<string> $autoloadFiles those Psalm loads
+     * @return list<string>
+     */
+    public static function vendors(Project $project, array $autoloadFiles): array
+    {
         // each autoloader lies in a vendor directory, also in one that COMPOSER_VENDOR_DIR names
         $vendors = array_map(static fn(string $path): string => (string) realpath($path), [...array_map('dirname', $autoloadFiles), $project->vendorDirectory()]);
 
-        return new self($class, $class === '' ? null : $project->fileOf($class), $project->root, array_values(array_filter($vendors)));
+        return array_values(array_filter($vendors));
     }
 
     /**

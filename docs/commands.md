@@ -46,6 +46,14 @@ It writes nothing and exits with 1 when a `?` cannot be filled, when something i
 
 A `?` that is not filled in fails, in `run` and in `psalm --test`.
 
+## prove
+
+```shell
+vendor/bin/psalm-tester prove [options] [PATH ...]
+```
+
+Runs each suite with and without the plugin, and lists the fixtures that pass both times. See [Do the tests notice the plugin?](prove.md)
+
 ## init
 
 ```shell

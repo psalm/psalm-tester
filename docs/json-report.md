@@ -137,7 +137,7 @@ A problem in the source of such a file has one of the kinds that `details` uses 
 | `unexpected_issue`, `unexpected_info` | `type`, `issue_message` |
 | `malformed_marker`, `placeholder_marker` | |
 | `whole_suite_marker`: a scoped run cannot check it | |
-| `malformed_directive`, `requires_in_support` | |
+| `malformed_directive`, `requires_in_support`, `guard_in_support` | |
 | `skipped` | |
 | `not_analysed` | |
 | `nothing_proved`: see the `problems` of the suite | |
@@ -151,3 +151,33 @@ vendor/bin/psalm-tester run --format=json | jq -r '.suites[] | .problems[].messa
 # the fixtures that pass
 vendor/bin/psalm-tester run --format=json | jq -r '.suites[].files[] | select(.kind == "fixture" and .verdict == "pass") | .file'
 ```
+
+## `prove`
+
+`vendor/bin/psalm-tester prove --format=json` prints an object of its own, with its own `version`:
+
+| Key | |
+|---|---|
+| `version`, `exit`, `psalm` | 1, the exit code and the version of Psalm |
+| `since` | The option, or null |
+| `suites` | Those that were run. With `--since`, only suites with a new, changed or moved fixture |
+
+Each suite:
+
+| Key | |
+|---|---|
+| `suite`, `exit` | Its directory, and the exit code it stands for |
+| `verdict` | Of the run with the plugin: `pass`, `fail` or `unchecked` |
+| `removed` | What the run without the plugin left out: classes, and paths as `psalm.xml` has them |
+| `green_without` | Whether the whole suite passes without the plugin |
+| `problem` | Why the two runs cannot be compared, such as a crash without the plugin with what Psalm printed, or null |
+
+Each entry of its `fixtures`, without the skipped ones:
+
+| Key | |
+|---|---|
+| `file`, `title` | As above |
+| `effect` | `noticed`, `guard`, `holds_anyway`, `no_expectation`, or `unknown`: it does not pass, or Psalm did not analyse all of it without the plugin |
+| `counts` | false for a fixture that is older than `--since` |
+| `guard` | `reason` and `line` of the directive, or null |
+| `without` | What is wrong without the plugin: `line`, `kind` and `message` of each mistake |

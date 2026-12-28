@@ -32,6 +32,7 @@ final class Application extends ConsoleApplication
         parent::__construct('psalm-tester', InstalledVersions::getPrettyVersion('psalm/tester') ?? 'dev');
         $this->addCommands([
             new RunCommand($directory, $program),
+            new ProveCommand($directory, $program),
             new BlessCommand($directory, $program),
             new InitCommand($directory, $program),
             new InitCiCommand($directory),

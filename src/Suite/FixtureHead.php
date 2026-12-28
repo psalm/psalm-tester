@@ -11,7 +11,9 @@ use Psalm\Tester\Requirement\Requirement;
  *
  * The title is the `//` comment on the line of the first `<?php`. More `//` lines before the first statement are the
  * description, and `// psalm-tester: requires ...` lines there are the requirements; `declare(...);` may come first.
+ * `// psalm-tester: guard` says that the fixture passes without the plugin too, on purpose (see `psalm-tester prove`).
  *
+ * @psalm-type Guard = array{reason: string, line: int}
  * @psalm-type Problem = array{kind: non-empty-string, line: int, message: string}
  * @psalm-type Placeholder = array{first_line: int, line: int, offset: int, length: int, call: ?int}
  */
@@ -22,6 +24,7 @@ final readonly class FixtureHead
      * @param bool $hasMarker it has an `error:` comment
      * @param list<Placeholder> $placeholders the `?` of an `error: ?` comment, at the line of code it is about (0: none) with the docblock before it, and the `'?'` of an assertType() call, with the offset of the call
      * @param list<Problem> $problems what is wrong with the source, whether it is analysed or not
+     * @param ?Guard $guard
      */
     public function __construct(
         public string $title = '',
@@ -30,6 +33,7 @@ final readonly class FixtureHead
         public bool $hasMarker = false,
         public array $placeholders = [],
         public array $problems = [],
+        public ?array $guard = null,
     ) {}
 
     public static function parse(string $contents): self
@@ -37,6 +41,7 @@ final readonly class FixtureHead
         $title = '';
         $description = [];
         $requirements = [];
+        $guard = null;
         $hasMarker = false;
         $placeholders = [];
         $problems = [];
@@ -73,11 +78,16 @@ final readonly class FixtureHead
                         $match[1] !== ':' => 'it starts with `psalm-tester:`, without a space before the colon',
                         !$isLine => 'a directive is a `//` or `#` comment line, not a block comment',
                         !$isOpen || $isDeclare => 'a directive goes before the first statement (after `declare(...);` if there is one)',
+                        preg_match('/^guard(?:\s+(.+))?$/', trim($match[2]), $words) === 1 => $guard === null
+                            ? ['reason' => $words[1] ?? '', 'line' => $token->line]
+                            : 'the fixture is a guard already, on line ' . $guard['line'],
                         default => Requirement::parse(trim($match[2]), $token->line),
                     };
 
                     if ($requirement instanceof Requirement) {
                         $requirements[] = $requirement;
+                    } elseif (\is_array($requirement)) {
+                        $guard = $requirement;
                     } else {
                         $problems[] = ['kind' => 'malformed_directive', 'line' => $token->line, 'message' => 'Malformed directive: ' . $requirement];
                     }
@@ -148,6 +158,6 @@ final readonly class FixtureHead
 
         usort($placeholders, static fn(array $a, array $b): int => $a['offset'] <=> $b['offset']);
 
-        return new self($title, implode("\n", $description), $requirements, $hasMarker, $placeholders, $problems);
+        return new self($title, implode("\n", $description), $requirements, $hasMarker, $placeholders, $problems, $guard);
     }
 }

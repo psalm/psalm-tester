@@ -105,6 +105,7 @@ Psalm itself checks the expectations, with [`psalm --test`](https://psalm.dev/do
 - [Test the types of a library](docs/testing-libraries.md), also with existing type tests for PHPStan
 - [Test a Psalm plugin](docs/testing-plugins.md)
 - [Test stubs or a Psalm config](docs/testing-stubs-and-configs.md)
+- [Do the tests notice the plugin?](docs/prove.md) Find those that would also pass without it, with `prove`
 - [Continuous integration](docs/continuous-integration.md)
 - [Using with AI agents](docs/ai-agents.md)
 - [Upgrading from alies-dev/psalm-tester](UPGRADING.md)
@@ -113,7 +114,7 @@ Psalm itself checks the expectations, with [`psalm --test`](https://psalm.dev/do
 
 - [Fixtures](docs/fixtures.md): `// error:` comments, `assertType()`, titles and `requires`
 - [Suites](docs/suites.md): the directories, `psalm.xml`, namespaces and shared declarations
-- [Commands](docs/commands.md): `run`, `bless`, `init`, `init-ci` and their options
+- [Commands](docs/commands.md): `run`, `bless`, `prove`, `init`, `init-ci` and their options
 - [Results](docs/results.md): how to read the output, and the exit codes
 - [JSON report](docs/json-report.md)
 - [Performance](docs/performance.md): speed and the cache

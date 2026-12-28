@@ -48,9 +48,13 @@ trait RunsCommands
         $input = ['command' => $command];
 
         foreach ($arguments as $argument) {
-            if (str_starts_with($argument, '--')) {
+            if (str_starts_with($argument, '-')) {
                 [$option, $value] = explode('=', $argument, 2) + [1 => null];
-                $input[$option] = $option === '--filter' ? [...$input[$option] ?? [], $value] : $value;
+                $input[$option] = match ($option) {
+                    '--filter' => [...$input[$option] ?? [], $value],
+                    '-v' => true,
+                    default => $value,
+                };
             } else {
                 $input[$command === 'bless' ? 'fixture' : 'path'][] = $argument;
             }

@@ -14,6 +14,8 @@ use Psalm\Tester\Produce\Evidence;
 use Psalm\Tester\Produce\NativeProducer;
 use Psalm\Tester\Produce\Producer;
 use Psalm\Tester\Produce\Scheduler;
+use Psalm\Tester\Proof\ProofResult;
+use Psalm\Tester\Proof\Prover;
 use Psalm\Tester\Requirement\ComposerRuntimeProbe;
 use Psalm\Tester\Requirement\RequirementProbe;
 use Psalm\Tester\Suite\FixtureHead;
@@ -77,6 +79,20 @@ final readonly class Tester
     }
 
     /**
+     * Whether the suites notice the plugin under test, or the stubs of a package without one: runs them as run() does, and
+     * once more without it. Both runs are cold and have one thread.
+     *
+     * @param ?string $since a commit of git: only fixtures that are new, changed or moved since its merge base with HEAD can fail it, and errors of a whole suite
+     * @throws \InvalidArgumentException when the installed Psalm cannot run suites, or git does not know the commit
+     * @throws \RuntimeException when a file of a suite cannot be read
+     * @throws Interrupted on SIGINT, SIGTERM, SIGHUP and SIGQUIT, with ext-pcntl
+     */
+    public function prove(RunRequest $request, ?string $since = null): ProofResult
+    {
+        return (new Prover($this, $this->root))->prove($request, $since);
+    }
+
+    /**
      * @param ?callable(SuiteResult): void $onSuite
      */
     private function runAll(RunRequest $request, ?callable $onSuite, DeferredCancellation $cancellation): RunResult
@@ -92,6 +108,7 @@ final readonly class Tester
             array_map(static fn(Selection $selection): Snapshot => Snapshot::take($selection->suite), $request->selections),
             $this->probe ?? new ComposerRuntimeProbe($autoloadFiles, $this->root, $cancellation->getCancellation()),
         );
+        $plans = array_map(static fn(RunPlan $plan): RunPlan => $plan->withConfig($request->configs[$plan->suite->directory] ?? null), $plans);
         $cache = null;
 
         $base = ScanCache::defaultBase();
@@ -108,7 +125,7 @@ final readonly class Tester
                 $evidence,
                 $producer->name(),
                 $plan->snapshot->drift($plan->selection, Verifier::hasControl($plan, $evidence) ? null : $plan->control),
-                $plugin,
+                $plan->config === null ? $plugin : null,
                 self::problemsOutside($plan, $evidence),
             );
             $onSuite === null || $onSuite($result);

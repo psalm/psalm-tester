@@ -40,7 +40,7 @@ function acme_forbidden(): void {}
 acme_forbidden();
 ```
 
-Such a fixture also passes when the plugin does nothing. Put one beside it that fails then.
+Such a fixture also passes when the plugin does nothing. Put one beside it that fails then, and mark this one as a [guard](prove.md#guards).
 
 ## A type is inferred
 
@@ -70,7 +70,11 @@ If your plugin supports several versions of a library, a fixture can [say which 
 
 ## Does the fixture test the plugin?
 
-Psalm may report the same without your plugin. Before you trust a new fixture, remove `<pluginClass>` from `psalm.xml` for a moment, or return early in the handler, and check that the fixture does not pass.
+Psalm may report the same without your plugin. [`prove`](prove.md) runs the suites with and without it, and lists the fixtures that pass both times:
+
+```shell
+vendor/bin/psalm-tester prove
+```
 
 ## Next
 
