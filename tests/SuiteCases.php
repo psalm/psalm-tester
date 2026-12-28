@@ -50,6 +50,16 @@ final class SuiteCases
         // the example suite has a marker for an error that is no taint
         yield 'a marker for another error in a taint analysis' => new SuiteCase(['psalm.xml' => self::config('', 'runTaintAnalysis="true"')], 0);
 
+        yield 'a marker in another project file' => new SuiteCase([
+            'psalm.xml' => self::config('<file name="Extra.php"/>'),
+            'Extra.php' => self::USE . "assertType('42', example_answer());\n\$_ = example_forbidden(); // error: ExampleForbiddenCall\n",
+        ], 0);
+
+        yield 'witnesses with reportInfo="false"' => new SuiteCase(
+            ['psalm.xml' => self::config('', 'reportInfo="false"'), 'fixtures/A.php' => self::loop('int|null')],
+            0,
+        );
+
         yield 'fixtures that are no PHP' => new SuiteCase([
             'psalm.xml' => self::config('', '', '<fileExtensions><extension name=".php"/><extension name=".html"/></fileExtensions>'),
             'fixtures/Empty.php' => '',
@@ -68,16 +78,6 @@ final class SuiteCases
 
         yield 'an unknown function of PHPStan that a comment expects' => new SuiteCase(
             ['fixtures/A.php' => "<?php\n\$_ = \\PHPStan\\Testing\\assertType('int', 1); // error: UndefinedFunction\n"],
-            0,
-        );
-
-        yield 'a marker in another project file' => new SuiteCase([
-            'psalm.xml' => self::config('<file name="Extra.php"/>'),
-            'Extra.php' => self::USE . "assertType('42', example_answer());\n\$_ = example_forbidden(); // error: ExampleForbiddenCall\n",
-        ], 0);
-
-        yield 'witnesses with reportInfo="false"' => new SuiteCase(
-            ['psalm.xml' => self::config('', 'reportInfo="false"'), 'fixtures/A.php' => self::loop('int|null')],
             0,
         );
     }
