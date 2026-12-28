@@ -25,6 +25,7 @@ final readonly class JsonReporter implements Reporter
         return json_encode([
             'version' => self::VERSION,
             'exit' => $result->verdict()->exitCode(),
+            'versions' => $result->versions === null ? null : ['php' => $result->versions->php, 'packages' => (object) $result->versions->packages],
             'suites' => array_map(static fn(SuiteResult $suite): array => self::suite($suite, $result->root), $result->suites),
             'unread' => array_map(static fn(Finding $note): array => [
                 'kind' => $note->kind,

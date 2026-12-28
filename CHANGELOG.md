@@ -8,9 +8,12 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Ste
 
 - A run names comments that look like an expectation and are prose to Psalm, such as `// a string, error: InvalidArgument`. They show under `NOTE`, as warnings in GitHub Actions and as `unread` in the [JSON report](docs/json-report.md), and do not change the exit code.
 - It also names PHP files with expectations that no suite reads: beside `fixtures/`, with an extension such as `.inc`, or in a directory of `tests/psalm/` without a `psalm.xml`.
+- Every report shows the versions of PHP and of the libraries beside that of Psalm. In the [JSON report](docs/json-report.md#versions) they are `versions`, in JUnit the properties of each suite.
 
 ### Changed
 
+- `init-ci` writes a workflow that tests the lowest and the highest versions for pull requests and every night, and the next Psalm every night. It wrote one job with the lowest PHP and `composer install`. Run `init-ci --force` to replace a workflow that you did not change.
+- `init-ci` sets `COMPOSER_ROOT_VERSION` for plugins that Psalm requires itself. Without it Composer can install an old Psalm there.
 - Psalm 6.24 or 7.55 is the lowest version, the first ones that read `PSALM_MEMORY_LIMIT`.
 - `PSALM_MEMORY_LIMIT` sets the memory limit of Psalm when `--memory-limit` does not. The default of 4 GB overrode it.
 
@@ -30,7 +33,7 @@ Some runs that passed fail now, since a part of them was never checked:
 
 ### Added
 
-- Psalm 6.23.2 and later is supported, beside Psalm 7.54 and later. 6.23.0 and 6.23.1 are not, since their `psalm --test` hid errors. See [what is different on Psalm 6](README.md#psalm-6).
+- Psalm 6.23.2 and later is supported, beside Psalm 7.54 and later. 6.23.0 and 6.23.1 are not, since their `psalm --test` hid errors. See [what is different on Psalm 6](docs/psalm-6.md).
 - The [JSON report](docs/json-report.md) has the kind `code_not_analysed`: Psalm 6 skipped the code after an error, which makes the run unchecked (exit code 255).
 
 ### Changed

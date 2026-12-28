@@ -38,7 +38,7 @@ final readonly class TextReporter implements Reporter
     #[\Override]
     public function render(RunResult $result): string
     {
-        $out = self::header($result) . "\n\n";
+        $out = self::header($result) . "\n" . self::libraries($result) . "\n";
 
         if ($this->isVerbose && $result->notes !== []) {
             $out .= implode("\n", $result->notes) . "\n\n";
@@ -73,7 +73,8 @@ final readonly class TextReporter implements Reporter
     private static function header(RunResult $result): string
     {
         $scoped = array_filter($result->suites, static fn(SuiteResult $suite): bool => $suite->plan->isScoped());
-        $versions = \sprintf('psalm-tester %s, Psalm %s', InstalledVersions::getPrettyVersion('psalm/tester') ?? 'dev', $result->psalm);
+        $versions = \sprintf('psalm-tester %s, Psalm %s', InstalledVersions::getPrettyVersion('psalm/tester') ?? 'dev', $result->versions->packages['vimeo/psalm'] ?? $result->psalm)
+            . ($result->versions === null ? '' : ', PHP ' . $result->versions->php);
 
         if ($scoped !== []) {
             return $versions . ', scoped: ' . implode(', ', array_map(
@@ -88,6 +89,28 @@ final readonly class TextReporter implements Reporter
             self::count(\count($result->suites), 'suite'),
             self::count(array_sum(array_map(static fn(SuiteResult $suite): int => \count($suite->plan->selection->fixtures), $result->suites)), 'fixture'),
         );
+    }
+
+    /**
+     * A line with what the results depend on beside Psalm and PHP, packages of one vendor and version together.
+     */
+    private static function libraries(RunResult $result): string
+    {
+        $groups = [];
+
+        foreach ($result->versions->named ?? [] as $name) {
+            [$vendor, $package] = explode('/', $name, 2) + [1 => ''];
+            $groups[$vendor . ' ' . ($result->versions->packages[$name] ?? '')][] = $package;
+        }
+
+        $texts = [];
+
+        foreach ($groups as $group => $packages) {
+            [$vendor, $version] = explode(' ', $group, 2) + [1 => ''];
+            $texts[] = $vendor . '/' . (\count($packages) === 1 ? $packages[0] : '{' . implode(', ', $packages) . '}') . ' ' . $version;
+        }
+
+        return $texts === [] ? '' : 'With ' . implode(', ', $texts) . "\n";
     }
 
     private static function unread(RunResult $result): string
