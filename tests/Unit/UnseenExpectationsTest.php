@@ -27,7 +27,7 @@ final class UnseenExpectationsTest extends TestCase
     #[TestWith(['<script>assert.assertType(a); a.b = c => this.assertType(c); // error: the server is gone</script>'])]
     #[TestWith(["<?php assertType('int', 1); // error: InvalidArgument"])]
     #[TestWith(["<?php namespace PHPStan\\Testing; strlen(''); f();"])]
-    #[TestWith(['<?php use function PHPStan\\dumpType; dumpType(1); \\PHPStan\\Testing\\A::assertType(1);'])]
+    #[TestWith(['<?php use function PHPStan\dumpType; dumpType(1); \PHPStan\Testing\A::assertType(1);'])]
     public function testNone(string $contents): void
     {
         self::assertSame([], self::describe($contents));
