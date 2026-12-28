@@ -62,6 +62,9 @@ final class VerifierTest extends TestCase
         yield 'one of two equal errors the report lost' => [0, 0, [$error, $error], [$info], 'The receipt has A'];
         yield 'an info that became an error' => [2, 2, [$info], [$error], 'Psalm reports A in ' . self::A . ':2, which its receipt does not have'];
         yield 'an error only the report has' => [2, 2, [], [$error], 'which its receipt does not have'];
+        yield 'an info the report lost' => [0, 0, [$info], [], 'The receipt has A'];
+        yield 'an error with another message' => [2, 2, [$error], [self::issue('A', message: 'other')], 'which its receipt does not have'];
+        yield 'an error in another place' => [2, 2, [$error], [self::issue('A', from: 10)], 'which its receipt does not have'];
         yield 'an info only the report has' => [0, 0, [], [self::issue(Issue::MISMATCHED_COMMENT, isError: false)], 'which its receipt does not have'];
     }
 
@@ -111,6 +114,40 @@ final class VerifierTest extends TestCase
     }
 
     /**
+     * R2: a fixture that nobody selected counts as one that is skipped.
+     */
+    public function testAnUnselectedFixtureThatWasAnalysedFailsTheRun(): void
+    {
+        $result = self::verify(self::plan(scope: [self::A]), Evidence::of(self::receipt(0, [], [self::A, self::B]), [], 0));
+
+        self::assertSame(['left_out_yet_analysed'], array_column($result->problems, 'kind'));
+        self::assertSame(Verdict::Fail, $result->verdict);
+    }
+
+    /**
+     * R8: the source of other project files.
+     */
+    public function testAProblemInTheSourceOfAnotherFileCounts(): void
+    {
+        $result = Verifier::verify(self::plan(), self::passed(), 'native', outside: ['/s/Extra.php' => [['kind' => 'malformed_directive', 'line' => 3, 'message' => 'why']]]);
+
+        self::assertSame(['malformed_directive', 3, '/s/Extra.php'], [$result->problems[0]->kind, $result->problems[0]->line, $result->problems[0]->text('file')]);
+        self::assertSame(Verdict::Fail, $result->verdict);
+    }
+
+    /**
+     * R8: a skip excuses nothing that is wrong with the source.
+     */
+    public function testAProblemInTheSourceOfASkippedFixtureCounts(): void
+    {
+        $head = new FixtureHead(problems: [['kind' => 'malformed_directive', 'line' => 3, 'message' => 'why']]);
+        $result = self::verify(self::plan(skipped: [self::B => ['reason' => 'no B', 'line' => 2]], heads: [self::B => $head]), Evidence::of(self::receipt(0, [], [self::A]), [], 0));
+
+        self::assertSame(Verdict::Fail, $result->files[1]->verdict);
+        self::assertSame(['skipped', 'malformed_directive'], array_column($result->files[1]->findings, 'kind'));
+    }
+
+    /**
      * R2: an unchecked test of a file that is not left out counts, whatever else the 255 is explained by.
      */
     public function testAnOmittedFileDoesNotHideAnUncheckedOne(): void
@@ -144,28 +181,57 @@ final class VerifierTest extends TestCase
     }
 
     /**
+     * An error on another line is a mistake of its own, and the missing one says where it is.
+     */
+    #[TestWith(['InvalidArgument', 'Psalm reported no InvalidArgument on line 2, but one on line 3 that no comment expects'])]
+    #[TestWith(['InvalidArgument "else"', 'Psalm reported no InvalidArgument "else" on line 2'])]
+    #[TestWith(['NullReference', 'Psalm reported no NullReference on line 2'])]
+    #[TestWith(['ParseError', 'A ParseError cannot be expected: Psalm may have missed other code of the file'])]
+    public function testAMissingErrorThatIsOnAnotherLine(string $item, string $expected): void
+    {
+        $error = new Issue(true, 'InvalidArgument', 'message', self::A, 3, 1, 70, 75);
+        $missing = new Issue(true, Issue::MISMATCHED_COMMENT, 'Line 2 has no (other) error: ' . $item, self::A, 2, 30, 40, 60);
+        $result = self::verify(self::plan(), Evidence::of(self::receipt(2, [$error]), [$error, $missing], 2));
+
+        self::assertSame([$expected, 'unexpected InvalidArgument: message'], array_column($result->files[0]->mistakes(), 'message'));
+    }
+
+    /**
+     * Both types read the same, since the expected one is a name in the namespace of the fixture.
+     */
+    public function testAWrongTypeWithTheNameOfTheRightOne(): void
+    {
+        $calls = [self::A => [9 => [['line' => 2, 'expected' => 'A\X', 'actual' => 'A\X', 'mismatch' => 'Expected A\X, actual A\X', 'suggested_type' => 'X']]]];
+        $mismatch = self::issue(Issue::MISMATCHED_TYPE, message: 'Expected A\X, actual A\X');
+        $result = self::verify(self::plan(), Evidence::of(self::receipt(2, calls: $calls), [$mismatch], 2));
+
+        self::assertSame('expected A\X, Psalm inferred A\X. A name without a leading `\` is relative to the namespace here: write X', $result->files[0]->findings[0]->message);
+    }
+
+    /**
      * R7: the receipt tells what was checked, and the source only counts where a scoped run left it out.
      *
      * @param list<Issue> $raw
      * @param list<Issue> $final
      */
     #[DataProvider('provideThePositiveControlCases')]
-    public function testThePositiveControl(array $raw, array $final, int $exitCode, ?string $control, bool $expected): void
+    public function testThePositiveControl(array $raw, array $final, int $exitCode, ?string $control, bool $expected, array $calls = []): void
     {
-        $receipt = new Receipt('7.54.0', $exitCode, [], [self::A, self::B], [], $raw, null);
+        $receipt = new Receipt('7.54.0', $exitCode, [], [self::A, self::B], $calls, $raw, null);
         $result = self::verify(self::plan(scope: $control === null ? null : [self::A], control: $control), Evidence::of($receipt, $final, $exitCode));
 
         self::assertSame($expected, !\in_array('no_control', array_column($result->problems, 'kind'), true));
     }
 
     /**
-     * @return iterable<string, array{list<Issue>, list<Issue>, int, ?string, bool}>
+     * @return iterable<string, array{0: list<Issue>, 1: list<Issue>, 2: int, 3: ?string, 4: bool, 5?: array<string, array>}>
      */
     public static function provideThePositiveControlCases(): iterable
     {
         yield 'nothing' => [[], [], 0, null, false];
         yield 'an error a marker took' => [[self::issue('X')], [self::issue('X', isError: false)], 0, null, true];
         yield 'an info' => [[self::issue('X', isError: false)], [self::issue('X', isError: false)], 0, null, false];
+        yield 'a call in another file' => [[], [], 0, null, false, ['/s/Extra.php' => [9 => [['line' => 2, 'expected' => '1', 'actual' => '1', 'mismatch' => null, 'suggested_type' => '1']]]]];
         yield 'an error a marker took in another file' => [[self::issue('X', '/s/Extra.php')], [self::issue('X', '/s/Extra.php', isError: false)], 0, null, false];
         yield 'a marker without an error' => [[], [self::issue(Issue::MISMATCHED_COMMENT, message: 'Line 2 has no (other) error: X')], 2, null, true];
         yield 'a fixture left out' => [[], [], 0, self::B, true];

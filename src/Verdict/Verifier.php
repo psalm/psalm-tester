@@ -171,7 +171,7 @@ final class Verifier
         usort($issues, static fn(Issue $a, Issue $b): int => self::order($a) <=> self::order($b));
 
         foreach ($issues as $issue) {
-            $finding = self::finding($plan, $issue, $receipt, $head);
+            $finding = self::finding($plan, $issue, $receipt, $head, $issues);
             $isUnchecked = $isUnchecked || $finding->kind === 'not_analysed';
             $findings[] = $finding;
         }
@@ -274,7 +274,10 @@ final class Verifier
         return array_map(static fn(array $problem): Finding => new Finding($problem['kind'], Verdict::Fail, $problem['message'], $problem['line']), $head->problems);
     }
 
-    private static function finding(RunPlan $plan, Issue $issue, Receipt $receipt, FixtureHead $head): Finding
+    /**
+     * @param list<Issue> $others all issues of the file that no marker took
+     */
+    private static function finding(RunPlan $plan, Issue $issue, Receipt $receipt, FixtureHead $head, array $others = []): Finding
     {
         $calls = $receipt->calls[$issue->file][$issue->from] ?? [];
 
@@ -323,6 +326,11 @@ final class Verifier
             } elseif ($expected !== null && $actual !== null && str_starts_with($issue->message, 'Expected ')) {
                 $verdict = 'different';
                 $message = 'expected ' . $expected . ', Psalm inferred ' . $actual;
+
+                // both would read the same
+                if ($expected === $actual && $suggested !== null) {
+                    $message .= '. A name without a leading `\` is relative to the namespace here: write ' . $suggested;
+                }
             }
 
             return new Finding($kind, Verdict::Fail, $message, $issue->line, $issue->column, ['verdict' => $verdict, 'expected' => $expected, 'actual' => $actual]);
@@ -333,10 +341,18 @@ final class Verifier
             $infos = array_filter($same, static fn(Issue $other): bool => !$other->isError && str_contains($other->message, $match[3] ?? ''));
             $message = \sprintf('Psalm reported no %s%s%s on line %d', \in_array(true, array_column($same, 'isError'), true) ? 'other ' : '', $match[2], isset($match[3]) ? ' "' . $match[3] . '"' : '', (int) $match[1]);
 
+            // the marker may be on the wrong line of a statement
+            $elsewhere = array_filter($others, static fn(Issue $other): bool => $other->isError && $other->line !== (int) $match[1] && $other->type === $match[2] && str_contains($other->message, $match[3] ?? ''));
+
             return new Finding(
                 'missing_issue',
                 Verdict::Fail,
-                $infos === [] ? $message . self::hint($plan, $issue) : \sprintf('Psalm reported %s as info on line %d, and a marker takes errors only', $match[2], (int) $match[1]),
+                match (true) {
+                    $match[2] === 'ParseError' => 'A ParseError cannot be expected: Psalm may have missed other code of the file',
+                    $infos !== [] => \sprintf('Psalm reported %s as info on line %d, and a marker takes errors only', $match[2], (int) $match[1]),
+                    $elsewhere !== [] => \sprintf('%s, but one on line %s that no comment expects', $message, implode(' and ', array_unique(array_column($elsewhere, 'line')))),
+                    default => $message . self::hint($plan, $issue),
+                },
                 $issue->line,
                 $issue->column,
                 ['type' => $match[2], 'text' => $match[3] ?? null, 'expected_line' => (int) $match[1]],

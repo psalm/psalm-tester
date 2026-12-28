@@ -9,6 +9,7 @@ use Psalm\Tester\Files;
 use Psalm\Tester\Interrupted;
 use Symfony\Component\Console\Application as ConsoleApplication;
 use Symfony\Component\Console\Command\Command;
+use Symfony\Component\Console\Exception\CommandNotFoundException;
 use Symfony\Component\Console\Exception\ExceptionInterface;
 use Symfony\Component\Console\Formatter\OutputFormatter;
 use Symfony\Component\Console\Input\InputInterface;
@@ -25,7 +26,7 @@ final class Application extends ConsoleApplication
      * @param string $directory of the project
      * @param string $program how the developer called psalm-tester
      */
-    public function __construct(string $directory, string $program = 'vendor/bin/psalm-tester')
+    public function __construct(private readonly string $directory, string $program = 'vendor/bin/psalm-tester')
     {
         // Composer's proxy and `composer exec` give an absolute path
         $program = Files::relative(Path::canonicalize($program), $directory);
@@ -38,6 +39,16 @@ final class Application extends ConsoleApplication
         ]);
         // not the list of commands, which would end a CI step without a command with 0
         $this->setDefaultCommand('run');
+    }
+
+    #[\Override]
+    public function find(string $name): Command
+    {
+        try {
+            return parent::find($name);
+        } catch (CommandNotFoundException $e) {
+            throw file_exists(Path::makeAbsolute($name, $this->directory)) ? new CommandNotFoundException(\sprintf('%s is no command. Add `run` before the path.', $name)) : $e;
+        }
     }
 
     #[\Override]

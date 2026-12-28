@@ -97,7 +97,7 @@ final readonly class Planner
 
     /**
      * @param array<string, FixtureHead> $heads
-     * @param array<string, ?string> $answers
+     * @param array<string, null|string|Requirement> $answers
      */
     private static function planOne(Selection $selection, Snapshot $snapshot, array $heads, array $answers, ?string $problem): RunPlan
     {
@@ -109,6 +109,19 @@ final readonly class Planner
             $requirements = ($heads[$fixture] ?? new FixtureHead())->requirements;
             $isAnswered = $isAnswered && ($requirements === [] || $problem === null);
             $skip = self::skip($requirements, $answers);
+
+            // a mistake in the fixture: a skip would hide it
+            foreach ($requirements as $requirement) {
+                $right = $answers[$requirement->key()] ?? null;
+
+                if ($right instanceof Requirement) {
+                    $heads[$fixture] = $heads[$fixture]->withProblem([
+                        'kind' => 'malformed_directive',
+                        'line' => $requirement->line,
+                        'message' => \sprintf('Malformed directive: %s is declared as `%s` here, not as `%s`: write `requires %2$s %1$s`', $right->name, $right->kind, $requirement->kind),
+                    ]);
+                }
+            }
 
             if ($skip === null) {
                 $fixtures[] = $fixture;
@@ -142,7 +155,7 @@ final readonly class Planner
      *
      * @param list<string> $fixtures
      * @param array<string, FixtureHead> $heads
-     * @param array<string, ?string> $answers
+     * @param array<string, null|string|Requirement> $answers
      */
     private static function control(array $fixtures, Snapshot $snapshot, array $heads, array $answers): ?string
     {
@@ -167,7 +180,7 @@ final readonly class Planner
      *
      * @param list<Selection> $selections
      * @param list<array<string, FixtureHead>> $heads
-     * @return array{array<string, ?string>, ?string} the answers by Requirement::key(), and why there are none
+     * @return array{array<string, null|string|Requirement>, ?string} the answers by Requirement::key(), and why there are none
      */
     private static function answer(array $selections, array $heads, RequirementProbe $probe): array
     {
@@ -198,7 +211,7 @@ final readonly class Planner
 
     /**
      * @param array<string, Requirement> $requirements
-     * @return array{array<string, ?string>, ?string}
+     * @return array{array<string, null|string|Requirement>, ?string}
      */
     private static function ask(array $requirements, RequirementProbe $probe): array
     {
@@ -215,7 +228,7 @@ final readonly class Planner
 
     /**
      * @param list<Requirement> $requirements
-     * @param array<string, ?string> $answers
+     * @param array<string, null|string|Requirement> $answers
      * @return ?Skip the first requirement that does not hold
      */
     private static function skip(array $requirements, array $answers): ?array
@@ -223,7 +236,7 @@ final readonly class Planner
         foreach ($requirements as $requirement) {
             $reason = $answers[$requirement->key()] ?? null;
 
-            if ($reason !== null) {
+            if (\is_string($reason)) {
                 return ['reason' => $reason, 'line' => $requirement->line];
             }
         }

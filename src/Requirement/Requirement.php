@@ -62,11 +62,45 @@ final readonly class Requirement
             return 'not a Composer version constraint: ' . $e->getMessage();
         }
 
+        $problem = $constraint === null ? null : self::shortVersion($constraint);
+
+        if ($problem !== null) {
+            return $problem;
+        }
+
         return match (true) {
             $name === 'php' => new self('php', $name, $constraint, $line),
             str_contains($name, '/') => new self('package', $name, $constraint, $line),
             default => new self('extension', substr($name, 4), $constraint, $line),
         };
+    }
+
+    /**
+     * Composer reads 8.3 as 8.3.0. So `8.3` and `<=8.3` do not hold on 8.3.1, where the fixture would be skipped and
+     * nobody would notice. In a range `8.2 - 8.3` it means all of 8.3, and Composer does not use the alias in
+     * `>=8.3 as 8.4`.
+     */
+    private static function shortVersion(string $constraint): ?string
+    {
+        $constraint = (string) preg_replace(['/\s+as\s+\S+/', '/\S+\s+-\s+\S+/', '/([<>=!^~])\s+/'], ['', '', '$1'], $constraint);
+
+        if (preg_match('/(?<![^\s,|])(==?|<=)?v?(\d+)(?:\.(\d+))?(@\w+|-dev|)(?![^\s,|])/', $constraint, $match) !== 1) {
+            return null;
+        }
+
+        [$written, $operator, $major, $minor, $stability] = $match;
+        $exact = $major . '.' . ($minor === '' ? '0' : $minor) . '.0';
+        $full = ($operator === '<=' ? '<=' : '') . $exact . $stability;
+        $next = $minor === '' ? (string) ((int) $major + 1) : $major . '.' . ((int) $minor + 1);
+
+        return \sprintf(
+            'Composer reads `%s` as `%s`, which does not hold on the versions after %s: write `%s`, or `%s` if you mean that version',
+            $written,
+            $full,
+            $exact,
+            $operator === '<=' ? '<' . $next : $major . '.' . ($minor === '' ? '' : $minor . '.') . '*',
+            $full,
+        );
     }
 
     /**

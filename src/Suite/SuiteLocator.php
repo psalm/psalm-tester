@@ -93,47 +93,56 @@ final readonly class SuiteLocator
     {
         foreach ($filters as $filter) {
             // also one that no text would get to
-            self::isFound([$filter], '');
+            self::isFound($filter, '');
         }
 
         $filtered = [];
+        /** @var array<string, true> $used */
+        $used = [];
 
         foreach ($selections as $selection) {
             $suite = $selection->suite;
             $contents = Snapshot::take($suite)->contents;
             $links = array_flip($suite->linked);
-            $found = array_values(array_filter($selection->fixtures, static fn(string $fixture): bool => $selection->displays($fixture) && (
-                self::isFound($filters, Files::relative($links[$fixture] ?? $fixture, $suite->directory . '/fixtures'))
-                || self::isFound($filters, FixtureHead::parse($contents[$fixture])->title)
-            )));
+            $found = [];
+
+            foreach ($selection->fixtures as $fixture) {
+                if (!$selection->displays($fixture)) {
+                    continue;
+                }
+
+                $name = Files::relative($links[$fixture] ?? $fixture, $suite->directory . '/fixtures');
+                $title = null;
+                $matching = array_filter($filters, static function (string $filter) use ($name, $contents, $fixture, &$title): bool {
+                    return self::isFound($filter, $name) || self::isFound($filter, $title ??= FixtureHead::parse($contents[$fixture])->title);
+                });
+
+                if ($matching !== []) {
+                    $found[] = $fixture;
+                    $used += array_fill_keys($matching, true);
+                }
+            }
 
             if ($found !== []) {
                 $filtered[] = $wholeSuite ? Selection::whole($suite, $found) : Selection::scoped($suite, $found);
             }
         }
 
-        return $filtered === [] ? throw new \InvalidArgumentException(\sprintf('No fixture has a path or title that matches %s.', implode(' or ', $filters))) : $filtered;
+        $unused = array_filter($filters, static fn(string $filter): bool => !isset($used[$filter]));
+
+        return $filtered === [] || $unused !== [] ? throw new \InvalidArgumentException(\sprintf('No fixture has a path or title that matches %s.', implode(' or ', $unused))) : $filtered;
     }
 
-    /**
-     * @param non-empty-list<string> $filters
-     */
-    private static function isFound(array $filters, string $text): bool
+    private static function isFound(string $filter, string $text): bool
     {
-        foreach ($filters as $filter) {
-            // a delimiter that nobody types
-            $found = @preg_match("\x01" . $filter . "\x01i", $text);
+        // a delimiter that nobody types
+        $found = @preg_match("\x01" . $filter . "\x01i", $text);
 
-            if ($found === false) {
-                throw new \InvalidArgumentException(\sprintf('The filter %s is not a valid regular expression: %s.', $filter, error_get_last()['message'] ?? preg_last_error_msg()));
-            }
-
-            if ($found === 1) {
-                return true;
-            }
+        if ($found === false) {
+            throw new \InvalidArgumentException(\sprintf('The filter %s is not a valid regular expression: %s.', $filter, error_get_last()['message'] ?? preg_last_error_msg()));
         }
 
-        return false;
+        return $found === 1;
     }
 
     /**
