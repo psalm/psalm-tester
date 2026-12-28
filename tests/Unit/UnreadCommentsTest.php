@@ -26,8 +26,6 @@ final class UnreadCommentsTest extends TestCase
     #[TestWith(['// error - InvalidArgument'])]
     #[TestWith(['// error => InvalidArgument'])]
     #[TestWith(["/**\n * Text\n * error: InvalidArgument\n */", 4])]
-    #[TestWith(["?>\n<!-- error: InvalidArgument -->", 3])]
-    #[TestWith(["__halt_compiler();\ng(); // error: InvalidArgument", 3])]
     public function testACommentThatLooksLikeAMarker(string $code, int $line = 2): void
     {
         self::assertSame([$line], UnreadComments::lines("<?php\nf(); " . $code . "\n"));

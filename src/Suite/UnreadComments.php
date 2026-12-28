@@ -11,7 +11,7 @@ namespace Psalm\Tester\Suite;
 final class UnreadComments
 {
     /** Issue types with their texts, and nothing after them */
-    private const ITEMS = '\\\?(?:\w+\\\)*([A-Z]\w*[a-z]\w*[A-Z]\w*)(?:\s+"[^"]*")?(?:\s*,\s*[A-Z]\w*(?:\s+"[^"]*")?)*\s*(?:\*/|-->)?\s*$';
+    private const ITEMS = '\\\?(?:\w+\\\)*([A-Z]\w*[a-z]\w*[A-Z]\w*)(?:\s+"[^"]*")?(?:\s*,\s*[A-Z]\w*(?:\s+"[^"]*")?)*\s*(?:\*/)?\s*$';
 
     /** What Psalm reads, or says is malformed (TestRun::isAttempt()) */
     private const READ = '~^(?://+|#+|/\*[*\s]*)\s*@?(?:(?i:error)\s*:|(?i:errors)\s*:?\s*' . self::ITEMS . ')~';
@@ -46,12 +46,12 @@ final class UnreadComments
             // the title says what the fixture is about in any words
             $isTitle = $token->line === $openTagLine && str_starts_with($token->text, '//');
 
-            if ($isTitle || !$token->is([T_COMMENT, T_DOC_COMMENT, T_INLINE_HTML]) || ($token->id !== T_INLINE_HTML && preg_match(self::READ, $token->text) === 1)) {
+            if ($isTitle || !$token->is([T_COMMENT, T_DOC_COMMENT]) || preg_match(self::READ, $token->text) === 1) {
                 continue;
             }
 
             foreach (explode("\n", $token->text) as $i => $line) {
-                if ($token->id === T_INLINE_HTML ? preg_match('~(?://|#|<!--)\s*error:\s*' . self::ITEMS . '~', $line) === 1 : self::isMeant($line)) {
+                if (self::isMeant($line)) {
                     $lines[] = $token->line + $i;
                 }
             }
